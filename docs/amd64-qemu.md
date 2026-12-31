@@ -92,7 +92,7 @@ framebuffer and reading the ACPI tables are **Planned**.
 | `arch/x86_64/mmu_user.c`, `user.c`, `user.S`, `signal.c`, `abi.h` | user processes: address spaces, ring 3, system calls, signals ([arch-porting.md](arch-porting.md#amd64)) |
 | `arch/x86_64/bootinfo.h`, `boot.c` | `struct boot_info`, the one structure a loader hands over (memory map, framebuffer, ACPI RSDP, boot disk GUIDs); conversion from Multiboot; choice of the heap's RAM |
 | `soc/qemu-pc/cmos_rtc.c`, `cmos_time.c` | the CMOS clock, read only ([time.md](time.md#the-pcs-cmos-clock)) |
-| `soc/qemu-pc/cpuclock.c`, `hwp.c` | the clock of the cores: asks for the whole range with HWP and logs what they run at ([pc-boot.md](pc-boot.md#processor-clock)) |
+| `soc/qemu-pc/cpuclock.c`, `cpuclock_hwp.c`, `cpuclock_eist.c`, `cpuidle_mwait.c`, `rapl.c`, `hwp.c`, `pstate.c`, `cstate.c` | the Intel backends of clock (HWP, Enhanced SpeedStep), deep idle (MWAIT) and package energy (RAPL) for the shared front `kernel/cpupower.c`; logs what the cores run at ([pc-boot.md](pc-boot.md#processor-clock), [cpu-power.md](cpu-power.md)) |
 | `soc/qemu-pc/platform.c` | 8259 interrupt controller, PIT tick (1 kHz), TSC clock, reset, power-off, PCI host hook |
 | `soc/qemu-pc/uart.c` | 16550 console on COM1 |
 | `drivers/pci.c`, `drivers/bus/virtio_pci.c` | PCI core, virtio over PCI |

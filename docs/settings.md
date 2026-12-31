@@ -13,6 +13,7 @@ counter that changes on every change, so apps and the display server notice at o
 | `keyboard.leader_alt` | bool, off | Alt is the Leader key and the logo key is Alt ([text-input.md](text-input.md#global-shortcuts)) |
 | `fs.writeback` | bool, default off | `write()` is kept in memory for a while ([vfs-and-senfs.md](kernel/vfs-and-senfs.md#write-back-the-caches-side)) |
 | `fs.writeback.off` | string, default empty | mount points whose volumes do not do that, `:` between them |
+| `cpu.idle` | `auto` (default), `deep`, `light` | how idle cores wait: deep idle where tried, always, or never ([cpu-power.md](cpu-power.md#deep-idle-and-cpuidle)) |
 | `ui.animations` | bool, default on | window transitions. **No effect yet**: they need a display path that composites on the GPU ([animations.md](animations.md)) |
 | `capture.mode`, `capture.save`, `capture.timer`, `capture.area` | 0-2, 0-1, 0/3/10, `x,y,w,h` | what the Capture app was last set to ([capture-design.md](capture-design.md)) |
 | `menubar.clock24` | bool | 24-hour or AM/PM clock |
