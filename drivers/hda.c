@@ -9,7 +9,7 @@
  * memory. A graphics card's HDMI sound function is never touched. Of the codecs behind the
  * controller, the first with an analog output plays. A display codec (HDMI, DisplayPort) is only read here, for the
  * log; it plays too where the graphics driver turns sound on for a monitor (hda_hdmi.h). No jack detection, no
- * capture; the only vendor's own verb is the one hda_hdmi.c sends.
+ * capture; the only vendor's own verbs are the one hda_hdmi.c sends and the CS4208's (hda_out.c).
  *
  * This file finds the hardware and writes the log block that has to be enough to debug a first run over SSH. */
 #include "igd_audio.h"
