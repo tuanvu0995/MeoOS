@@ -1,0 +1,22 @@
+[package]
+name = "handoff-pkg"
+version = "1.0.0"
+edition = "2021"
+description = "Test package of the hand-off between apps and the contacts permission (tests/cases/46_handoff.py)"
+
+[[bin]]
+name = "handoff-pkg"
+path = "src/main.rs"
+
+[dependencies]
+# the SDK for MeoOS apps: system bindings and the c3ui toolkit
+meokit = { path = "../../meokit" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+codegen-units = 1
+debug = false
+
+[workspace]

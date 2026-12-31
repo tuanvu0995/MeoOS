@@ -1,0 +1,26 @@
+[package]
+name = "playcheck"
+version = "0.1.0"
+edition = "2021"
+description = "Test program: plays song files through the engine of the Music app (image built with TESTS=1)"
+
+[[bin]]
+name = "playcheck"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+music = { path = "../music" }
+meokit = { path = "../meokit" }
+songfile = { path = "../songfile" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+codegen-units = 1
+debug = false
+
+[profile.dev]
+panic = "abort"

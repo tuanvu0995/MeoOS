@@ -1,0 +1,31 @@
+[package]
+name = "awk"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+license = "AGPL-3.0-or-later"
+description = "The awk language as a program; no_std + alloc, host-testable"
+
+[features]
+# The program for MeoOS (src/main.rs); without it only the library is built, which the host tests use.
+os = ["dep:meokit"]
+
+[[bin]]
+name = "awk"
+path = "src/main.rs"
+required-features = ["os"]
+test = false
+bench = false
+
+[dependencies]
+posixre = { path = "../posixre" }
+# The mathematical functions that core does not have (exp, log, sin, pow, ...).
+libm = "=0.2.16"
+meokit = { path = "../meokit", optional = true }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+codegen-units = 1
+debug = false

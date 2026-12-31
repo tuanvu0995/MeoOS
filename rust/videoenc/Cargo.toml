@@ -1,0 +1,21 @@
+[package]
+name = "videoenc"
+version = "0.1.0"
+edition = "2021"
+description = "VP8 encoding for MeoOS apps: XRGB8888 pictures to packets (no_std, no OS calls besides malloc; see docs/capture-design.md)"
+license = "AGPL-3.0-only"
+
+[dependencies]
+
+[dev-dependencies]
+c3video = { path = "../c3video" }
+videodec = { path = "../videodec" }
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+codegen-units = 1
+debug = false
+
+[profile.dev]
+opt-level = 2

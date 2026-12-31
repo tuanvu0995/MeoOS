@@ -1,0 +1,41 @@
+[package]
+name = "c3https"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "HTTPS for apps: TLS streams and an HTTP/1.1 client (no_std; see docs/https.md)"
+
+[lib]
+crate-type = ["rlib"]
+# the crate needs the system underneath; it is tested in QEMU (tools/https-test.py)
+test = false
+doctest = false
+
+# A crate of its own so that only the programs that use HTTPS link TLS. Reasons, sizes and why these:
+# docs/https-design.md.
+[dependencies]
+meokit = { path = "../meokit" }
+# TLS protocol and certificate verification: writing either here would be far worse.
+# Cryptography is rustls' `ring` provider. ring needs the FP/SIMD registers on ARM64, so programs that use this
+# crate are built for the hard-float target (docs/https-design.md).
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "tls12"] }
+# ring itself only for its feature: on a bare-metal target it takes random numbers from getrandom only when told
+# to. The name warns about processor instructions as a source; here the source is the kernel generator.
+ring = { version = "0.17.14", default-features = false, features = ["alloc", "less-safe-getrandom-custom-or-rdrand"] }
+# How ring asks for random numbers; answered by the kernel generator (src/entropy.rs).
+getrandom = { version = "0.2", default-features = false, features = ["custom", "linux_disable_fallback"] }
+# Checksum of the root CA bundle file.
+sha2 = { version = "0.11", default-features = false }
+
+# as in the programs that use this crate (rust/wget)
+[patch.crates-io]
+ring = { path = "../../third_party/ring" }
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+codegen-units = 1
+debug = false
+
+[profile.dev]
+panic = "abort"

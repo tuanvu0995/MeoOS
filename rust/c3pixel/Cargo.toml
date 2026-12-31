@@ -1,0 +1,20 @@
+[package]
+name = "c3pixel"
+version = "0.1.0"
+edition = "2021"
+description = "Pixel buffers and picture files for MeoOS apps (no_std + alloc, no dependencies): PNG, JPEG, GIF, BMP, resizing, drawing, YUY2"
+
+[dependencies]
+
+[dev-dependencies]
+# Reference decoder for the tests of jpeg_dec and for the comparison in examples/jpegbench.rs. Never linked
+# into the library: c3pixel itself has no dependencies.
+zune-jpeg = { version = "=0.5.19", default-features = false }
+# Decompression for the PNG tests, in the place of the `archive` crate that programs use (same engine).
+miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+codegen-units = 1
+debug = false

@@ -1,0 +1,14 @@
+# An ordinary Linux program with Rust's std and musl, as tools/proc-test.py runs it on MeoOS: built for
+# aarch64-unknown-linux-musl with nothing of MeoOS in it (docs/syscall-design.md, "Programs of other toolchains").
+# Not part of the system image and of no workspace; no dependencies.
+[package]
+name = "linux-probe"
+version = "0.1.0"
+edition = "2021"
+
+[profile.release]
+opt-level = "s"
+strip = true
+panic = "abort"
+
+[workspace]

@@ -1,0 +1,12 @@
+libvpx 1.15.2, https://chromium.googlesource.com/webm/libvpx (tag v1.15.2, commit
+d168454ecd099805c675d4a98c66f4891373302a, taken from its mirror https://github.com/webmproject/libvpx)
+Licence: BSD-3-Clause (LICENSE). PATENTS holds a free patent licence from Google.
+
+UNMODIFIED subset: the VP8 and VP9 decoders, the VP8 encoder and their headers, copied by
+
+    python3 third_party/libvpx/vendor.py
+
+config/ is written by libvpx's configure script, run by vendor.py: config/neon for ARM64, config/c for other machines.
+Threads are on (--enable-multithread).
+rust/videodec/build.rs compiles the decoders and rust/videoenc/build.rs the VP8 encoder; their src/glue.c
+are the only callers.

@@ -1,0 +1,13 @@
+[package]
+name = "c3video"
+version = "0.1.0"
+edition = "2021"
+description = "Decoded video pictures to screen pixels for MeoOS apps (no_std + alloc, no dependencies): colour conversion, scaling, rotation, timing"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3 # an app needs `[profile.release.package.c3video]` with this line
+panic = "abort"
+codegen-units = 1
+debug = false

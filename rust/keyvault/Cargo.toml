@@ -1,0 +1,8 @@
+[package]
+name = "keyvault"
+version = "0.1.0"
+edition = "2021"
+description = "KeyApp vault: file format, key slots and items over Monocypher (no_std + alloc; host-testable)"
+build = "build.rs"
+
+[dependencies]

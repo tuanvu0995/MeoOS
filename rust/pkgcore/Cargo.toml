@@ -1,0 +1,27 @@
+[package]
+name = "pkgcore"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "Packages and system updates for programs: installed apps, repositories, drivers, codecs (no_std; docs/packages.md)"
+
+[lib]
+crate-type = ["rlib"]
+# the crate needs the system underneath; it is tested in QEMU (tools/c3pkg)
+test = false
+doctest = false
+
+[features]
+default = []
+# Repositories, drivers and codecs: they download over HTTPS, whose cryptography needs the FP/SIMD registers, so
+# only a program built for the hard-float target (rust/software) has them. System Settings uses the rest.
+net = ["dep:c3https", "dep:archive", "dep:xz4rust"]
+
+[dependencies]
+meokit = { path = "../meokit" }
+c3https = { path = "../c3https", optional = true }
+# The codec add-on (docs/codecs.md): data.tar of a Debian package is read with the archive library, and its xz
+# compression with xz4rust (MIT, safe Rust, no_std); an own decoder would be some 1500 lines that parse
+# downloaded data. Size: see docs/codecs.md.
+archive = { path = "../archive", optional = true }
+xz4rust = { version = "=0.2.3", default-features = false, features = ["alloc", "crc64"], optional = true }

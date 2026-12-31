@@ -1,0 +1,20 @@
+lwIP STABLE-2_2_1_RELEASE from https://github.com/lwip-tcpip/lwip, a subset of the sources (IPv4 core, API and ethernet), unmodified except as listed below. BSD-3-Clause, see COPYING.
+
+Local changes, to carry over to a newer release:
+
+* `src/api/sockets.c`, `event_callback()`: an event of a netconn that no longer owns its socket slot is ignored.
+  With `LWIP_NETCONN_FULLDUPLEX` off, `netconn_delete()` runs after the slot is free and marks it readable and
+  writable again; a socket just made there then looked connected (a refused `connect` could succeed).
+* Address check beside use: with `LWIP_DHCP_ACD_BESIDE` a DHCP address is bound when it is acknowledged, not
+  when the conflict detection has finished about 8 s later (`src/core/ipv4/dhcp.c`, `src/include/lwip/opt.h`).
+  With the option off, the default, lwIP behaves as released.
+* Timers on demand: with `LWIP_TIMERS_ON_DEMAND` the address check timer (`acd_tmr`, every 100 ms) and the DHCP
+  request timer (`dhcp_fine_tmr`, every 500 ms) run only while they have something to count down, and
+  `LWIP_HOOK_TIMER_STARTED()` is called when they or the TCP timer start, so that the port can wake the TCP/IP
+  thread (`src/core/timeouts.c`, `src/core/ipv4/acd.c`, `src/core/ipv4/dhcp.c`, `src/include/lwip/timeouts.h`,
+  `opt.h`). Code that sets `request_timeout` or gives an `acd` work must call the matching `_needed()`
+  function. With the option off, the default, the timers run as released.
+* Window growth: with `LWIP_TCP_AUTOTUNE` the receive window and the send buffer of a
+  connection start at `TCP_WND_INITIAL` and `TCP_SND_BUF_INITIAL` and grow up to `TCP_WND` and `TCP_SND_BUF`
+  (`tcp_autotune()` in `src/core/tcp.c`; also `src/core/tcp_in.c`, `src/include/lwip/tcp.h`, `opt.h` and
+  `priv/tcp_priv.h`). With the option off, the default, lwIP behaves as released.

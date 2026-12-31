@@ -1,0 +1,36 @@
+# What the decoder takes from the libraries it is loaded with: library, symbol version, name. The build links it
+# against stubs made of this list (stubs.py), so it needs no file of Debian. A name that is missing here fails the
+# link; the version must be the one the library gives it (none newer than glibc 2.44, the add-on's).
+libc.so.6 GLIBC_2.34 __libc_start_main
+libc.so.6 GLIBC_2.16 aligned_alloc
+libc.so.6 GLIBC_2.2.5 __errno_location
+libc.so.6 GLIBC_2.2.5 abort
+libc.so.6 GLIBC_2.2.5 close
+libc.so.6 GLIBC_2.2.5 free
+libc.so.6 GLIBC_2.2.5 malloc
+libc.so.6 GLIBC_2.14 memcpy
+libc.so.6 GLIBC_2.2.5 memcmp
+libc.so.6 GLIBC_2.2.5 memmove
+libc.so.6 GLIBC_2.2.5 memset
+libc.so.6 GLIBC_2.2.5 mmap
+libc.so.6 GLIBC_2.2.5 read
+libc.so.6 GLIBC_2.2.5 strlen
+libc.so.6 GLIBC_2.2.5 syscall
+libc.so.6 GLIBC_2.2.5 write
+libavcodec.so.63 LIBAVCODEC_63 av_new_packet
+libavcodec.so.63 LIBAVCODEC_63 av_packet_alloc
+libavcodec.so.63 LIBAVCODEC_63 av_packet_unref
+libavcodec.so.63 LIBAVCODEC_63 avcodec_alloc_context3
+libavcodec.so.63 LIBAVCODEC_63 avcodec_find_decoder
+libavcodec.so.63 LIBAVCODEC_63 avcodec_flush_buffers
+libavcodec.so.63 LIBAVCODEC_63 avcodec_open2
+libavcodec.so.63 LIBAVCODEC_63 avcodec_receive_frame
+libavcodec.so.63 LIBAVCODEC_63 avcodec_send_packet
+libavcodec.so.63 LIBAVCODEC_63 avcodec_version
+libavutil.so.61 LIBAVUTIL_61 av_channel_layout_index_from_channel
+libavutil.so.61 LIBAVUTIL_61 av_frame_alloc
+libavutil.so.61 LIBAVUTIL_61 av_frame_unref
+libavutil.so.61 LIBAVUTIL_61 av_log_set_level
+libavutil.so.61 LIBAVUTIL_61 av_mallocz
+libavutil.so.61 LIBAVUTIL_61 av_sample_fmt_is_planar
+libavutil.so.61 LIBAVUTIL_61 avutil_version

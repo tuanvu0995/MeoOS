@@ -1,0 +1,32 @@
+[package]
+name = "audiodec"
+version = "0.1.0"
+edition = "2021"
+description = "Audio decoding for MeoOS apps: MP3, FLAC, Ogg Vorbis, Opus and WAV to 16-bit stereo (no_std, no OS calls; see docs/audio-decoding.md)"
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+# Symphonia 0.6.1: safe Rust decoders and file readers, ported to no_std in third_party/symphonia. Writing six
+# decoders here would be tens of thousands of lines that parse hostile files.
+symphonia-core = { path = "../../third_party/symphonia/core" }
+symphonia-metadata = { path = "../../third_party/symphonia/metadata" }
+symphonia-bundle-mp3 = { path = "../../third_party/symphonia/bundle-mp3", default-features = false, features = ["mp3"] }
+symphonia-bundle-flac = { path = "../../third_party/symphonia/bundle-flac" }
+symphonia-codec-pcm = { path = "../../third_party/symphonia/codec-pcm" }
+symphonia-codec-vorbis = { path = "../../third_party/symphonia/codec-vorbis" }
+symphonia-format-ogg = { path = "../../third_party/symphonia/format-ogg" }
+symphonia-format-riff = { path = "../../third_party/symphonia/format-riff" }
+# the `std::io` traits that Symphonia's sources implement
+c3std = { path = "../../third_party/symphonia/c3std" }
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+codegen-units = 1
+debug = false
+
+# the tests decode whole files; without optimisation they take minutes
+[profile.dev]
+opt-level = 2

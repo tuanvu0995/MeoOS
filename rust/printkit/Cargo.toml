@@ -1,0 +1,31 @@
+# Printing for apps: the Print dialog and the PDF file it writes (docs/print.md).
+[package]
+name = "printkit"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "The system Print dialog: page layout, preview and PDF writing with optional AES-256 protection (no_std)"
+
+[features]
+default = []
+# The dialog itself, which needs the toolkit. Without it the crate builds and is tested on any computer.
+dialog = ["dep:meokit", "dep:c3pixel"]
+
+[dependencies]
+meokit = { path = "../meokit", optional = true }
+# the JPEG encoder of the pictures in the PDF file
+c3pixel = { path = "../c3pixel", optional = true }
+# AES and SHA-2 for password protection (ISO 32000-2, AES-256): tested implementations, not our own
+aes = "=0.9.4"
+sha2 = { version = "=0.11.3", default-features = false }
+# compression of text pages and of the embedded font (the same version as rust/archive)
+miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
+
+# As in rust/c3apps, so that tests with --release run the code that ships.
+[profile.release]
+opt-level = "s"
+lto = true
+
+# for examples/sample.rs, the file tools/print-test.py reads back with the renderer of the PDF viewer
+[dev-dependencies]
+c3pixel = { path = "../c3pixel" }

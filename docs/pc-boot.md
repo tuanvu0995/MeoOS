@@ -1,0 +1,311 @@
+# Booting a real PC: boot chain, boot stick and logs
+
+**Only part of this page has been verified on a PC, and on one machine** (Intel i5-11400). Observed there
+(2026-12-26): a UEFI boot from a USB 3.0 stick to the desktop, all 12 processor threads started, USB hubs, a
+keyboard and a mouse ([usb.md](usb.md#on-a-real-pc-what-was-reviewed-and-what-to-expect)), the kernel log on the
+stick, the onboard Ethernet and SSH over it with a key, and shut down (with kernel `910d706`). Restart from the menu
+has not been tested there. With a development build whose sound driver is not in this tree, sound was heard on the
+monitor over HDMI (2026-12-26). On 2026-12-27 a development build with installer changes that are not in this tree was
+installed on that PC's internal NVMe disk, started from it and took one A/B update
+([installer-design.md](installer-design.md)). What this page does not name here has been tried in QEMU only, or not at all. What is
+marked **Planned** is design only.
+
+## Goal and limits
+
+1. MeoOS starts from a USB stick on a UEFI PC (the first one: Intel Core i5-11400, B560 board, display on
+   HDMI, no serial port, wired USB keyboard) and leaves a log that can be read afterwards on another computer.
+2. The PC is then used over the network through SSH instead of installing another system on it.
+3. A new system can be put on the stick over SSH and falls back by itself if it does not start.
+
+Limits that every step keeps:
+
+- **No firmware variables are written**: no `SetVariable`, no boot entries, no runtime services at all. The
+  stick is started from the firmware's boot menu.
+- **No driver for internal drives** (NVMe, AHCI) is in the image, so they cannot be written.
+- Before the first start on real hardware, the image is reviewed for every MSR, I/O port, PCI configuration
+  and MMIO write: nothing may set voltages or power limits, write firmware storage or reach an internal drive.
+  The review is done on the exact commit the image is built from.
+- Proven in QEMU first (`tools/pc-boot-test.py`): OVMF, an emulated xHCI stick, 4 cores, and dummy internal
+  disks that must be byte-identical afterwards.
+
+## The boot chain
+
+```mermaid
+flowchart TD
+    FW["UEFI firmware"] -->|"loads \EFI\BOOT\BOOTX64.EFI"| EFI["EFI stage (arch/x86_64/efi.c)"]
+    EFI -->|"firmware file services"| F1["\SENOS\LAST.LOG, RAM.LOG: what the previous boot left"]
+    EFI -->|"firmware file services"| F2["\SENOS\BOOT.LOG: every step of this stage"]
+    EFI -->|"struct boot_info, ExitBootServices"| K["kernel: paging, screen console, early log"]
+    K --> U["USB stack finds the stick"]
+    U -->|"raw sectors of a preallocated file"| F3["\SENOS\KERNEL.LOG"]
+    K --> D["desktop, shell, services"]
+    K -.->|"same text"| RAM["log area in RAM, survives a warm restart if the firmware lets it"]
+    RAM -.->|"next boot"| EFI
+```
+
+The image is one file, `c3os.bin`, which is its own EFI application. The EFI stage collects the memory map,
+the graphics output framebuffer and its PCI owner, the ACPI RSDP and the GUIDs of the disk and partition it
+was started from, then leaves boot services. The kernel receives them in `struct boot_info`
+(`arch/x86_64/bootinfo.h`).
+
+All usable RAM of the firmware's memory map becomes kernel heap, the ranges above 4 GB included.
+
+The display may belong to the integrated graphics or to a plug-in card, and either may place its framebuffer
+above 4 GB. The stage takes the graphics output the firmware's console draws on, else the first one below a PCI
+device, and hands the other outputs to the kernel as mirrors of the log. It keeps the mode the firmware chose.
+An output without a linear framebuffer is named on the firmware console and skipped.
+
+## What can be seen when something fails
+
+| Where it fails | What is left |
+|---|---|
+| In the EFI stage | text on the firmware console and `BOOT.LOG` (rewritten after every step) |
+| Between `ExitBootServices` and the screen console | a white square in the top left corner of the screen: the firmware was left, the kernel did not get to its page tables |
+| In the kernel before USB works | the kernel text on screen (readable enough to photograph); after a warm restart, `RAM.LOG` if the firmware kept the RAM |
+| In the kernel after USB works | the screen and `KERNEL.LOG` |
+| A panic | the panic text on screen; the panic path does not use USB |
+
+### Screen console
+
+The kernel draws its log on the firmware framebuffer as soon as its page tables are up, the lines logged before
+included (`soc/qemu-pc/bootcon.c`), but a normal boot shows none of it: the screen goes from the boot picture to
+the desktop. The log is on the screen, and the desktop waits for a key, after a crash of the run before and when
+Esc is pressed during the boot; a kernel fault brings the log back at any time, and the boot picture itself shows
+it when no login screen appears. A `BOOTCON_HOLD=1` build waits on every boot.
+
+### VT-d
+
+The kernel reads the ACPI `DMAR` table and each remapping unit's global status register, without writing, and
+logs whether DMA remapping is on (`soc/qemu-pc/dmar.c`). MeoOS programs no IOMMU: with translation on, device
+DMA fails, the USB stick is not found, and VT-d has to be turned off in the firmware set-up.
+
+### The machine without its relics
+
+The tick comes from the local APIC (`lapic.c`). The TSC rate is measured against the PIT where it counts and
+taken from CPUID where it does not. A missing serial port is noticed and left alone. Ports that only QEMU has
+(`fw_cfg`, the power-off port) are used only under a hypervisor; a PC is switched off and restarted through its
+ACPI tables ([below](#power-off-and-restart)).
+
+## Files on the stick
+
+The PC image is built with sound (`AUDIO=1` unless `AUDIO=` is given): the Intel HDA driver plays through the
+board's analog jacks, not yet tried on the PC ([audio-design.md](audio-design.md#intel-hda-drivershdac)). After a boot,
+`dmesg | grep hda` and `cat /proc/audio` say what it found.
+
+`make SOC=qemu-pc pc-image` writes two files into the build directory, for the layout of
+[stick-layout.md](stick-layout.md):
+
+| File | Content |
+|---|---|
+| `senos-pc.img` | a sparse image of the whole stick (123 GB, of which a few MB are used): GPT, a 64 MiB FAT32 system partition with `\EFI\BOOT\BOOTX64.EFI` (the system) and the log files, a reserved partition up to 4 GiB, and one SenFS volume on the rest |
+| `senos-pc.ext` | what has to be on the stick, taken from that image by `tools/pc-extents.py`: this is what the writing tool takes |
+
+`PC_DISK_SECTORS` sets the size of the stick. `PC_IDS=<file>` keeps the disk and partition GUIDs of one stick in
+a file outside the repository (made on first use): an update is accepted only by a stick with exactly the image's
+partition table, so every image for that stick is built with the same file.
+
+`tools/mkesp.py` creates every file **at its full size, in one contiguous run of clusters**. Nothing creates,
+grows or deletes a file on the partition while the system runs, so the FAT structures are not touched: the
+kernel writes sectors inside the log file's run after checking it read-only. The text of the log ends at the
+first zero byte. `KERNEL.LOG` starts over at each boot: read the stick before starting the PC from it again.
+
+The image holds four log files, all preallocated:
+
+| File | Size | Written by | Content |
+|---|---|---|---|
+| `\SENOS\KERNEL.LOG` | 4 MB | USB driver | this boot, about once a second |
+| `\SENOS\LAST.LOG` | 4 MB | EFI stage | a copy of `KERNEL.LOG` as the previous boot left it |
+| `\SENOS\RAM.LOG` | 256 KB | EFI stage | the previous boot's log from RAM, or a line saying none was found |
+| `\SENOS\BOOT.LOG` | 64 KB | EFI stage | the steps of this stage |
+
+The EFI stage writes through the firmware's file protocol into existing files (`arch/x86_64/efi_log.c`).
+
+**Where it stops, when it does.** The stage clears the screen and prints nothing while all goes well; the kernel
+log has a line with its times (`[efi] loader: entered ... ms after reset`). `BOOT.LOG` gets a first line as soon as the boot partition is open, before the larger
+files. Where the stage gives up it prints the reason and waits up to 30 seconds for a key before it returns to the
+firmware, which would otherwise go on to its next boot entry without a word.
+RAM is **not guaranteed** to survive a restart, so `RAM.LOG` is a help, not a promise.
+
+## The screen mode
+
+The firmware hands over whatever mode it set, which can be small: one board gave 1024x768 on a 1920x1080 monitor
+after its settings were reset. The kernel cannot change it later (no driver sets modes), so the UEFI stage picks
+one before it leaves the firmware, on the output the kernel draws on (`arch/x86_64/gopmode.c`):
+
+1. The monitor's preferred size, read from its EDID as the firmware holds it (active, else discovered), at most
+   3840x2160: the listed mode of that size, else the largest one inside it.
+2. Without a usable EDID, the largest listed mode up to 1920x1080, and only if it is larger than the current one:
+   firmware lists modes that a monitor cannot show.
+3. Only modes with 32-bit pixels that the kernel can draw in. If setting one fails, the firmware's mode is set
+   again and used. `BOOT.LOG` has the monitor's size, every listed mode and the choice (`[efi] screen: ...`).
+
+The stage of an image started from a system slot does this too, so an installed disk gets it with an update.
+A kernel started by `kexec` keeps the mode of the one before it.
+
+## The first start on a PC
+
+1. **Firmware set-up.** UEFI boot (no CSM), Secure Boot off, Fast Boot off, VT-d off if the set-up offers it,
+   network stack off. Change nothing about voltages, clocks, memory profiles, fans or storage.
+2. **Unplug every other USB drive and card reader.** A wired USB keyboard stays.
+3. Write `senos-pc.ext` to the stick with the writing tool, which is kept outside the repository: it takes only
+   the one expected stick, checks the file's SHA-256 and reads back what it wrote. The first write is a full one
+   and erases the stick; later writes replace only the system partition ([stick-layout.md](stick-layout.md)).
+4. Start from the stick through the firmware's boot menu. The boot order need not change.
+5. **What to see:** the boot picture, then the desktop asking for a first account. To read the boot log on the
+   screen, press Esc a few times while the picture shows: it lists the version, memory, `[boot] UEFI: ...`,
+   `[vtd] ...`, the PCI devices (`[pci]`), `[usb] ...` lines, `the system disk is the USB disk this system was
+   started from` and `[usb] kernel log goes to SENOS/KERNEL.LOG`; another key goes on to the desktop.
+6. Switch off through the desktop's power button. If the machine stays on, it says why and that it is safe to
+   turn it off.
+7. **Read the log** on another computer: mount the stick's EFI system partition and take `SENOS/KERNEL.LOG`.
+
+If the screen stops early, photograph it and note the last lines.
+
+## The log area in RAM
+
+The same text, from the first line of the EFI stage to the last of the kernel, goes into one buffer outside
+the kernel image. It is the whole boot, not the 256 KB ring of `dmesg`.
+
+- **Where.** 256 KB at the first of a fixed list of physical addresses (`0x04000000`, `0x08000000`,
+  `0x10000000`) that the firmware grants with `AllocatePages(AllocateAddress)`. Before allocating, the EFI
+  stage reads all of them for a valid header from the previous boot. The kernel gets the address in
+  `boot_info` and marks the range reserved, so no allocator hands it out.
+- **Format** (`include/bootlog.h`, little endian): a header, then a ring of text.
+
+  | Offset | Field | |
+  |---|---|---|
+  | 0 | `magic[8]` | `SENOSLOG` |
+  | 8 | `version` (u32) | 1 |
+  | 12 | `header_size` (u32) | 64: the ring starts there |
+  | 16 | `capacity` (u32) | bytes of the ring |
+  | 20 | `crc` (u32) | CRC-32 of bytes 0 to 19 |
+  | 24 | `written` (u64) | bytes ever appended; the ring holds the last `capacity` of them |
+  | 32 | `check` (u64) | `~written`: a half-written or decayed counter is not believed |
+  | 40 | reserved, zero | |
+
+  Lines start with the uptime, as in `KERNEL.LOG`. Appending writes the text, then `written` and `check`, then
+  flushes the changed cache lines (`clflush`), because a warm restart need not write caches back.
+- **API.**
+
+  ```c
+  void   bootlog_write(const char *text, size_t n);          /* any context, interrupts on or off */
+  /* Copy text from byte position *pos (0: the oldest kept) and advance it; *lost counts bytes the ring
+   * dropped before they were read. 0 when there is nothing new. */
+  size_t bootlog_read(uint64_t *pos, char *out, size_t max, uint64_t *lost);
+  ```
+
+  `kprintf` appends to it on every platform. Where no loader provides an area, the log is a 16 KB buffer of
+  the kernel's own (`kernel/bootlog.c`), so a reader works the same way everywhere. `bootlog_read` takes no
+  lock and is safe while another core or an interrupt writes. There is no notification on error lines: the
+  kernel log has no severity, so the USB writer looks once a second.
+
+  Built in `include/bootlog.h`, `kernel/bootlog.c` and `arch/x86_64/efi_log.c`.
+
+### Who owns what
+
+| Part | Owner |
+|---|---|
+| EFI stage and its log files, screen console, log area, `boot_info`, `tools/mkesp.py` | amd64 port |
+| xHCI and mass storage, finding `KERNEL.LOG` (read-only FAT and GPT lookup, contiguity and bounds checks) and writing it | USB branch |
+
+The USB writer reads with `bootlog_read` in place of `klog_next_line`, and keeps polling even when it has an
+interrupt, since a legacy interrupt may never arrive on a PC. It finds the file itself from the disk GUID;
+no sector number is passed in `boot_info`. If any check fails it writes nothing.
+
+## Using the PC over SSH
+
+The SSH server is part of the kernel (`net/sshd.c`), so this needs no user processes. An image for it is built
+with a public key:
+
+    make SOC=qemu-pc SSH_KEY=<public key file> pc-image
+
+The SenFS volume that `tools/pc-data.py` makes for the data partition then holds (without a key it is empty):
+
+| File | Content |
+|---|---|
+| `/root/.ssh/authorized_keys` | the key, from a file outside the repository (ed25519 only) |
+| `/etc/ssh/sshd_config` | `PasswordAuthentication no`, `PermitRootLogin prohibit-password` |
+| `/etc/services.off` | `+sshd`: the server is on |
+
+Everything else is created at the first start; the host key is generated then and stays on the stick. The
+[firewall](firewall.md) lets SSH in from the local network only, and the web server stays off.
+
+The wired Intel I219-V is driven by the `e1000e` driver ([e1000e.md](e1000e.md), which also says what to look
+for in the log when there is no address); in QEMU only its sibling, the 82574L, can be tried. The address appears on screen and in the log as `[net] en0: address ...`. Connect
+with `ssh -i <private key> root@<address>`.
+
+`tools/pc-boot-test.py` checks all of this when `SSH_KEY` in its environment names the private key: login with
+the key, no password offered, the same host key after a restart.
+
+## Processor clock
+
+The firmware leaves a PC's cores at their base clock (the i5-11400 tried: 2.6 GHz of up to 4.4). Where CPUID
+reports hardware-managed performance states (leaf 6, EAX bit 7), each core turns them on (`IA32_PM_ENABLE`) and
+asks in `IA32_HWP_REQUEST` for the whole range `IA32_HWP_CAPABILITIES` reports, with no desired level and, where
+supported, a balanced energy preference (`soc/qemu-pc/hwp.c`, `tests/host/hwp_test.c`). The processor then sets
+clock and voltage itself and lowers them when idle or hot. **Nothing else is written**: no voltage, turbo ratio,
+power limit or overclocking register, and nothing at all if `IA32_MISC_ENABLE` says the firmware switched turbo
+off. A processor without HWP is left as it is. HWP stays on until the processor is reset, so a kernel started by
+another kernel finds it on.
+
+The log says per core what was offered, what was asked and what the core runs at, the thermal status
+(`IA32_THERM_STATUS`, read only), and after boot the range of clocks with every core busy. QEMU reports none of
+this, and nothing is done there.
+
+## Power off and restart
+
+Only an asked-for shutdown or restart (`poweroff`, `reboot`, the power menu) comes this way, after the disks and
+`KERNEL.LOG` are written and flushed (`kernel/power.c`). Then every device is stopped (`pci_stop_all()`, the
+xHCI controller included, so nothing can reach the stick any more).
+
+The ACPI tables are read at start, and the log says what will work: `[acpi] power off: ...` and
+`[acpi] reset register: ...`. `soc/qemu-pc/acpi_tables.c` takes the PM1 control registers and the reset register
+from the FADT and the sleep types from the `\_S5` package of the DSDT or an SSDT. Signature, length, checksum,
+address space (I/O or memory) and width are checked; no AML is run; what does not parse makes the operation
+unavailable.
+
+| Operation | Writes, in this order |
+|---|---|
+| power off | only if `SCI_EN` is clear: the FADT's `ACPI_ENABLE` value, once, to its `SMI_CMD` port, then a wait of up to 3 s for `SCI_EN`. Then PM1a_CNT and PM1b_CNT: `SLP_TYP` (other bits as read, `SLP_EN` clear), then the same with `SLP_EN` |
+| restart | the FADT's reset register with its value; port `0xCF9` = `0x02`, then `0x06`; port `0x64` = `0xFE` |
+
+Nothing else is written for this (the clock is read at boot through ports `0x70`/`0x71`, writing only the register
+index; [time.md](time.md#the-pcs-cmos-clock)): no GPE or CMOS registers, no UEFI `ResetSystem`. A PC's firmware may
+leave ACPI mode off (`SCI_EN` clear; the one tried does); it is switched on at power-off only, never at start, so
+that nothing changes during normal use. Where the tables give no way, or the bit stays clear, MeoOS does not try
+to power off. A machine that
+stays on shows an empty screen with the reason and "It is now safe to turn off the computer." A panic restarts
+without reading any table (`0xCF9`, keyboard controller). QEMU's own loader (`-kernel`) passes no tables; the
+kernel then searches the BIOS area (`0xE0000`-`0xFFFFF`) for the root pointer, so restart and the other cores
+work there too. ACPI mode is off after that loader, so power-off uses QEMU's port, under a hypervisor only.
+
+`tools/acpi-test.py` runs the parser on damaged tables on the development computer.
+
+## Updating over the network (kept open in the layout)
+
+The images and the state move to preallocated files, written by the kernel the same way as `KERNEL.LOG`, so this
+needs no firmware variable and no FAT writing. The 64 MiB system partition is too small for two images: where
+they go (partition 3, which is reserved for it, or files there) is **open**:
+
+| File | Role |
+|---|---|
+| `\EFI\BOOT\BOOTX64.EFI` | a small loader that stays |
+| `\SENOS\A.EFI`, `\SENOS\B.EFI` | two signed system images |
+| `\SENOS\BOOT.STA` | the two copies of `struct ab_state` ([updates.md](updates.md)): active slot, slot on trial, tries left |
+
+The USB writer then needs a table of the regions it may write (these three files and `KERNEL.LOG`), each
+found and checked the same way; it has one region today.
+
+The loader verifies and starts a slot as the existing stage loader does: a new system gets three tries and is
+given up if it never reports itself healthy. A system that hangs still needs a hand on the power button,
+because a PC has no watchdog driver yet. Until this is built, `BOOTX64.EFI` is the system image itself; the
+reserved partition has room for the two slots, so the layout of the stick need not change.
+
+## Order of work
+
+1. amd64 links and boots in QEMU again.
+2. UEFI boot and the higher-half kernel on the current tree.
+3. The stick image with the screen console and the logs, proven with OVMF and an emulated xHCI stick.
+4. SSH on the PC (RAM root, stick root, network driver, firewall).
+5. User processes, then ACPI tables and MSI. MSI moves earlier only if a driver cannot work without it on the
+   PC.

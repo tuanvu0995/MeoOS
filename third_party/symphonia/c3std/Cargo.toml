@@ -1,0 +1,11 @@
+[package]
+name = "c3std"
+version = "0.1.0"
+edition = "2021"
+description = "The few parts of the Rust standard library that Symphonia uses, on top of core and alloc"
+
+[dependencies]
+# f32/f64 functions (sin, sqrt, powf ...): core has none of them for targets without an OS
+libm = "=0.2.16"
+# HashMap: alloc has only BTreeMap, and the keys Symphonia uses are not ordered
+hashbrown = { version = "=0.15.5", default-features = false, features = ["default-hasher"] }

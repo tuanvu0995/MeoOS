@@ -1,0 +1,17 @@
+[package]
+name = "searchcore"
+version = "0.1.0"
+edition = "2021"
+description = "The part of quick search without a screen: name index, folder scan, matching and ranking (no_std, no OS calls; see docs/search.md)"
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+textfold = { path = "../textfold" }
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+codegen-units = 1
+debug = false

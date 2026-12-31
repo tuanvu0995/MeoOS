@@ -1,0 +1,24 @@
+[package]
+name = "vk-triangle"
+version = "1.0.0"
+edition = "2021"
+description = "Sample app for MeoOS: meokit's window and a triangle drawn with Vulkan (see docs/vulkan-package.md)"
+
+[lib]
+# linked against glibc by tools/venus/package.py, not by cargo
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+meokit = { path = "../../meokit" }
+# Vulkan (ash) and the window, on glibc
+meovk = { path = "../../meovk" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+codegen-units = 1
+debug = false
+
+[workspace]

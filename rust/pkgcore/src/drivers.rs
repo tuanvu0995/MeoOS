@@ -1,0 +1,367 @@
+//! Drivers for the devices of this machine that have none (docs/missing-drivers.md). The MeoOS repository offers them,
+//! whose address and key are part of the build (`driver_repo_url`, include/c3os_syscall.h), and after it the
+//! repositories an administrator added, each with its own list signed by its own key.
+//!
+//! What fits is decided here, from /proc/hardware and the downloaded list: nothing about the hardware is sent. The
+//! kernel checks a driver file again by itself before it keeps it (signature, processor, interface, version).
+
+use crate::reader::{self, unhex, Against};
+use crate::{admin, hex, z};
+use crate::repo::{self, Package};
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+use core::ffi::{c_char, c_int, CStr};
+use meokit::{fs, settings};
+
+/// `struct missing_device` of include/driver_notice.h.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct RawMissing {
+    id: [u8; 24],
+    kind: *const c_char,
+}
+
+/// `MISSING_MAX` of include/driver_notice.h.
+const MISSING_MAX: usize = 16;
+/// 64 drivers with 64 devices each stay below it.
+const LIST_MAX: usize = 256 * 1024;
+/// The serial of the newest list seen. The list is public and expires, and the kernel refuses older drivers: this
+/// only keeps a server from going back to an old list. An added repository has "drivers.<its id>".
+const SERIAL: &str = "drivers.serial";
+
+extern "C" {
+    static driver_repo_url: [c_char; 0];
+    static driver_repo_key: [u8; 32];
+    fn missing_devices(hardware: *const c_char, out: *mut RawMissing, max: u32) -> u32;
+    fn c3_driver_install(path: *const c_char, repo: *const c_char, why: *mut c_char, max: c_int) -> c_int;
+    fn c3_driver_remove(name: *const c_char, why: *mut c_char, max: c_int) -> c_int;
+}
+
+/// The devices a driver is for: `struct driver_list_device`, only the fields named in `fields` count.
+#[derive(Clone)]
+struct Match {
+    bus: u8,
+    fields: u8,
+    /// vendor, device, class, subclass, protocol: in the order of the bits of `fields`
+    values: [u16; 5],
+}
+
+const DEVICE_ID: u8 = 2;
+
+/// Who offers a driver. `id` and `name` are "" for the MeoOS repository.
+#[derive(Clone, Default)]
+pub struct Source {
+    pub id: String,
+    pub name: String,
+    url: String,
+}
+
+#[derive(Clone)]
+pub struct Driver {
+    pub name: String,
+    pub version: String,
+    pub title: String,
+    pub source: Source,
+    vcode: u32,
+    interface: [u8; 32],
+    file: Package,
+    devices: Vec<Match>,
+}
+
+impl Driver {
+    pub fn size(&self) -> u32 {
+        self.file.size
+    }
+}
+
+/// A line of /proc/hardware.
+struct Device {
+    bus: u8,
+    values: [u16; 5],
+}
+
+/// A module of the data partition, from /proc/modules.
+struct Module {
+    name: String,
+    vcode: u32,
+    state: String,
+    reason: String,
+}
+
+/// What the Drivers page has a row for.
+pub enum Row {
+    Available { id: String, kind: String, driver: Driver },
+    Unsupported { id: String, kind: String },
+    /// The list could not be had: why.
+    Unknown { id: String, kind: String, why: String },
+    /// Installed or removed since the system started.
+    Restart { name: String, title: String, removed: bool },
+    Failed { name: String, title: String, why: String },
+}
+
+fn device(line: &str) -> Option<(String, Device)> {
+    let mut w = line.split(' ');
+    let (bus, _place, ids, class) = (w.next()?, w.next()?, w.next()?, w.next()?);
+    let (vendor, product) = ids.split_once(':')?;
+    let hex16 = |s: &str| u16::from_str_radix(s, 16).ok();
+    let mut c = class.split('.').map(hex16);
+    let number = match bus {
+        "pci" => 1,
+        "usb" => 2,
+        "virtio" => 3,
+        _ => return None,
+    };
+    let values = [hex16(vendor)?, hex16(product)?, c.next()??, c.next()??, c.next()??];
+    Some((format!("{bus} {ids}"), Device { bus: number, values }))
+}
+
+/// How well a driver fits a device, by the rule of kernel/driver_match.c: an id before a class. 0: not at all.
+fn fit(driver: &Driver, have: &Device) -> u8 {
+    driver.devices.iter()
+        .filter(|m| m.bus == have.bus && (0..5).all(|i| m.fields & 1 << i == 0 || m.values[i] == have.values[i]))
+        .map(|m| if m.fields & DEVICE_ID != 0 { 2 } else { 1 })
+        .max()
+        .unwrap_or(0)
+}
+
+/// The interface of the running kernel and the installed modules.
+fn modules() -> Result<([u8; 32], Vec<Module>), String> {
+    let text = fs::read_to_string("/proc/modules").map_err(|_| String::from("this system has no driver modules"))?;
+    let mut lines = text.lines();
+    let interface = lines.next().and_then(|l| l.strip_prefix("interface ")).and_then(unhex::<32>)
+        .ok_or_else(|| String::from("this system has no driver modules"))?;
+    let modules = lines.filter_map(|l| {
+        let mut w = l.splitn(4, ' ');
+        Some(Module {
+            name: String::from(w.next()?),
+            vcode: w.next()?.parse().ok()?,
+            state: String::from(w.next()?),
+            reason: String::from(w.next().unwrap_or("")),
+        })
+    }).collect();
+    Ok((interface, modules))
+}
+
+fn address() -> Result<&'static str, String> {
+    let url = unsafe { CStr::from_ptr(driver_repo_url.as_ptr()) }.to_str().unwrap_or("");
+    if url.is_empty() { Err(String::from("no driver repository is set up")) } else { Ok(url) }
+}
+
+/// Check a list with its signature and note its serial under `setting`.
+fn list(from: &Source, setting: &str, data: &[u8], against: impl FnOnce(u32) -> Against) -> Result<Vec<Driver>, String> {
+    let sig = repo::fetch(&from.url, "drivers.list.sig", 64)?;
+    if sig.len() != 64 {
+        return Err(String::from("invalid signature"));
+    }
+    let seen = settings::get_string(setting).and_then(|s| s.parse().ok()).unwrap_or(0);
+    let (serial, mut drivers) = read(&reader::ask_drivers(data, &sig, &against(seen))?)?;
+    if serial > seen {
+        let _ = settings::set_string(setting, &format!("{serial}"));
+    }
+    for d in &mut drivers {
+        d.source = from.clone();
+    }
+    Ok(drivers)
+}
+
+fn main_list() -> Result<Vec<Driver>, String> {
+    let from = Source { url: String::from(address()?), ..Source::default() };
+    let data = repo::fetch(&from.url, "drivers.list", LIST_MAX)?;
+    list(&from, SERIAL, &data, |min_serial| Against {
+        pinned: Some(unsafe { driver_repo_key }),
+        next: None,
+        min_serial,
+        now: settings::now_utc(),
+    })
+}
+
+/// The drivers of an added repository. Most have only apps: no list there is no error, but no answer is one.
+fn added_list(repo: &repo::Added) -> Result<Vec<Driver>, String> {
+    let known = repo::stored(&repo.id)?;
+    let from = Source { id: repo.id.clone(), name: String::from(known.name()), url: repo.url.clone() };
+    let said = |why: String| format!("{}: {why}", from.name);
+    if from.url.starts_with('/') && fs::metadata(&from.url).is_ok()
+        && fs::metadata(&format!("{}/drivers.list", from.url.trim_end_matches('/'))).is_err()
+    {
+        return Ok(Vec::new());
+    }
+    let data = match repo::fetch(&from.url, "drivers.list", LIST_MAX) {
+        Err(why) if why == "the server answered 404" => return Ok(Vec::new()),
+        data => data.map_err(said)?,
+    };
+    list(&from, &format!("drivers.{}", repo.id), &data, |min_serial| known.against(min_serial)).map_err(said)
+}
+
+/// Every driver on offer, the MeoOS repository's first, and why a list could not be had. An error is never the same
+/// as an empty list.
+fn lists() -> (Vec<Driver>, Option<String>) {
+    let (mut drivers, mut trouble) = (Vec::new(), None);
+    for l in core::iter::once(main_list()).chain(repo::added().iter().map(added_list)) {
+        match l {
+            Ok(l) => drivers.extend(l),
+            Err(why) => {
+                trouble.get_or_insert(why);
+            }
+        }
+    }
+    (drivers, trouble)
+}
+
+/// The answer of the reading process.
+fn read(answer: &str) -> Result<(u32, Vec<Driver>), String> {
+    let bad = || String::from("the list could not be read");
+    let (mut serial, mut drivers) = (0, Vec::<Driver>::new());
+    for line in answer.lines() {
+        let (word, value) = line.split_once(' ').ok_or_else(bad)?;
+        match word {
+            "serial" => serial = value.parse().map_err(|_| bad())?,
+            "driver" => {
+                let w: Vec<&str> = value.split(' ').collect();
+                let [name, version, vcode, size, interface, sha256, file] = w[..] else { return Err(bad()) };
+                drivers.push(Driver {
+                    name: String::from(name),
+                    version: String::from(version),
+                    title: String::new(),
+                    source: Source::default(),
+                    vcode: vcode.parse().map_err(|_| bad())?,
+                    interface: unhex(interface).ok_or_else(bad)?,
+                    file: Package {
+                        id: String::from(name),
+                        size: size.parse().map_err(|_| bad())?,
+                        sha256: unhex(sha256).ok_or_else(bad)?,
+                        file: String::from(file),
+                        ..Package::default()
+                    },
+                    devices: Vec::new(),
+                });
+            }
+            "title" => drivers.last_mut().ok_or_else(bad)?.title = String::from(value),
+            "device" => {
+                let n: Vec<u16> = value.split(' ').filter_map(|v| v.parse().ok()).collect();
+                let [bus, fields, values @ ..] = &n[..] else { return Err(bad()) };
+                drivers.last_mut().ok_or_else(bad)?.devices.push(Match {
+                    bus: *bus as u8,
+                    fields: *fields as u8,
+                    values: values.try_into().map_err(|_| bad())?,
+                });
+            }
+            _ => {}
+        }
+    }
+    Ok((serial, drivers))
+}
+
+/// The devices without a driver that the notice counts too (kernel/driver_missing.c): id and kind.
+fn missing(hardware: &str) -> Vec<(String, String)> {
+    let mut raw = [RawMissing { id: [0; 24], kind: core::ptr::null() }; MISSING_MAX];
+    let n = unsafe { missing_devices(z(hardware).as_ptr() as *const c_char, raw.as_mut_ptr(), MISSING_MAX as u32) };
+    raw[..(n as usize).min(MISSING_MAX)].iter().map(|m| {
+        let end = m.id.iter().position(|&c| c == 0).unwrap_or(m.id.len());
+        let kind = unsafe { CStr::from_ptr(m.kind) };
+        (String::from_utf8_lossy(&m.id[..end]).into_owned(), kind.to_string_lossy().into_owned())
+    }).collect()
+}
+
+/// Is `d` worth installing where the module `m` of its name is already? Not the one that just failed here.
+fn replaces(d: &Driver, m: &Module) -> bool {
+    m.state == "removed" || d.vcode > m.vcode || (m.state == "unused" && m.reason.contains("interface"))
+}
+
+pub fn rows() -> Result<Vec<Row>, String> {
+    let (interface, modules) = modules()?;
+    let hardware = fs::read_to_string("/proc/hardware").map_err(|_| String::from("cannot read the list of devices"))?;
+    let devices: Vec<(String, Device)> = hardware.lines().filter_map(device).collect();
+    let missing = missing(&hardware);
+    let mut shown: Vec<&Module> = modules.iter()
+        .filter(|m| ["installed", "removed", "failed", "unused"].contains(&m.state.as_str()))
+        .collect();
+    let mut out = Vec::new();
+    if missing.is_empty() && shown.is_empty() {
+        return Ok(out); // nothing to ask a server about
+    }
+    let (listed, trouble) = lists();
+    let title = |name: &str| {
+        listed.iter().find(|d| d.name == name)
+            .map_or_else(|| String::from(name), |d| d.title.clone())
+    };
+    for (id, kind) in missing {
+        // one id may have several lines: a USB device has one for each of its interfaces
+        // MeoOS's own driver before any other, however well that one fits
+        let best = listed.iter().filter(|d| d.interface == interface)
+            .map(|d| (devices.iter().filter(|(i, _)| *i == id).map(|(_, h)| fit(d, h)).max().unwrap_or(0), d))
+            .filter(|(f, _)| *f > 0)
+            .max_by_key(|(f, d)| (d.source.id.is_empty(), *f, d.vcode));
+        let Some((_, d)) = best else {
+            out.push(match &trouble {
+                Some(why) => Row::Unknown { id, kind, why: why.clone() },
+                None => Row::Unsupported { id, kind },
+            });
+            continue;
+        };
+        match shown.iter().position(|m| m.name == d.name) {
+            Some(at) if shown[at].state == "installed" || !replaces(d, shown[at]) => continue, // its own row says it
+            Some(at) => {
+                shown.remove(at);
+            }
+            None => {}
+        }
+        out.push(Row::Available { id, kind, driver: d.clone() });
+    }
+    for m in shown {
+        let (name, title) = (m.name.clone(), title(&m.name));
+        out.push(match m.state.as_str() {
+            "installed" | "removed" => Row::Restart { name, title, removed: m.state == "removed" },
+            _ => Row::Failed { name, title, why: m.reason.clone() },
+        });
+    }
+    Ok(out)
+}
+
+/// The kernel's answer: 0, or its reason.
+fn result(r: c_int, why: &[u8]) -> Result<(), String> {
+    if r == 0 {
+        return Ok(());
+    }
+    let n = why.iter().position(|&c| c == 0).unwrap_or(0);
+    let why = String::from_utf8_lossy(&why[..n]).into_owned();
+    Err(if why.is_empty() { format!("the system refused it ({r})") } else { why })
+}
+
+/// Download the driver `name` of the repository `source` ("" for MeoOS's) that fits a device of this machine and
+/// install it. It is used after a restart.
+pub fn install(name: &str, source: &str, progress: &mut dyn FnMut(u64, u64) -> bool) -> Result<(), String> {
+    let driver = rows()?.into_iter()
+        .find_map(|r| match r {
+            Row::Available { driver, .. } if driver.name == name && driver.source.id == source => Some(driver),
+            _ => None,
+        })
+        .ok_or_else(|| String::from("not offered for this computer"))?;
+    let from = driver.source.url.as_str();
+    let path = repo::bring(from, &driver.file, &format!("{name}.kmod"), progress)?;
+    let done = repo::checked(&path, &driver.file).and_then(|()| {
+        let mut target = format!("sha256:{} {} {name}", hex(&driver.file.sha256), driver.vcode);
+        if !source.is_empty() {
+            target = format!("{target} {from}"); // the dialog shows where it comes from
+        }
+        admin::require_unless_root("driver-install", &target)?;
+        let mut why = [0u8; 128];
+        let r = unsafe {
+            c3_driver_install(z(&path).as_ptr() as *const c_char, z(source).as_ptr() as *const c_char, why.as_mut_ptr() as *mut c_char, why.len() as c_int)
+        };
+        result(r, &why)
+    });
+    if !from.starts_with('/') {
+        let _ = fs::remove(&path);
+    }
+    done
+}
+
+pub fn remove(name: &str) -> Result<(), String> {
+    admin::require_unless_root("driver-remove", name)?;
+    let mut why = [0u8; 128];
+    let r = unsafe {
+        c3_driver_remove(z(name).as_ptr() as *const c_char, why.as_mut_ptr() as *mut c_char, why.len() as c_int)
+    };
+    result(r, &why)
+}

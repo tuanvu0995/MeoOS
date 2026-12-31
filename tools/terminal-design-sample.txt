@@ -1,0 +1,13 @@
+[2J[H[32msen@meoos[0m [34m~/src[0m [35m$[0m ls -l
+drwxr-xr-x  sen [34mkernel[0m
+drwxr-xr-x  sen [34mgui[0m
+-rw-r--r--  sen Makefile
+-rwxr-xr-x  sen [32mbuild.sh[0m
+[32msen@meoos[0m [34m~/src[0m [35m$[0m make qemu
+[33mwarning:[0m unused variable in gui/bar.c:41
+[36mok[0m build finished in 12.4 s
+[32msen@meoos[0m [34m~/src[0m [35m$[0m 
+[30m30 [31m31 [32m32 [33m33 [34m34 [35m35 [36m36 [37m37 [90m90 [91m91 [92m92 [93m93 [94m94 [95m95 [96m96 [97m97 [0m
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+[1A[J[90mredraw: ok[0m XXXXXXXXXXXXXXXXXXXX[10C[K
+[32msen@meoos[0m [34m~/src[0m [35m$[0m gi[90mt status[0m[8D

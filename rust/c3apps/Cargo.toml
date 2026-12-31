@@ -1,0 +1,53 @@
+[package]
+name = "c3apps"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "The system apps of MeoOS (no_std; every app is a program of its own, see src/bin)"
+
+[dependencies]
+meokit = { path = "../meokit" }
+# Installed apps and system updates, shared with Software and the `pkg` command
+pkgcore = { path = "../pkgcore" }
+printkit = { path = "../printkit", features = ["dialog"] }
+keyvault = { path = "../keyvault" }
+# Quick search: the name index, matching and ranking (docs/search.md)
+searchcore = { path = "../searchcore" }
+thumbs = { path = "../thumbs" }
+c3audio = { path = "../c3audio" }
+# Photos: pixels and picture files, the logic behind its window, and the zlib reader for PNG
+# (third-party: miniz_oxide, inside `archive`).
+c3pixel = { path = "../c3pixel" }
+capture-core = { path = "../capture-core" }
+# Capture: the WebM writer of the screen recorder (its encoder is below, ARM64 only)
+c3container = { path = "../c3container" }
+photos-core = { path = "../photos-core" }
+archive = { path = "../archive" }
+# diff, patch, expr and the other small commands (program shtools)
+shtools = { path = "../shtools" }
+# The interactive shell language and editor, independent of the system adapter.
+msh = { path = "../msh" }
+# The helper side of previews, for `prefs --previews`
+thumbs-helper = { path = "../thumbs-helper" }
+# Calendar: everything it does that needs no screen and no system call (no dependencies of its own).
+calcore = { path = "../calcore" }
+# Contacts: the vCard files, search and order, shared with programs that read the contacts (docs/vcard.md)
+vcard = { path = "../vcard" }
+
+# The VP8 encoder of screen recording (third_party/libvpx); built for ARM64 only so far
+[target.'cfg(target_arch = "aarch64")'.dependencies]
+videoenc = { path = "../videoenc" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+codegen-units = 1
+debug = false
+
+# Decoding and scaling pictures is all arithmetic, and Photos waits for it: built for speed, not size.
+[profile.release.package.c3pixel]
+opt-level = 3
+
+[profile.dev]
+panic = "abort"

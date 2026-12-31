@@ -1,0 +1,16 @@
+/* See hda_policy.h. */
+#include "hda_policy.h"
+
+const struct driver_device hda_devices[2] = {
+    DEVICE_PCI(0x8086, 0x43c8),     /* the target PC (MSI MAG B560 TORPEDO) */
+    DEVICE_PCI(0x8086, 0x293e),     /* QEMU's ich9-intel-hda */
+};
+
+bool hda_supported(uint16_t vendor, uint16_t device, uint8_t class, uint8_t subclass)
+{
+    const struct driver_device have = { .bus = DEVICE_BUS_PCI, .vendor = vendor, .device = device };
+    if (class != 0x04 || subclass != 0x03) return false;
+    return device_matches(&hda_devices[0], &have) || device_matches(&hda_devices[1], &have);
+}
+
+bool hda_dma_allowed(enum iommu_state state) { return state == IOMMU_OFF; }

@@ -1,0 +1,18 @@
+[package]
+name = "thumbs"
+version = "0.1.0"
+edition = "2021"
+description = "Previews of picture files made by a helper process without file rights: protocol, client queue and cache, helper loop (no_std + alloc)"
+
+[dependencies]
+c3pixel = { path = "../c3pixel" }
+
+[dev-dependencies]
+# Stands in for the `archive` crate's zlib reader in the tests, as in c3pixel.
+miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+codegen-units = 1
+debug = false

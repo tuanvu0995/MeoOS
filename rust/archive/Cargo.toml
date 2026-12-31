@@ -1,0 +1,16 @@
+[package]
+name = "archive"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+description = "Reading, extracting and creating archives (zip, tar, gzip) in small steps; no_std + alloc, host-testable"
+
+[dependencies]
+# DEFLATE, the compression inside zip and gzip: a tested, safe-Rust, no_std implementation. An own one would be
+# about 2,000 lines of performance-sensitive code that parses hostile input. Adds 26 KB to a program (aarch64).
+miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
+
+# As in rust/c3apps, so that tests with --release run the code that ships.
+[profile.release]
+opt-level = "s"
+lto = true

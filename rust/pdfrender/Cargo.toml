@@ -1,0 +1,20 @@
+# The PDF render helper (see src/main.rs). A crate of its own: it is built with std for musl, unlike the apps.
+[package]
+name = "pdfrender"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# Reads and draws PDF files. Writing a renderer of our own is far more code than the whole system has for apps.
+# Its default features embed the standard fonts and CJK maps: without the fonts, a document that does not carry
+# its own fonts comes out blank. The program is 4.7 MB with them.
+hayro = "=0.10.0"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true
+codegen-units = 1
+
+[workspace]

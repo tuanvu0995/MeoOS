@@ -1,0 +1,35 @@
+/* Hold a known value in every register and in the flags, and look at them until *stop: 0 if all stayed, else
+ * the number of the first that did not (31: the flags, 32: an FP register). Leaf code, written so that no
+ * register is left to the compiler. */
+#pragma once
+long spin_check(volatile int *stop);
+__asm__(".pushsection .text\n"
+        ".arch_extension fp\n .arch_extension simd\n"
+        ".global spin_check\n"
+        "spin_check:\n"
+        "  stp x29, x30, [sp, #-176]!\n"
+        "  stp x19, x20, [sp, #16]\n  stp x21, x22, [sp, #32]\n  stp x23, x24, [sp, #48]\n"
+        "  stp x25, x26, [sp, #64]\n  stp x27, x28, [sp, #80]\n  stp d8, d9, [sp, #96]\n"
+        "  str x0, [sp, #112]\n"
+        "  .irp n,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30\n"
+        "  mov x\\n, #(\\n * 257)\n"
+        "  .endr\n"
+        "  .irp n,0,7,8,15,16,31\n"
+        "  movi v\\n\\().16b, #(\\n + 1)\n"
+        "  .endr\n"
+        "1:\n"
+        "  .irp n,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30\n"
+        "  mov x1, #(\\n * 257)\n  cmp x\\n, x1\n  mov x0, #\\n\n  b.ne 3f\n"
+        "  .endr\n"
+        "  mov x1, #0xa0000000\n  msr nzcv, x1\n  nop\n  nop\n  nop\n  nop\n  mrs x0, nzcv\n  cmp x0, x1\n  mov x0, #31\n  b.ne 3f\n"
+        "  .irp n,0,7,8,15,16,31\n"
+        "  umov w1, v\\n\\().b[0]\n  cmp w1, #(\\n + 1)\n  mov x0, #32\n  b.ne 3f\n"
+        "  .endr\n"
+        "  ldr x0, [sp, #112]\n  ldr w1, [x0]\n  cbz w1, 1b\n"
+        "  mov x0, #0\n"
+        "3:\n"
+        "  ldp x19, x20, [sp, #16]\n  ldp x21, x22, [sp, #32]\n  ldp x23, x24, [sp, #48]\n"
+        "  ldp x25, x26, [sp, #64]\n  ldp x27, x28, [sp, #80]\n  ldp d8, d9, [sp, #96]\n"
+        "  ldp x29, x30, [sp], #176\n"
+        "  ret\n"
+        ".popsection\n");

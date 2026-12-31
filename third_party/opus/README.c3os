@@ -1,0 +1,9 @@
+Opus 1.6.1, https://github.com/xiph/opus (tag v1.6.1, commit 22244de5a79bd1d6d623c32e72bf1954b56235be)
+Licence: BSD-3-Clause (COPYING). The COPYING file also names the patent licences, which are free of charge.
+
+UNMODIFIED subset: the C files of the fixed-point decoder and the headers they include, copied by
+
+    python3 third_party/opus/vendor.py
+
+freestanding/ is our own code: the few C library headers that Opus includes, for targets without a C library.
+rust/audiodec/build.rs compiles all this and holds the configuration macros. Its src/opus.rs is the only caller.

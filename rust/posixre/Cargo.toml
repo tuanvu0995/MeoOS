@@ -1,0 +1,14 @@
+[package]
+name = "posixre"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+license = "AGPL-3.0-or-later"
+description = "POSIX basic and extended regular expressions with bounded time and memory; no_std + alloc, host-testable"
+
+[dependencies]
+
+# As in rust/c3apps, so that tests with --release run the code that ships.
+[profile.release]
+opt-level = "s"
+lto = true

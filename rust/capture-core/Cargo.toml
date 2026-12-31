@@ -1,0 +1,9 @@
+[package]
+name = "capture-core"
+version = "0.1.0"
+edition = "2021"
+description = "Logic of the Capture app that needs no window and no kernel: file names and folders, selection geometry (no_std + alloc)"
+
+[dependencies]
+# In-tree crate, used for the Rect type that captures and crops share.
+c3pixel = { path = "../c3pixel" }

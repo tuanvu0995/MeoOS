@@ -1,0 +1,23 @@
+[package]
+name = "videodec"
+version = "0.1.0"
+edition = "2021"
+description = "Video decoding for MeoOS apps: AV1, VP9 and VP8 packets to pictures (no_std, no OS calls besides malloc; see docs/video-decoding.md)"
+
+[dependencies]
+c3container = { path = "../c3container" }
+c3video = { path = "../c3video" }
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+codegen-units = 1
+debug = false
+
+# colour conversion is fast only when the compiler vectorises it
+[profile.release.package.c3video]
+opt-level = 3
+
+# the tests decode whole clips
+[profile.dev]
+opt-level = 2

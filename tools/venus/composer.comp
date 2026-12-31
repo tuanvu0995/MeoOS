@@ -1,0 +1,143 @@
+#version 450
+// The compositing shader of composer.c: the layers of /dev/compose over black, for the pixels of one rectangle.
+// Integer arithmetic only: the same results as the CPU reference in composer.c, and at scale 1 and full opacity
+// the same pixels as the source (docs/gpu-compositor.md, "Colour arithmetic").
+layout(local_size_x = 8, local_size_y = 8) in;
+
+struct Layer {
+    ivec4 place;    // x, y, w, h on the screen
+    ivec4 clip;     // x0, y0, x1, y1
+    uvec4 source;   // first word in 'pixels', stride, width, height; stride 0: a plain colour
+    uvec4 look;     // colour, opacity, compose_layer.flags, -
+};
+
+layout(std430, binding = 0) readonly buffer Sources { uint pixels[]; };
+layout(std430, binding = 1) readonly buffer Layers { Layer layers[]; };
+layout(std430, binding = 2) writeonly buffer Screen { uint screen[]; };
+
+layout(push_constant) uniform Push {
+    ivec4 area;     // x0, y0, x1, y1
+    uint count;     // layers
+    uint width;     // of the screen
+} push;
+
+uint fetch(Layer l, uint x, uint y)
+{
+    return pixels[l.source.x + y * l.source.y + x];
+}
+
+// Bilinear, in 1/256 of a source pixel, sampled at the middle of the screen pixel; at scale 1 it is the pixel
+uint sample_layer(Layer l, ivec2 at)
+{
+    uvec2 size = l.source.zw, rel = uvec2(at - l.place.xy), dst = uvec2(l.place.zw);
+    if (size == dst)
+        return fetch(l, rel.x, rel.y);
+    uvec2 f = (2u * rel + 1u) * size * 128u / dst;
+    f = uvec2(max(ivec2(f) - 128, ivec2(0)));
+    uvec2 p = min(f >> 8, size - 1u), q = min(p + 1u, size - 1u), w = f & 255u;
+    uint a = fetch(l, p.x, p.y), b = fetch(l, q.x, p.y), c = fetch(l, p.x, q.y), d = fetch(l, q.x, q.y), r = 0u;
+    for (int shift = 0; shift <= 16; shift += 8) {
+        uint top = (a >> shift & 255u) * (256u - w.x) + (b >> shift & 255u) * w.x;
+        uint bottom = (c >> shift & 255u) * (256u - w.x) + (d >> shift & 255u) * w.x;
+        r |= (top * (256u - w.y) + bottom * w.y + 32768u) >> 16 << shift;
+    }
+    return r;
+}
+
+uint root(uint v)
+{
+    uint x = 0u;
+    for (uint bit = 1u << 15; bit != 0u; bit >>= 1)
+        if ((x + bit) * (x + bit) <= v)
+            x += bit;
+    return x;
+}
+
+// How much of a pixel the rounded corners leave, 0 to 255: blit_corner_row() of gui/compositor.c
+uint coverage(Layer l, ivec2 at)
+{
+    int r = int(l.look.z & 255u);
+    ivec2 rel = at - l.place.xy, far = l.place.zw - 1 - rel;
+    int i = min(rel.x, far.x), j = min(rel.y, far.y);
+    if (i >= r || j >= r)
+        return 255u;
+    int yy = (r - 1 - j) * 16 + 8, rr = r * 16;
+    int inset = rr - (rr * rr > yy * yy ? int(root(uint(rr * rr - yy * yy))) : 0);
+    int c = i * 16 + 8 - inset + 8;
+    return uint(clamp(c * 255 / 16, 0, 255));
+}
+
+// The layers whose place and clip meet this group's 8 x 8 pixels, one bit each (COMPOSE_LAYERS_MAX = 96)
+shared uint meets[3];
+
+bool inside(Layer l, ivec2 at)
+{
+    return at.x >= l.place.x && at.y >= l.place.y && at.x < l.place.x + l.place.z && at.y < l.place.y + l.place.w &&
+           at.x >= l.clip.x && at.y >= l.clip.y && at.x < l.clip.z && at.y < l.clip.w;
+}
+
+// Whether the layer hides what is under it at this pixel without its corner sums: fully opaque, and not in the
+// square of a rounded corner
+bool hides(Layer l, ivec2 at)
+{
+    if (l.look.y < 255u)
+        return false;
+    int r = int(l.look.z & 255u);
+    ivec2 rel = at - l.place.xy, far = l.place.zw - 1 - rel;
+    return min(rel.x, far.x) >= r || min(rel.y, far.y) >= r;
+}
+
+void main()
+{
+    // which layers meet the group's pixels, found by its 64 threads together
+    ivec2 t0 = push.area.xy + ivec2(gl_WorkGroupID.xy) * 8, t1 = min(t0 + 8, push.area.zw);
+    uint me = gl_LocalInvocationIndex;
+    if (me < 3u)
+        meets[me] = 0u;
+    barrier();
+    for (uint i = me; i < push.count; i += 64u) {
+        Layer l = layers[i];
+        ivec2 lo = max(l.place.xy, l.clip.xy), hi = min(l.place.xy + l.place.zw, l.clip.zw);
+        if (lo.x < t1.x && lo.y < t1.y && hi.x > t0.x && hi.y > t0.y)
+            atomicOr(meets[i >> 5], 1u << (i & 31u));
+    }
+    barrier();
+    ivec2 at = push.area.xy + ivec2(gl_GlobalInvocationID.xy);
+    if (at.x >= push.area.z || at.y >= push.area.w)
+        return;
+    // from the top down, the first layer that hides everything under it: the layers below are never read. From
+    // there up, the sums of every layer as before, so the pixel is the one of the whole stack.
+    uint bottom = 0u;
+    for (int word = 2; word >= 0 && bottom == 0u; word--)
+        for (uint bits = meets[word]; bits != 0u; ) {
+            uint i = uint(word) * 32u + uint(findMSB(bits));
+            bits &= ~(1u << (i & 31u));
+            if (inside(layers[i], at) && hides(layers[i], at)) {
+                bottom = i + 1u;            // 1 + its index, so that 0 is "none"
+                break;
+            }
+        }
+    uint under = 0u;
+    for (int word = int(max(bottom, 1u) - 1u) >> 5; word < 3; word++)
+        for (uint bits = meets[word]; bits != 0u; ) {
+            uint i = uint(word) * 32u + uint(findLSB(bits));
+            bits &= bits - 1u;
+            if (i + 1u < bottom)
+                continue;
+            Layer l = layers[i];
+            if (!inside(l, at))
+                continue;
+            uint c = (l.look.z & 256u) != 0u ? pixels[uint(at.y) * push.width + uint(at.x)]     // COMPOSE_SCREEN
+                     : l.source.y == 0u ? l.look.x : sample_layer(l, at);
+            uint a = l.look.y, r = c & 0xffffffu;
+            if ((l.look.z & 255u) != 0u)
+                a = (a * coverage(l, at) + 127u) / 255u;
+            if (a < 255u) {
+                r = 0u;
+                for (int shift = 0; shift <= 16; shift += 8)    // mix() of gui/gfx.c: (v + 127) / 255
+                    r |= ((under >> shift & 255u) * (255u - a) + (c >> shift & 255u) * a + 127u) / 255u << shift;
+            }
+            under = r;
+        }
+    screen[uint(at.y) * push.width + uint(at.x)] = under;
+}

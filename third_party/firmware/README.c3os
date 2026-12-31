@@ -1,0 +1,6 @@
+mt7601u.bin: the firmware of the MediaTek (Ralink) MT7601U USB Wi-Fi chip, unmodified, from the linux-firmware
+repository (https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git, file mt7601u.bin).
+SHA-256: 4511b1d840e22aea2bf5fdca419c91c0d94cbfb291b9ac4f8be6d9100d1a7046
+
+Redistributable in binary form under LICENCE.ralink_a_mediatek_company_firmware (the licence text from the same
+repository). drivers/usb/usb_mt7601u_fw.c puts it in the driver module; drivers/usb/usb_mt7601u.c loads it into the chip.

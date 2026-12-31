@@ -1,0 +1,22 @@
+[package]
+name = "task-pkg"
+version = "1.0.0"
+edition = "2021"
+description = "Sample third-party app for MeoOS with a background task (see docs/packages.md)"
+
+[[bin]]
+name = "task-pkg"
+path = "src/main.rs"
+
+[dependencies]
+# the SDK for MeoOS apps: system bindings and the c3ui toolkit
+meokit = { path = "../../meokit" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+codegen-units = 1
+debug = false
+
+[workspace]

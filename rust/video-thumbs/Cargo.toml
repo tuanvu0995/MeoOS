@@ -1,0 +1,25 @@
+[package]
+name = "video-thumbs"
+version = "0.1.0"
+edition = "2021"
+description = "Previews of video files for MeoOS: what the helper process answers to one media request of thumbs (no_std + alloc)"
+
+[dependencies]
+c3container = { path = "../c3container" }
+c3pixel = { path = "../c3pixel" }
+thumbs = { path = "../thumbs" }
+videodec = { path = "../videodec" }
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+codegen-units = 1
+debug = false
+
+# colour conversion is fast only when the compiler vectorises it
+[profile.release.package.c3video]
+opt-level = 3
+
+# the tests decode whole clips
+[profile.dev]
+opt-level = 2

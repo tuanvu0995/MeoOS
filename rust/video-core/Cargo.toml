@@ -1,0 +1,15 @@
+[package]
+name = "video-core"
+version = "0.1.0"
+edition = "2021"
+description = "The Video app without its window: playing, seeking, pictures decoded ahead, subtitles (no_std + alloc, no decoder of its own)"
+
+[dependencies]
+c3container = { path = "../c3container" }
+c3video = { path = "../c3video" }
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+codegen-units = 1
+debug = false

@@ -1,0 +1,10 @@
+[package]
+name = "calcore"
+version = "0.1.0"
+edition = "2021"
+description = "Calendar logic for MeoOS: date math, iCalendar files, recurrence, reminders (no_std, no OS calls; see docs/calendar.md)"
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]

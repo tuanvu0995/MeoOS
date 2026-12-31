@@ -1,0 +1,7 @@
+IANA Time Zone Database (tzdata) release 2026f: tzdata.zi, the whole zic input in its compact "rearguard"
+form, unmodified. Copied from the zoneinfo directory of a macOS build host (/usr/share/zoneinfo/tzdata.zi),
+not downloaded from https://www.iana.org/time-zones; the release's own tzdata.zi should be the same file
+but that was not compared. SHA-256: d1ff834c282ae649b0811a397d2996bedae453c009f55db88d9cdcef82bfccfa
+
+Public domain (the file says so in its third line). Read by tools/mktz.py to build the time zone table;
+see docs/clock.md for how to update it.

@@ -1,0 +1,16 @@
+ring 0.17.14, https://github.com/briansmith/ring
+Licence: Apache-2.0 and ISC (LICENSE, LICENSE-BoringSSL, LICENSE-other-bits). MODIFIED: build.rs and Cargo.toml.
+
+The cryptography provider of rustls in rust/c3https. Everything here except vendor.py and this file is written by
+
+    python3 third_party/ring/vendor.py
+
+from the crate published on crates.io, checked against a SHA-256. Do not edit the result by hand: change vendor.py
+and run it again. No cryptography is changed.
+
+What vendor.py changes: build.rs builds the ARM64 assembly also for `target_os = "none"`
+(https://github.com/briansmith/ring/issues/1793); one style lint is allowed in Cargo.toml; tests and the assembly of processors other than ARM64 and x86-64 are left out.
+
+Used by rust/c3https only, in programs built for a hard-float target (aarch64-unknown-none, and on amd64
+x86_64-unknown-linux-musl), with the FP/SIMD registers. ring needs NEON
+on ARM64, so it does not build for the soft-float target of the other programs.

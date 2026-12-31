@@ -1,0 +1,16 @@
+[package]
+name = "photos-core"
+version = "0.1.0"
+edition = "2021"
+description = "Logic of the Photos app that needs no window and no kernel: the pictures of a folder, zoom and pan, edits with undo, saving (no_std + alloc)"
+
+[dependencies]
+# In-tree crates: pixels and file formats; the selection rectangle that the crop tool drags.
+c3pixel = { path = "../c3pixel" }
+capture-core = { path = "../capture-core" }
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+codegen-units = 1
+debug = false

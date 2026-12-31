@@ -1,0 +1,24 @@
+[package]
+name = "musiccore"
+version = "0.1.0"
+edition = "2021"
+description = "The part of the Music app without a screen or sound: library, scan, playlists, queue, saved state (no_std, no OS calls; see docs/music.md)"
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+# Text without case and accents, for sorting and search.
+textfold = { path = "../textfold" }
+# Hash tables: `alloc` has none, and finding a path among 100,000 songs has to be quick. The version that
+# rust/audiodec links already.
+hashbrown = { version = "=0.15.5", default-features = false, features = ["default-hasher"] }
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+codegen-units = 1
+debug = false
+
+[profile.dev]
+opt-level = 2

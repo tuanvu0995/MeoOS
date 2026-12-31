@@ -1,0 +1,12 @@
+build/
+.venv/
+__pycache__/
+.DS_Store
+._*
+build-arm64/
+build-*/
+rust/*/target/
+.test-keys/
+tests/out/
+*.log
+build-*.log

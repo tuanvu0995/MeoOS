@@ -1,0 +1,20 @@
+Symphonia 0.6.1, https://github.com/pdeljanov/Symphonia
+Licence: MPL-2.0 (LICENSE). MODIFIED: see below. MPL-2.0 is per file: these files, with our changes, must stay
+available as source under the MPL-2.0 when a binary with them is given to others.
+
+Everything here except port.py, README.c3os and c3std/ is written by
+
+    python3 third_party/symphonia/port.py
+
+from nine crates published on crates.io, each checked against a SHA-256. Do not edit the result by hand: change
+port.py and run it again. c3std/ is our own code: the small part of `std` that Symphonia uses, over `core` and
+`alloc`.
+
+What port.py changes:
+- `std` becomes c3std, and each module gets its prelude; the impls for std::fs::File go
+- the AIFF reader, the SIMD FFT and the unit tests go; the regular expressions of the tag reader become plain code
+- the faults listed in FIXES, which the tests of rust/audiodec found: tags of WAV files were lost, the frame count
+  of an Opus packet was read with a wrong mask, and damaged Vorbis and WAV headers could panic or ask for a huge
+  amount of memory. None has been reported upstream yet.
+
+Used by rust/audiodec only. Update steps are at the top of port.py.

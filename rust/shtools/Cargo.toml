@@ -1,0 +1,15 @@
+[package]
+name = "shtools"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+license = "AGPL-3.0-or-later"
+description = "The small commands scripts expect (diff, patch, cmp, expr, ...) as one program; no_std + alloc, host-testable"
+
+[dependencies]
+posixre = { path = "../posixre" }
+
+# As in rust/c3apps, so that tests with --release run the code that ships.
+[profile.release]
+opt-level = "s"
+lto = true

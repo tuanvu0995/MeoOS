@@ -1,0 +1,20 @@
+[package]
+name = "c3audio"
+version = "0.1.0"
+edition = "2021"
+description = "Sound for apps: /dev/dsp and /dev/mixer, and an output that is fed decoded samples (no_std; see docs/audio-design.md)"
+
+[lib]
+crate-type = ["rlib"]
+# the tests need the stand-in for the device files: tools/audio-test.sh
+test = false
+doctest = false
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+codegen-units = 1
+debug = false
+
+[profile.dev]
+panic = "abort"

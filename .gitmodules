@@ -1,0 +1,6 @@
+[submodule "senfs"]
+	path = senfs
+	url = ../senfs.git
+[submodule "lara"]
+	path = lara
+	url = ../Lara.git

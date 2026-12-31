@@ -1,0 +1,28 @@
+[package]
+name = "hello-pkg"
+version = "1.0.0"
+edition = "2021"
+description = "Sample third-party app for MeoOS, shipped as a signed .c3pkg (see docs/packages.md)"
+
+[[bin]]
+name = "hello-pkg"
+path = "src/main.rs"
+
+[features]
+# for tests (make pkg-test-samples): declares a permission that only the vendor's apps may have (and the
+# network one), "<app> --probe <id>..." prints what the package system calls tell this app, and "<app> --listen"
+# whether it may open a server
+restricted = []
+
+[dependencies]
+# the SDK for MeoOS apps: system bindings and the c3ui toolkit
+meokit = { path = "../../meokit" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+codegen-units = 1
+debug = false
+
+[workspace]

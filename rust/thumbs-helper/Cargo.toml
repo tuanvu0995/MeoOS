@@ -1,0 +1,11 @@
+[package]
+name = "thumbs-helper"
+version = "0.1.0"
+edition = "2021"
+description = "What every helper program of thumbs needs in MeoOS: its standard input and output as pipes, and the decompressor for PNG covers"
+
+[dependencies]
+archive = { path = "../archive" }
+c3pixel = { path = "../c3pixel" }
+meokit = { path = "../meokit" }
+thumbs = { path = "../thumbs" }

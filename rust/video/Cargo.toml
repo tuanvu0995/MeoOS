@@ -1,0 +1,37 @@
+[package]
+name = "video"
+version = "0.1.0"
+edition = "2021"
+description = "The Video app of MeoOS: the window around video-core and videodec (docs/video.md)"
+
+[[bin]]
+name = "video"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+audiodec = { path = "../audiodec" }
+c3audio = { path = "../c3audio" }
+c3container = { path = "../c3container" }
+c3video = { path = "../c3video" }
+meokit = { path = "../meokit" }
+thumbs = { path = "../thumbs" }
+thumbs-helper = { path = "../thumbs-helper" }
+video-core = { path = "../video-core" }
+video-thumbs = { path = "../video-thumbs" }
+videodec = { path = "../videodec" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+codegen-units = 1
+debug = false
+
+# colour conversion is fast only when the compiler vectorises it
+[profile.release.package.c3video]
+opt-level = 3
+
+[profile.dev]
+panic = "abort"

@@ -1,0 +1,21 @@
+[package]
+name = "songfile"
+version = "0.1.0"
+edition = "2021"
+description = "Any song file through one interface: its tags, length and cover, and its sound (no_std, no OS calls; see docs/audio-decoding.md)"
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+audiodec = { path = "../audiodec" }
+c3container = { path = "../c3container" }
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+codegen-units = 1
+debug = false
+
+[profile.dev]
+opt-level = 2

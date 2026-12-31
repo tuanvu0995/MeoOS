@@ -1,0 +1,24 @@
+[package]
+name = "fpprobe"
+version = "0.1.0"
+edition = "2021"
+description = "Test program: do the FP and vector registers of a process survive task switches? (TESTS=1)"
+
+[[bin]]
+name = "fpprobe"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+meokit = { path = "../meokit" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+codegen-units = 1
+debug = false
+
+[profile.dev]
+panic = "abort"

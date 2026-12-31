@@ -1,0 +1,39 @@
+#version 450
+// The shader of compute.c: a small stand-in for composer.comp with the same shape (three storage buffers, push
+// constants, one rectangle per dispatch). Integer arithmetic only: compute.c repeats it on the CPU.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+struct Layer {
+    ivec4 rect;     // x0, y0, x1, y1
+    uvec4 look;     // colour, opacity, shift into 'pixels', -
+};
+
+layout(std430, binding = 0) readonly buffer Sources { uint pixels[]; };
+layout(std430, binding = 1) readonly buffer Layers { Layer layers[]; };
+layout(std430, binding = 2) writeonly buffer Screen { uint screen[]; };
+
+layout(push_constant) uniform Push {
+    ivec4 area;     // x0, y0, x1, y1
+    uint count;     // layers
+    uint width;     // of the screen
+    uint tag;       // differs between dispatches
+} push;
+
+void main()
+{
+    ivec2 at = push.area.xy + ivec2(gl_GlobalInvocationID.xy);
+    if (at.x >= push.area.z || at.y >= push.area.w)
+        return;
+    uint here = uint(at.y) * push.width + uint(at.x);
+    uint under = pixels[here] ^ push.tag;
+    for (uint i = 0u; i < push.count; i++) {
+        Layer l = layers[i];
+        if (at.x < l.rect.x || at.y < l.rect.y || at.x >= l.rect.z || at.y >= l.rect.w)
+            continue;
+        uint c = l.look.x ^ pixels[here + l.look.z], a = l.look.y, r = 0u;
+        for (int shift = 0; shift <= 16; shift += 8)
+            r |= ((under >> shift & 255u) * (255u - a) + (c >> shift & 255u) * a + 127u) / 255u << shift;
+        under = r;
+    }
+    screen[here] = under;
+}
