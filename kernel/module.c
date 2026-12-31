@@ -107,18 +107,14 @@ static bool name_taken(const char *name)
 
 static const char *read_file(const char *path, uint8_t **file, size_t *len)
 {
-    struct vstat st;
-    if (vfs_stat(path, &st) || st.type != VT_FILE) return "no such file";
-    if (st.size < sizeof(struct kmod_header) + KMOD_SIG_LEN || st.size > KMOD_MAX_FILE) return "not a driver module";
-    uint8_t *buf = kmalloc_owner(st.size, OWNER_KERNEL);
-    if (!buf) return "no memory";
-    int fd = vfs_open(path, VO_READ);
-    size_t got = 0;
-    for (int n; fd >= 0 && got < st.size && (n = vfs_read(fd, buf + got, (uint32_t)(st.size - got))) > 0; ) got += (size_t)n;
-    if (fd >= 0) vfs_close(fd);
-    if (got != st.size) { kfree(buf); return "cannot read the file"; }
-    *file = buf;
-    *len = got;
+    int r = vfs_load(path, KMOD_MAX_FILE, OWNER_KERNEL, file, len);
+    if (r == VE_NOENT) return "no such file";
+    if (r == VE_NOMEM) return "no memory";
+    if (r == VE_IO) return "cannot read the file";
+    if (r || *len < sizeof(struct kmod_header) + KMOD_SIG_LEN) {
+        if (!r) kfree(*file);
+        return "not a driver module";
+    }
     return NULL;
 }
 
