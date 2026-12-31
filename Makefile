@@ -189,10 +189,11 @@ MODULES ?= $(if $(filter x86_64,$(ARCH)),1)
 # MODULES_ALSO: more drivers as modules. tools/module-qemu-test.py and tools/usb-test.py take a build with
 # MODULES_ALSO=usb_hid, to test a USB class driver as a module with a device QEMU has.
 MODULES_ALSO ?=
-MODULE_DRIVERS := vnet e1000e vinput usb_bt usb_mt7601u $(MODULES_ALSO)
+MODULE_DRIVERS := vnet e1000e vinput usb_bt usb_mt7601u usb_cdc_ecm $(MODULES_ALSO)
 KMOD_PATH_usb_hid := drivers/usb
 KMOD_PATH_usb_bt  := drivers/usb
 KMOD_PATH_usb_mt7601u := drivers/usb
+KMOD_PATH_usb_cdc_ecm := drivers/usb
 ifeq ($(AUDIO),1)
 MODULE_DRIVERS += vsnd hda
 endif
