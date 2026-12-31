@@ -44,12 +44,12 @@ static int core_addresses(struct erom *e, uint32_t *base, uint32_t *wrap)
     unsigned wraptype;
     if ((w & BWFM_EROM_TYPE_MASK) == BWFM_EROM_MASTER_PORT) wraptype = SLAVE_MWRAP;
     else if (is_address(w)) { wraptype = SLAVE_SWRAP; e->at -= 4; e->left++; }
-    else return -1;
+    else { e->at -= 4; e->left++; return 1; }      /* no port and no address: a core without registers, skipped */
     *base = *wrap = 0;
     for (;;) {
         do {
             if (!next(e, &w)) return -1;
-            if ((w & BWFM_EROM_TYPE_MASK) == BWFM_EROM_END) return -1;
+            if ((w & BWFM_EROM_TYPE_MASK) == BWFM_EROM_END) { e->at -= 4; e->left++; return 1; }  /* the scan ends there */
             if ((w & BWFM_EROM_TYPE_MASK) == BWFM_EROM_COMPONENT) { e->at -= 4; e->left++; return 1; }
         } while (!is_address(w));
         uint32_t skip;
@@ -89,7 +89,7 @@ int bwfm_chip_scan(const struct bwfm_bp *bp, struct bwfm_chip *c)
         uint32_t base, wrap;
         int r = core_addresses(&e, &base, &wrap);
         if (r < 0) return -1;
-        if (r > 0 || c->ncores == BWFM_MAX_CORES) continue;
+        if (r > 0 || c->ncores == BWFM_MAX_CORES) continue;     /* as brcmfmac: a core without addresses is skipped */
         c->cores[c->ncores++] = (struct bwfm_core){ core, rev, base, wrap };
     }
     if (!bwfm_chip_core(c, BWFM_CORE_ARM_CR4) || !bwfm_chip_core(c, BWFM_CORE_PCIE2)) return -1;

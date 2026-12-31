@@ -274,6 +274,8 @@ unsigned bwfm_chanspec_freq(uint16_t chanspec);
 #define BWFM_E_DISASSOC         11
 #define BWFM_E_DISASSOC_IND     12
 #define BWFM_E_LINK             16
+#define BWFM_E_EAPOL_MSG        25
+#define BWFM_EVENT_ADDR         48          /* the peer's address in an event frame */
 #define BWFM_E_ESCAN_RESULT     69
 #define BWFM_E_LAST             139
 #define BWFM_E_STATUS_SUCCESS   0

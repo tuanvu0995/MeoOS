@@ -153,7 +153,8 @@ size_t bwfm_var_pack_u32(uint8_t *out, size_t max, const char *name, uint32_t va
 void bwfm_event_mask(uint8_t mask[BWFM_EVENT_MASK_LEN])
 {
     static const uint8_t wanted[] = { BWFM_E_SET_SSID, BWFM_E_AUTH, BWFM_E_DEAUTH, BWFM_E_DEAUTH_IND, BWFM_E_ASSOC,
-                                      BWFM_E_DISASSOC, BWFM_E_DISASSOC_IND, BWFM_E_LINK, BWFM_E_ESCAN_RESULT };
+                                      BWFM_E_DISASSOC, BWFM_E_DISASSOC_IND, BWFM_E_LINK, BWFM_E_ESCAN_RESULT,
+                                      BWFM_E_EAPOL_MSG };
     memset(mask, 0, BWFM_EVENT_MASK_LEN);
     for (size_t i = 0; i < sizeof wanted; i++) mask[wanted[i] / 8] |= (uint8_t)(1u << (wanted[i] % 8));
 }

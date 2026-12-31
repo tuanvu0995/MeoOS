@@ -268,7 +268,7 @@ static void variables(void)
     uint8_t mask[BWFM_EVENT_MASK_LEN];
     bwfm_event_mask(mask);
     CHECK(mask[0] == (1 | 1 << 3 | 1 << 5 | 1 << 6 | 1 << 7));      /* SET_SSID, AUTH, DEAUTH(_IND), ASSOC */
-    CHECK(mask[1] == (1 << 3 | 1 << 4) && mask[2] == 1 && mask[8] == 1 << 5 && mask[17] == 0);
+    CHECK(mask[1] == (1 << 3 | 1 << 4) && mask[2] == 1 && mask[3] == 1 << 1 && mask[8] == 1 << 5 && mask[17] == 0);
 
     uint8_t e[BWFM_ESCAN_PARAMS_LEN];
     bwfm_escan_params(e, 0x1234);

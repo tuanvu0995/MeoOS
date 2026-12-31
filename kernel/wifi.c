@@ -223,7 +223,7 @@ static void event(void *arg, const struct wifi_event *e)
         struct saved *s = e->error == WIFI_ERR_PASSWORD ? find_saved(st.ssid, st.ssid_len) : NULL;
         if (s) s->refused = true;
         join.look_at = millis() + LOOK_MS;
-        kprintf("[wifi] could not join %.*s (%d)\n", st.ssid_len, st.ssid, e->error);
+        kprintf("[wifi] could not join: error %d\n", e->error);
         break;
     }
     }

@@ -302,6 +302,23 @@ static void event(const uint8_t *frame, size_t len)
 {
     struct bwfm_event ev;
     if (!bwfm_event_parse(frame, len, &ev)) return;
+    if (ev.type == BWFM_E_EAPOL_MSG) {
+        /* Apple's firmware (7.35) hands the access point's handshake over as an event, never as received data:
+         * given to the core as the Ethernet frame it would otherwise have been */
+        if (bw.link != BWFM_LINK_UP) return;
+        if (ev.len >= 14 && ev.data[12] == 0x88 && ev.data[13] == 0x8e) {
+            if (ev.len <= BUF_SIZE) wifi_service_rx(&bw.drv, ev.data, ev.len, 0);
+        } else if (ev.len >= 4 && ev.len <= BUF_SIZE - 14) {
+            static uint8_t f[BUF_SIZE];                 /* with bw.lock */
+            memcpy(f, bw.drv.mac, 6);
+            memcpy(f + 6, frame + BWFM_EVENT_ADDR, 6);
+            f[12] = 0x88;
+            f[13] = 0x8e;
+            memcpy(f + 14, ev.data, ev.len);
+            wifi_service_rx(&bw.drv, f, 14 + ev.len, 0);
+        }
+        return;
+    }
     switch (bwfm_event_step(&ev, bw.link)) {
     case BWFM_STEP_RESULTS:
         if (bwfm_escan_results(ev.data, ev.len, found, NULL) < 0) kprintf("[bwfm] a broken scan result\n");
