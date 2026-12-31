@@ -43,7 +43,7 @@ struct ggtt_io {
 #define GGTT_FENCES             32
 
 /* Where a generation keeps what may point into the table (its own file fills it: EL_GGTT_LAYOUT of engine_regs.h for
- * Gen12). The fences are at the same place on every generation. */
+ * Gen12, IGD8_GGTT_LAYOUT of igd_gen8_regs.h for Gen8). The fences are at the same place on both. */
 struct ggtt_engine {
     uint32_t base;                                  /* of the engine's registers */
     uint32_t fw_req, fw_ack;                        /* a forcewake domain of its own, or 0: in the main ones */

@@ -201,6 +201,12 @@ MODULE_DRIVERS += intel_gpu
 KMOD_LIST_intel_gpu := $(INTEL_GPU_SRCS)
 endif
 ifeq ($(MODULES),1)
+ifneq ($(INTEL_GEN8_SRCS),)
+MODULE_DRIVERS += intel_gen8
+KMOD_LIST_intel_gen8 := $(INTEL_GEN8_SRCS)
+endif
+endif
+ifeq ($(MODULES),1)
 ifneq ($(ARCH),x86_64)
 $(error MODULES=1 is only for amd64)
 endif

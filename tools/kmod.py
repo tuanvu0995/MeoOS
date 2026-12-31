@@ -180,7 +180,7 @@ def headers(name, exports, drivers):
     covered = read(exports)
     for d in drivers:
         for h in sorted(read(d) - covered):
-            own = r"drivers/intel/[\w-]*\.h$" if name == "intel_gpu" else r"drivers/(\w+/)?%s[\w-]*\.h$" % re.escape(name)
+            own = r"drivers/intel/[\w-]*\.h$" if name in ("intel_gpu", "intel_gen8") else r"drivers/(\w+/)?%s[\w-]*\.h$" % re.escape(name)
             if not re.match(own, h):
                 fail("%s uses %s, which the interface hash does not cover: include it in kernel/module_exports.c" % (d, h))
 

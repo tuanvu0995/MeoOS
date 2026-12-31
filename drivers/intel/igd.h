@@ -1,4 +1,5 @@
-/* Native display driver for Intel Gen12 integrated graphics (Rocket Lake UHD 730/750), 2D only.
+/* Native display driver for Intel integrated graphics, 2D only: Gen12 (Rocket Lake UHD 730/750) and Gen8
+ * (Broadwell Iris 6100), one generation table per build (igd_gen.h).
  *
  * It does no mode setting: it takes over the screen the firmware (UEFI GOP) lit, on the pipe and plane the
  * firmware chose, and adds what a firmware framebuffer cannot give: tear-free page flips, a vertical blank
@@ -6,7 +7,7 @@
  * system stays on the firmware framebuffer.
  *
  * The core (igd.c) reaches the machine only through struct igd_host, so it runs unchanged against the mock
- * of tests/host/igd_test.c. igd_c3os.c is the glue to the kernel and include/display.h.
+ * of tests/host/igd_test.c and igd8_test.c. igd_c3os.c is the glue to the kernel and include/display.h.
  *
  * On hardware: "Status" in docs/intel-gpu-design.md. */
 #pragma once
@@ -74,6 +75,7 @@ struct igd {
     int width, height, pitch;
     bool scaled;                        /* the firmware scales this plane to the panel (pipe scaler on) */
     uint32_t vtotal_reg;                /* the transcoder's vertical timing: (total - 1) << 16 | (visible - 1) */
+    uint32_t cursor_saved;              /* what the generation's cursor_setup() changed, for cursor_release() */
     /* global GTT: one allocator for everything the driver maps (see docs/intel-gpu-design.md) */
     uint32_t ggtt_floor, ggtt_top;      /* free range, bytes; handed out from the top downwards */
     uint32_t ggtt_end;                  /* end of what both the GTT and the aperture reach */

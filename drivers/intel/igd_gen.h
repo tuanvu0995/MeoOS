@@ -1,6 +1,7 @@
 /* What differs between the GPU generations the display core (igd.c) drives: one table per generation, in its own
- * file (igd_gen12.c so far). A driver build links exactly one of them, so a machine loads the code of its own
- * generation and no other.
+ * file (igd_gen12.c, igd_gen8.c). A driver build links exactly one of them, so a machine loads the code of its own
+ * generation and no other: the intel_gpu module is built with igd_gen12.c, the intel_gen8 module with igd_gen8.c,
+ * and each lists only its own device ids (docs/intel-gpu-design.md, "Generations").
  *
  * Also the register accessors, for igd.c and the generation files alike. */
 #pragma once

@@ -16,6 +16,9 @@ INTEL_GPU_SRCS :=
 ifeq ($(IGD),1)
 INTEL_GPU_SRCS += $(addprefix drivers/intel/,igd.c igd_c3os.c igd_flipcmd.c ggtt.c igd_gen12.c)
 SOC_CFLAGS += -DCONFIG_IGD
+# The same display core with the Gen8 (Broadwell) table in place of the Gen12 one: the module intel_gen8, made only
+# with MODULES=1 (Makefile), since one kernel holds one generation table (drivers/intel/igd_gen.h)
+INTEL_GEN8_SRCS := $(addprefix drivers/intel/,intel_gen8.c igd.c igd_c3os.c igd_flipcmd.c ggtt.c igd_gen8.c)
 # the driver asks whether the GPU's DMA is translated before it writes (dmar.c, include/iommu.h)
 SOC_CFLAGS += -DCONFIG_IOMMU_QUERY
 endif

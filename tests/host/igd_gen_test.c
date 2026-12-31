@@ -1,6 +1,6 @@
 /* Which generation table a driver build picks (drivers/intel/igd_gen.h). Linked with igd_gen12.c, as the intel_gpu
  * module is: every Rocket Lake id, and 4C8B (the owner's PC) above all, gets the Gen12 table with the Gen12 values
- * the display core used before there were tables; no Broadwell id gets anything. */
+ * the display core used before there were tables; no Broadwell id gets anything. The Gen8 side is in igd8_test.c. */
 #include <string.h>
 #include "igd.h"
 #include "igd_gen.h"
