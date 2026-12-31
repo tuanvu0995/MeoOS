@@ -169,6 +169,14 @@ static void test_inherit(void)
     firmware(1, 0x400000);
     CHECK(igd_attach(&g, &host, 0) == IGD_OK && g.pipe == 1 && g.buf[0].px == aperture + 0x400000 && nlog == 0);
 
+    SECTION("pipe A on transcoder A: not read while the display power well is off");
+    firmware(0, 0);
+    reg[(IGD8_TRANS_EDP + IGD8_DDI_FUNC_CTL) / 4] = 0;
+    reg[(IGD8_TRANS(0) + IGD8_CONF) / 4] = IGD8_CONF_ENABLE;
+    CHECK(igd_attach(&g, &host, 0) == IGD_E_NO_PIPE && nlog == 0);
+    reg[IGD8_PWR_WELL_DRIVER / 4] = IGD8_PWR_WELL_STATE;
+    CHECK(igd_attach(&g, &host, 0) == IGD_OK && g.pipe == 0 && g.vtotal_reg == IGD8_TRANS(0) + IGD8_VTOTAL);
+
     SECTION("panel fitter in use is noticed");
     firmware(0, 0);
     reg[IGD8_PF_CTL(0) / 4] = IGD8_PF_ENABLE;
@@ -244,6 +252,14 @@ static void test_cursor(void)
     CHECK(wlog[2].reg == IGD_CUR_BASE(0) && wlog[2].val == g.cursor_ggtt);
     CHECK(igd_release(&g, true));
     CHECK(reg[IGD8_WM0_PIPE(0) / 4] == 0x00281000 && reg[IGD_CUR_CTL(0) / 4] == 0);
+
+    SECTION("cursor on pipe C: its level-0 watermark is at 0x45200; WM1_LP at 0x45108 is not touched");
+    firmware(2, 0);
+    reg[IGD8_WM_LP(1) / 4] = IGD8_WM_LP_ENABLE;
+    CHECK(IGD8_WM0_PIPE(2) == 0x45200 && IGD8_WM_LP(1) == 0x45108);
+    CHECK(igd_attach(&g, &host, IGD_F_CURSOR) == IGD_OK && g.pipe == 2 && reg[0x45200 / 4] == 0x00281008);
+    CHECK(count_writes(IGD8_WM_LP(1)) == 0 && reg[IGD8_WM_LP(1) / 4] == IGD8_WM_LP_ENABLE);
+    CHECK(igd_release(&g, true) && reg[0x45200 / 4] == 0x00281000);
 
     SECTION("cursor: a watermark already high enough is left alone");
     firmware(0, 0);

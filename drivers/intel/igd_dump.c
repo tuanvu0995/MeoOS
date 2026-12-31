@@ -330,14 +330,15 @@ static void dump_gen8(const struct bars *b, uint16_t ggc, const struct boot_fb *
     if (edp < 0) say("  the eDP transcoder is off\n");
     else say("  the eDP transcoder takes its picture from pipe %c\n", 'A' + edp);
 
-    bool on[GEN8_PIPES];
+    bool well = (bios | drv) & IGD8_PWR_WELL_STATE, on[GEN8_PIPES];
     uint32_t table_pages = table_entries(ggc);
     for (int p = 0; p < GEN8_PIPES; p++) {
-        on[p] = !p || ((bios | drv) & IGD8_PWR_WELL_STATE);     /* pipe A is always powered */
+        on[p] = !p || well;                                     /* pipe A is always powered */
         say("pipe %c: %s\n", 'A' + p, on[p] ? "powered" : "its power well is off");
         if (!on[p]) { skipped++; continue; }
         uint32_t at = (uint32_t)p * 0x1000;
-        if (p != edp) group("transcoder", gen8_trans_regs, COUNT(gen8_trans_regs), IGD8_TRANS(p));
+        if (p != edp && well) group("transcoder", gen8_trans_regs, COUNT(gen8_trans_regs), IGD8_TRANS(p));
+        else if (p != edp) skip("transcoder A", "its power well is off");
         group("pipe", gen8_pipe_regs, COUNT(gen8_pipe_regs), at);
         group("planes", gen8_plane_regs, COUNT(gen8_plane_regs), at);
         group("cursor", gen8_cursor_regs, COUNT(gen8_cursor_regs), at);

@@ -20,6 +20,9 @@ static uint32_t transcoder(struct igd *g, int p)
 static int inspect(struct igd *g, int p)
 {
     uint32_t trans = transcoder(g, p);
+    /* Transcoders A, B and C are in the display power well: with it off none of them feeds a pipe */
+    if (trans != IGD8_TRANS_EDP && !((RD(g, IGD8_PWR_WELL_BIOS) | RD(g, IGD8_PWR_WELL_DRIVER)) & IGD8_PWR_WELL_STATE))
+        return IGD_E_NO_PIPE;
     if (!(RD(g, trans + IGD8_CONF) & IGD8_CONF_ENABLE) || !(RD(g, IGD8_DSPCNTR(p)) & IGD8_PLANE_ENABLE)) return IGD_E_NO_PIPE;
 
     uint32_t ctl = RD(g, IGD8_DSPCNTR(p));

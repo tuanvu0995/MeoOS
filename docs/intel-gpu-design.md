@@ -219,7 +219,7 @@ table, `struct igd_gen` in `drivers/intel/igd_gen.h`, chosen once at attach by `
 
 | Field | Gen12 (`igd_gen12.c`, Rocket Lake) | Gen8 (`igd_gen8.c`, Broadwell `162B`) |
 |---|---|---|
-| pipe power | `PWR_WELL_CTL1/2` state bits of wells 1, 3, 4 | pipe A always on; B and C on the display well, bit 30 of `0x45400`/`0x45404` |
+| pipe power | `PWR_WELL_CTL1/2` state bits of wells 1, 3, 4 | pipe A and the eDP transcoder always on; B, C and transcoders A, B, C on the display well, bit 30 of `0x45400`/`0x45404` |
 | `inspect()` | `TRANS_CONF` of the pipe, `PLANE_CTL` format `0x08 << 23`, `PLANE_SIZE`, stride in 64-byte units, pipe scalers | the eDP transcoder (`0x6F000`) when `TRANS_DDI_FUNC_CTL_EDP` selects the pipe, else the pipe's own; `DSPCNTR` format `6 << 26`, size from `PIPESRC`, stride in bytes, panel fitter |
 | planes scanned out | 5 universal planes + cursor | primary, sprite + cursor |
 | cursor set-up | DBUF blocks, `CUR_BUF_CFG`, `CUR_WM0` | `WM0_PIPE` cursor field raised to 8 if lower; restored at the final release |

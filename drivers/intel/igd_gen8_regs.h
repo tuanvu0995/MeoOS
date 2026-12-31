@@ -7,10 +7,11 @@
  * Written from Intel's public Programmer's Reference Manuals for Broadwell:
  *   [BDW]  Intel Open Source Graphics PRM for 2014-2015 Broadwell, Volume 2c: Command Reference: Registers,
  *          Volume 5: Memory Views, Volume 12: Display
- * Offsets and bit positions were cross-checked against the register headers of Linux i915 v6.12 (MIT licence);
- * where a value is known from i915 only it is marked [i915]. No code was taken from any driver. The files used,
- * which are under the MIT licence (NOTICE.md records the use):
- *   drivers/gpu/drm/i915/i915_reg.h, and the register headers under gt/ and display/ it gathers
+ * Offsets and bit positions were checked against Linux i915 headers under the MIT licence; where a value is known
+ * from i915 only it is marked [i915]. No code was taken from any driver. The files used (NOTICE.md records the use):
+ *   v4.4: drivers/gpu/drm/i915/i915_reg.h, i915_drv.h, i915_gem_gtt.h, intel_lrc.h; include/drm/i915_drm.h
+ *   v5.4: drivers/gpu/drm/i915/i915_reg.h, gt/intel_lrc.h; include/drm/i915_pciids.h
+ *   v6.12: drivers/gpu/drm/i915/display/intel_display_power_map.c (which units are in the display well)
  * Their notices:
  *
  * --- i915_reg.h, i915_irq.c ---
@@ -63,8 +64,8 @@ static inline bool igd8_match(uint16_t vendor, uint16_t device)
 #define IGD8_FAMILY(device)     ((device) >> 8 == 0x16)     /* every Broadwell GPU id is 0x16xx */
 
 /* ---- power ----
- * [BDW] Pipe A, the eDP transcoder and DDI A are always powered; pipes B and C and their transcoders are in the
- * one display power well. A request register each for the firmware and the driver, with the same layout. */
+ * [BDW] Pipe A, its panel fitter, the eDP transcoder and DDI A are always powered; pipes B and C, their panel
+ * fitters and transcoders A, B and C are in the one display power well. A request register each for the firmware and the driver, with the same layout. */
 #define IGD8_PWR_WELL_BIOS      0x45400
 #define IGD8_PWR_WELL_DRIVER    0x45404
 #define   IGD8_PWR_WELL_REQUEST (1u << 31)
@@ -116,9 +117,10 @@ static inline bool igd8_match(uint16_t vendor, uint16_t device)
 #define IGD8_PLANES             2
 
 /* ---- watermarks [BDW] ----
- * Level 0 of each pipe in one register: primary 23:16, sprite 15:8, cursor 7:0, in 64-byte units. The low power
- * levels 1 to 3 are shared by all pipes. */
-#define IGD8_WM0_PIPE(p)        (0x45100 + (p) * 4)
+ * Level 0 of each pipe in one register: primary 31:16, sprite 15:8, cursor 7:0, in 64-byte units. Pipes A and B
+ * at 0x45100 and 0x45104, pipe C at 0x45200 (0x45108 is WM1_LP). The low power levels 1 to 3 are shared by all
+ * pipes. */
+#define IGD8_WM0_PIPE(p)        ((p) == 2 ? 0x45200 : 0x45100 + (p) * 4)
 #define   IGD8_WM0_CURSOR_MASK  0xffu
 #define IGD8_WM_LP(n)           (0x45108 + ((n) - 1) * 4)   /* n = 1..3 */
 #define   IGD8_WM_LP_ENABLE     (1u << 31)
@@ -158,8 +160,10 @@ static inline bool igd8_match(uint16_t vendor, uint16_t device)
 #define IGD8_BLC_PWM_CPU_CTL    0x48254
 
 /* Fuses and stepping, read by the register dump only. Behind forcewake: without it they may read 0. */
-#define IGD8_FUSE2              0x9120          /* slices enabled 27:25, subslices disabled 23:20 */
-#define IGD8_EU_DISABLE(s)      (0x9134 + (s) * 4)  /* s = 0..2: EUs disabled, 8 bits per subslice */
+#define IGD8_FUSE2              0x9120          /* slices enabled 27:25, subslices disabled 23:21 */
+/* n = 0..2: one disable bit per EU, 8 per subslice, 24 per slice, packed across the three registers: slice 0 in
+ * 0 bits 23:0, slice 1 in 0 bits 31:24 and 1 bits 15:0, slice 2 in 1 bits 31:16 and 2 bits 7:0 */
+#define IGD8_EU_DISABLE(n)      (0x9134 + (n) * 4)
 #define IGD8_PCI_REVISION       0x08            /* the stepping */
 
 /* The bytes plane registers have the display engine read from the surface on: whole rows of X tiles (8 lines)

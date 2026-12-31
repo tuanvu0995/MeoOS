@@ -38,6 +38,7 @@ static void gen8_screen(void)
     CHECK(SAID("pipe A: powered") && SAID("pipe B: its power well is off") && SAID("pipe C: its power well is off"));
     CHECK(SAID("DSPSTRIDE [0x70188] = 0x00002800") && SAID("WM0_PIPE_A [0x45100] = 0x00281000"));
     CHECK(!SAID("PLANE_CTL") && !SAID("DBUF"));         /* nothing of Gen12 is read */
+    CHECK(SAID("WM0_PIPE_C [0x45200]"));
     CHECK(SAID("2560x1600, stride 10240"));
     CHECK(SAID("4000 of 4000 entries present; physically contiguous for the first 4000"));
     CHECK(SAID("nothing was written") && mapped == IGD_MMIO_SIZE);
@@ -66,7 +67,18 @@ static void gen8_pipe_b(void)
     set(IGD8_DSPSURF(1), SURF);
     run();
     CHECK(SAID("takes its picture from pipe B") && SAID("pipe B: powered") && SAID("the primary plane is off"));
+    CHECK(SAID("WM0_PIPE_C [0x45200]") && !SAID("skipped transcoder A"));
     CHECK(SAID("4000 of 4000 entries present") && SAID("done:"));
+}
+
+/* eDP off, the display well off: transcoder A, which pipe A would use, is in that well and is not read */
+static void gen8_trans_a_off(void)
+{
+    macbook();
+    set(IGD8_TRANS_EDP + IGD8_DDI_FUNC_CTL, 0);
+    run();
+    CHECK(SAID("the eDP transcoder is off") && SAID("pipe A: powered"));
+    CHECK(SAID("skipped transcoder A: its power well is off") && SAID("done:"));
 }
 
 int main(void)
@@ -76,5 +88,6 @@ int main(void)
     scenario("Broadwell: the MacBook's eDP screen", gen8_screen);
     scenario("Broadwell: a sibling id", gen8_sibling);
     scenario("Broadwell: eDP on pipe B", gen8_pipe_b);
+    scenario("Broadwell: eDP off, display well off", gen8_trans_a_off);
     return test_end("dump8_test");
 }
