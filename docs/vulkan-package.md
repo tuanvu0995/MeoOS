@@ -74,7 +74,7 @@ guest's memory ([measured](#measured)).
 No new user-visible permission. Composing is a **role that the kernel hands out**, not a grant a manifest can ask
 for. Built as described in [gpu-compositor.md](gpu-compositor.md#who-may-compose): the service `gpudesktop` starts
 `/data/apps/meo-vulkan/libexec/composer` from the vendor's package 1.1.0 or later, under an account of its own, and
-that process alone gets `/dev/compose`. It is off unless the setting `ui.gpu_desktop` is on.
+that process alone gets `/dev/compose`. It runs unless the setting `ui.gpu_desktop` (on by default) is turned off.
 **Not run on real hardware from the package.**
 
 ## 2. How an app finds the driver

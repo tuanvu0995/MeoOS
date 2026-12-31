@@ -28,7 +28,7 @@ static const struct def defs[] = {
     { "ui.accent",            S_INT,  0, 0, 6,  NULL },       /* 0 pink 1 blue 2 teal 3 green 4 yellow 5 red 6 graphite */
     { "ui.wallpaper",         S_INT,  0, 0, 4,  NULL },       /* 0 dusk 1 ocean 2 forest 3 sunset 4 graphite */
     { "ui.animations",        S_BOOL, 1, 0, 1,  NULL },       /* window transitions, GPU display only (include/anim.h) */
-    { "ui.gpu_desktop",       S_BOOL, 0, 0, 1,  NULL },       /* the composer at boot (kernel/gpudesktop.c) */
+    { "ui.gpu_desktop",       S_BOOL, 1, 0, 1,  NULL },       /* the composer at boot (kernel/gpudesktop.c); on by default */
     { "menubar.clock24",      S_BOOL, 1, 0, 1,  NULL },
     { "time.zone",            S_STR,  0, 0, 0,  TIME_ZONE_DEFAULT },   /* as /etc/timezone: a zone name or a fixed offset */
     { "time.city",            S_STR,  0, 0, 0,  "" },         /* which city of that zone was chosen (System Settings) */

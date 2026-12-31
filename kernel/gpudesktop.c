@@ -176,7 +176,7 @@ static void end_composer(int pid, uint32_t serial)
     }
 }
 
-static bool wanted(void) { return setting_get_int("ui.gpu_desktop", 0) != 0; }
+static bool wanted(void) { return setting_get_int("ui.gpu_desktop", 1) != 0; }
 
 enum served {
     SERVED_FAILED,          /* the CPU desktop, until the package changes */

@@ -247,9 +247,10 @@ The composer's messages are in `/var/log/composer.log`.
 **Between the check and the start** packages are held: nothing is installed or removed until the new process is
 there, so that an installer finds it and ends it before it changes a file.
 
-**Without the package** (a 0.1.3 system as it comes) the desktop is drawn by the CPU as before. There is no switch
-for the GPU desktop in System Settings yet: it is `settings set ui.gpu_desktop 1` and a restart (or
-`service start gpudesktop`), and the log has one line that says what is missing. The package is installed as root
+**Without the package** the desktop is drawn by the CPU as before. The setting `ui.gpu_desktop` is on by default,
+so the GPU desktop starts by itself once the package is installed and an Intel GPU was taken; otherwise the log has
+one line that says what is missing. There is no switch in System Settings yet: `settings set ui.gpu_desktop 0` and a
+restart turn it off. The package is installed as root
 with `pkg install meo-vulkan.c3pkg` (34 MB, signed with the vendor's key); it is not part of the system update.
 
 ### Test images: `COMPOSER_ROOT=1`
