@@ -72,7 +72,7 @@ uint32_t igd_mock_rd32(uint32_t r)
 
 void igd_mock_wr32(uint32_t r, uint32_t v)
 {
-    wlog[nlog++] = (struct wr){ r, v };
+    if (nlog < (int)(sizeof wlog / sizeof wlog[0])) wlog[nlog++] = (struct wr){ r, v };     /* the rest is not looked at */
     if (r >= IGD_GGTT_OFFSET && r < IGD_GGTT_OFFSET + GTT_ENTRIES * 8) { *pte_half(r) = v; return; }
     for (int p = 0; p < 3; p++) {
         if (r == (uint32_t)IGD_DE_PIPE_IIR(p)) { reg[r / 4] &= ~v; return; }
@@ -87,7 +87,7 @@ uint64_t igd_mock_rd64(uint32_t r) { return pte[(r - IGD_GGTT_OFFSET) / 8]; }
 
 void igd_mock_wr64(uint32_t r, uint64_t v)
 {
-    wlog[nlog++] = (struct wr){ r, v };
+    if (nlog < (int)(sizeof wlog / sizeof wlog[0])) wlog[nlog++] = (struct wr){ r, v };     /* the rest is not looked at */
     pte[(r - IGD_GGTT_OFFSET) / 8] = v;
 }
 
@@ -184,8 +184,8 @@ static void test_inherit(void)
 
     SECTION("refusals");
     firmware(0, 0);
-    reg[IGD8_DSPCNTR(0) / 4] |= IGD8_PLANE_TILED;
-    CHECK(igd_attach(&g, &host, 0) == IGD_E_FORMAT);
+    reg[IGD8_DSPCNTR(0) / 4] |= IGD8_PLANE_TILED;                              /* Apple's firmware: X tiled, taken */
+    CHECK(igd_attach(&g, &host, 0) == IGD_OK && g.fw_tiled);
     firmware(0, 0);
     reg[IGD8_DSPCNTR(0) / 4] = IGD8_PLANE_ENABLE | 7u << 26;                     /* BGRA */
     CHECK(igd_attach(&g, &host, 0) == IGD_E_FORMAT);
@@ -223,6 +223,29 @@ static void test_flip(void)
     CHECK(ok);
     CHECK(igd_flip_stop(&g));
     free(frame);
+
+    SECTION("Apple's firmware: X tiled picture, every unused entry mapped to its first page");
+    firmware(0, 0);
+    reg[IGD8_DSPCNTR(0) / 4] |= IGD8_PLANE_TILED;
+    uint32_t block = (uint32_t)(((size_t)PITCH * H + 4095) / 4096 + 1);
+    for (uint32_t i = block; i < APERTURE / 4096; i++) pte[i] = pte[0];
+    CHECK(igd_attach(&g, &host, 0) == IGD_OK && igd_flip_start(&g) == IGD_FLIP_OK && g.ggtt_filler == pte[0]);
+    frame = calloc((size_t)W * H, 4);
+    CHECK(igd_try_present(&g, frame, PITCH, NULL, 0) && !(reg[IGD8_DSPCNTR(0) / 4] & IGD8_PLANE_TILED));
+    mock_sleep(16);
+    CHECK(igd_flip_stop(&g) && (reg[IGD8_DSPCNTR(0) / 4] & IGD8_PLANE_TILED));
+    uint32_t from = g.flip_from, n = g.flip_entries;
+    CHECK(n && igd_release(&g, true));
+    ok = 1;
+    for (uint32_t i = from; i < from + n; i++) ok &= pte[i] == pte[0];
+    CHECK(ok);                                                  /* the firmware's page is given back */
+    free(frame);
+
+    SECTION("the same with one entry mapped elsewhere: nothing is taken");
+    firmware(0, 0);
+    for (uint32_t i = block; i < APERTURE / 4096; i++) pte[i] = pte[0];
+    pte[APERTURE / 4096 - 7] = 0x200000000ull | 1;
+    CHECK(igd_attach(&g, &host, 0) == IGD_OK && igd_flip_start(&g) == IGD_FLIP_E_GGTT && !g.ggtt_filler && nlog == 0);
 
     SECTION("a stride the firmware did not leave stops flips from starting");
     firmware(0, 0);

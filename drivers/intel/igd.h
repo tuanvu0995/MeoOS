@@ -73,6 +73,7 @@ struct igd {
     const struct igd_gen *gen;          /* what differs by generation (igd_gen.h) */
     int pipe;
     int width, height, pitch;
+    bool fw_tiled;                      /* the firmware's plane is X tiled (Apple): our own buffers are shown linear */
     bool scaled;                        /* the firmware scales this plane to the panel (pipe scaler on) */
     uint32_t vtotal_reg;                /* the transcoder's vertical timing: (total - 1) << 16 | (visible - 1) */
     uint32_t cursor_saved;              /* what the generation's cursor_setup() changed, for cursor_release() */
@@ -88,6 +89,7 @@ struct igd {
     uint32_t flip_mark;                 /* 'presents' of the pending flip */
     uint64_t flip_at;                   /* when it was asked for */
     uint32_t lost_flips;
+    uint64_t ggtt_filler;               /* the page the firmware maps every unused entry to (Apple), 0: none */
     uint32_t flip_from, flip_entries;   /* our range of the global GTT, in entries; 0: none mapped */
     uint64_t scratch_phys, buffer_phys[2];      /* kept once allocated: pool pages are not given back */
     int drawing;                        /* the buffer draw_begin() gave out */

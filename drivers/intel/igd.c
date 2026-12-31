@@ -185,6 +185,24 @@ const char *igd_flip_strerror(int err)
 
 static uint32_t fb_pages(const struct igd *g) { return (uint32_t)(PAGE_UP((uint64_t)g->pitch * g->height) / IGD_PAGE); }
 
+/* Apple's firmware maps every unused entry to one page (the first of stolen memory) instead of leaving it empty.
+ * Such entries count as free, and are given that page back when released. */
+static bool range_free(const struct igd *g, const struct ggtt_io *io, uint32_t from, uint32_t n)
+{
+    if (!g->ggtt_filler) return ggtt_range_clean(io, from, n);
+    for (uint32_t i = from; i < from + n; i++) {
+        uint64_t v = ggtt_read(io, i);
+        if (v != g->ggtt_filler && ggtt_pte_real(io, v)) return false;
+    }
+    return true;
+}
+
+static void range_release(const struct igd *g, const struct ggtt_io *io, uint32_t from, uint32_t n)
+{
+    if (!g->ggtt_filler) { (void)ggtt_clear(io, from, n); return; }
+    for (uint32_t i = from; i < from + n; i++) ggtt_write(io, i, g->ggtt_filler);
+}
+
 /* A clean range for guard, buffer, guard, buffer, guard: above the firmware's block, inside the aperture, below
  * the render side. 0: none. */
 static uint32_t find_range(struct igd *g, const struct ggtt_io *io, uint32_t need)
@@ -193,11 +211,22 @@ static uint32_t find_range(struct igd *g, const struct ggtt_io *io, uint32_t nee
     uint32_t block = ggtt_firmware_block(io, limit);
     /* the firmware's picture has to lie in the block: otherwise the table is not the one this was written for */
     if (!block || g->buf[0].ggtt / IGD_PAGE + fb_pages(g) > block) return 0;
+    if (!g->ggtt_filler && block < limit) {
+        uint64_t v = ggtt_read(io, block);
+        uint32_t same = 0, other = 0;
+        for (uint32_t i = block; i < limit; i++) {
+            uint64_t e = ggtt_read(io, i);
+            if (e == v) same++;
+            else if (ggtt_pte_real(io, e)) other++;
+        }
+        /* only when all of the rest is that one page, and what is memory is known */
+        if (io->ram_top != ~0ull && ggtt_pte_real(io, v) && !other && same > limit / 2) g->ggtt_filler = v;
+    }
     struct ggtt_pointers p;
     bool looked = false;                                /* forcewake is asked for only when a range is free */
     for (uint32_t at = (block + GGTT_DISPLAY_GAP + 0x3ff) & ~0x3ffu; at + need <= limit; at += 0x400) {
         uint64_t from = (uint64_t)at * IGD_PAGE, to = (uint64_t)(at + need) * IGD_PAGE;
-        if (!ggtt_range_clean(io, at, need) || ggtt_scanned_out(g, from, to)) continue;
+        if (!range_free(g, io, at, need) || ggtt_scanned_out(g, from, to)) continue;
         if (!looked && !(looked = ggtt_pointers_look(io, g->gen->layout, &p))) return 0;    /* what cannot be looked at is not taken */
         if (!ggtt_pointed_into(&p, from, to)) return at;
     }
@@ -226,7 +255,7 @@ static int map_buffers(struct igd *g)
         g->buf[1 + b].px = g->host.aperture + (size_t)at * IGD_PAGE;
     }
     if (!took) {
-        (void)ggtt_clear(&io, from, need);
+        range_release(g, &io, from, need);
         ggtt_flush(&io);
         return IGD_FLIP_E_PTE;
     }
@@ -234,6 +263,16 @@ static int map_buffers(struct igd *g)
     g->flip_from = from;
     g->flip_entries = need;
     return IGD_FLIP_OK;
+}
+
+/* Show a buffer: the firmware's own (buf[0]) in its tiling, ours linear. Plane control is latched with the surface. */
+static void show(struct igd *g, uint32_t ggtt)
+{
+    if (g->fw_tiled) {
+        uint32_t ctl = RD(g, IGD_PLANE_CTL(g->pipe)) & ~g->gen->tile_mask;
+        WR(g, IGD_PLANE_CTL(g->pipe), ggtt == g->buf[0].ggtt ? ctl | g->gen->tile_mask : ctl);
+    }
+    WR(g, IGD_PLANE_SURF(g->pipe), ggtt);
 }
 
 static uint32_t live_surface(struct igd *g) { return RD(g, IGD_PLANE_SURFLIVE(g->pipe)) & ~(IGD_PAGE - 1); }
@@ -245,7 +284,8 @@ int igd_flip_start(struct igd *g)
     /* somebody else moved the plane, or changed what it shows: nothing is taken over */
     if ((RD(g, IGD_PLANE_SURF(g->pipe)) & ~(IGD_PAGE - 1)) != g->buf[0].ggtt || live_surface(g) != g->buf[0].ggtt ||
         (int)((RD(g, IGD_PLANE_STRIDE(g->pipe)) & g->gen->stride_mask) * g->gen->stride_unit) != g->pitch ||
-        !(RD(g, IGD_PLANE_CTL(g->pipe)) & IGD_PLANE_ENABLE) || (RD(g, IGD_PLANE_CTL(g->pipe)) & g->gen->tile_mask))
+        !(RD(g, IGD_PLANE_CTL(g->pipe)) & IGD_PLANE_ENABLE) ||
+        (RD(g, IGD_PLANE_CTL(g->pipe)) & g->gen->tile_mask) != (g->fw_tiled ? g->gen->tile_mask : 0))
         return IGD_FLIP_E_STATE;
     if (!g->flip_entries) {
         int err = map_buffers(g);
@@ -278,7 +318,7 @@ bool igd_flip_stop(struct igd *g)
         g->buf[0].drawn = newest->drawn;
     }
     g->front = 0;
-    WR(g, IGD_PLANE_SURF(g->pipe), g->buf[0].ggtt);
+    show(g, g->buf[0].ggtt);
     return wait_surface(g, g->buf[0].ggtt);
 }
 
@@ -297,7 +337,7 @@ uint8_t *igd_test_buffer(struct igd *g, int i) { return g->buf[1 + i].px; }
 
 void igd_test_show(struct igd *g, int i)
 {
-    if (g->testing && !g->released) WR(g, IGD_PLANE_SURF(g->pipe), g->buf[1 + i].ggtt);
+    if (g->testing && !g->released) show(g, g->buf[1 + i].ggtt);
 }
 
 bool igd_test_live(struct igd *g, int i) { return live_surface(g) == g->buf[1 + i].ggtt; }
@@ -307,7 +347,7 @@ bool igd_test_end(struct igd *g)
     if (!g->testing) return true;                       /* a release took the screen back already */
     g->testing = false;
     g->buf[1].drawn = g->buf[2].drawn = 0;
-    WR(g, IGD_PLANE_SURF(g->pipe), g->buf[0].ggtt);
+    show(g, g->buf[0].ggtt);
     return wait_surface(g, g->buf[0].ggtt);
 }
 
@@ -419,7 +459,7 @@ void igd_draw_end(struct igd *g)
     g->flip_mark = g->presents;
     g->flip_at = g->host.time_us ? g->host.time_us() : 0;
     g->flip_pending = true;
-    WR(g, IGD_PLANE_SURF(g->pipe), g->buf[b].ggtt);     /* takes effect at the next vertical blank */
+    show(g, g->buf[b].ggtt);                            /* takes effect at the next vertical blank */
 }
 
 bool igd_try_present(struct igd *g, const void *src, int src_pitch, const struct display_rect *rects, int n)
@@ -495,7 +535,7 @@ bool igd_release(struct igd *g, bool final)
     bool shown = g->flip || g->testing || g->flip_entries;
     g->testing = false;
     if (shown) {
-        WR(g, IGD_PLANE_SURF(g->pipe), g->buf[0].ggtt);
+        show(g, g->buf[0].ggtt);
         if (g->flip) g->buf[0].drawn = 0;
         g->flip = g->flip_pending = false;
         g->front = 0;
@@ -508,8 +548,8 @@ bool igd_release(struct igd *g, bool final)
      * still read through them. */
     if (final && done && mapped) {
         struct ggtt_io io = ggtt_of(g);
-        if (cursor_mapped) (void)ggtt_clear(&io, g->ggtt_top / IGD_PAGE, (g->ggtt_end - g->ggtt_top) / IGD_PAGE);
-        if (g->flip_entries) (void)ggtt_clear(&io, g->flip_from, g->flip_entries);
+        if (cursor_mapped) range_release(g, &io, g->ggtt_top / IGD_PAGE, (g->ggtt_end - g->ggtt_top) / IGD_PAGE);
+        if (g->flip_entries) range_release(g, &io, g->flip_from, g->flip_entries);
         ggtt_flush(&io);
         g->ggtt_top = g->ggtt_end;
         g->flip_entries = 0;

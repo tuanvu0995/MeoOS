@@ -26,9 +26,10 @@ static int inspect(struct igd *g, int p)
     if (!(RD(g, trans + IGD8_CONF) & IGD8_CONF_ENABLE) || !(RD(g, IGD8_DSPCNTR(p)) & IGD8_PLANE_ENABLE)) return IGD_E_NO_PIPE;
 
     uint32_t ctl = RD(g, IGD8_DSPCNTR(p));
-    if ((ctl & IGD8_PLANE_FMT_MASK) != IGD8_PLANE_FMT_BGRX888 || (ctl & IGD8_PLANE_TILED) || (ctl & IGD8_PLANE_ROTATE_180))
+    if ((ctl & IGD8_PLANE_FMT_MASK) != IGD8_PLANE_FMT_BGRX888 || (ctl & IGD8_PLANE_ROTATE_180))
         return IGD_E_FORMAT;
 
+    g->fw_tiled = ctl & IGD8_PLANE_TILED;         /* Apple's firmware: X tiled, the processor sees it linear through a fence */
     /* The primary plane is as large as the pipe */
     uint32_t src = RD(g, IGD_PIPE_SRC(p));
     g->width = (int)(src >> 16 & 0x1fff) + 1;
