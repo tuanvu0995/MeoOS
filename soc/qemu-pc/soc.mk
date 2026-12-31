@@ -14,7 +14,7 @@ SOC_SRCS += drivers/storage/report.c drivers/storage/nvme.c drivers/storage/ahci
 IGD ?= 0
 INTEL_GPU_SRCS :=
 ifeq ($(IGD),1)
-INTEL_GPU_SRCS += $(addprefix drivers/intel/,igd.c igd_c3os.c igd_flipcmd.c ggtt.c)
+INTEL_GPU_SRCS += $(addprefix drivers/intel/,igd.c igd_c3os.c igd_flipcmd.c ggtt.c igd_gen12.c)
 SOC_CFLAGS += -DCONFIG_IGD
 # the driver asks whether the GPU's DMA is translated before it writes (dmar.c, include/iommu.h)
 SOC_CFLAGS += -DCONFIG_IOMMU_QUERY

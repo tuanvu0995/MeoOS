@@ -38,6 +38,7 @@ flowchart TD
     guard --> engine["execlists.c, lrc.c"]
     engine --> tables["per chip: chip.c (figures), gt.c (i915's set-up)"]
     disp["igd.c, igd_c3os.c: the firmware's screen"] --> ggtt["ggtt.c: global GTT"]
+    disp --> gen["igd_gen12.c: the generation table"]
     engine --> ggtt
 ```
 
@@ -48,6 +49,7 @@ All files are in `drivers/intel/` unless named otherwise.
 | Core | `proc/gpu.c`, `gpu_sync.c`, `gpu_resv.c` ([gpu-device.md](gpu-device.md)) | handles, buffers, fences, syncobjs; knows no chip |
 | Chip table | `chip.c` | dual subslices, execution units, timestamp clock, from register values read once per id |
 | Display | `igd.c`, `igd_c3os.c`, `igd_regs.h`, `igd_flipcmd.c`, `igd_dump.c` | takes over the plane the firmware lit: page flips, cursor, vertical blank. **It sets no mode** |
+| Generation table | `igd_gen.h`; `igd_gen12.c` (with `igd_regs.h`, `engine_regs.h`) | what the display core reads and writes differently per generation; a driver build links one table |
 | Rendering | `render*.c`, `execlists.c`, `lrc.c`, `gt.c`, `ppgtt.c`, `ggtt*.c` | one address space per open file, one batch at a time on the render or copy engine, polled; reset of a hung engine, banned context, watchdog |
 | Access | `render_guard.c`, `render_c3os.c` | root and the composer may submit; `igdaccess programs` lets apps in after four tests pass in this boot |
 | Mesa | `tools/anv/build.sh`, `libdrm.c` ([vulkan-package.md](vulkan-package.md#amd64-anv)) | unmodified ANV (Mesa 26.3.2), built with `-Dvulkan-drivers=intel` |
@@ -57,16 +59,19 @@ All files are in `drivers/intel/` unless named otherwise.
 ## What is fixed for this chip
 
 **To be made per chip.** A second chip of another generation needs each of these behind the chip table, with the
-`4C8B` values unchanged. The list is from reading the code and may not be complete.
+`4C8B` values unchanged. The list is from reading the code and may not be complete. For the display, most of it
+now sits in the generation table (`struct igd_gen` in `igd_gen.h`): pipe power wells, plane format and stride,
+cursor set-up, the interrupt tree and the GT layout the GTT search reads. The rows below that name the render side
+are still Gen12 only.
 
 | Where | Fixed today |
 |---|---|
 | `igd_match()` (`igd.h`) | the six Rocket Lake ids |
 | `chip.c`, `chip.h`, `query.c` | one entry (`4c8b`); Gen12 fuse layout: one slice, 6 dual subslices of 16 units; two engines listed; no HWCONFIG blob |
 | `hdmi_audio_c3os.c`, `hdmi_audio*.c` | literal `0x4c8b`; DDI B; Gen12 audio, PLL and clock registers |
-| `igd_regs.h`, `igd.c` | 3 pipes, 5 planes; Gen11+ plane format bits and interrupt tree; pipe power well numbers; DBUF slices of 1024 blocks; cursor watermark |
+| `igd_regs.h`, `igd_gen12.c` | 3 pipes, 5 planes; Gen11+ plane format bits and interrupt tree; pipe power well numbers; DBUF slices of 1024 blocks; cursor watermark (all in the Gen12 table now) |
 | `execlists.c`, `scanout_below()` | the same display registers, read again by the render side |
-| `ggtt.c`, `ggtt.h` | entry format, table size from `GGC`, forcewake registers, one video decode and one video enhance engine at Gen11+ addresses, 32 fence registers |
+| `ggtt.c`, `ggtt.h` | entry format, table size from `GGC`, 32 fence registers; forcewake and engines come from a `struct ggtt_layout` per generation; `ggtt_plane_bytes()` is Gen12 plane math |
 | `execlists.h` | global GTT range from entry `0x20000` (needs a table of 2 MB or more), 22 pages of context image |
 | `engine_regs.h` | render and copy bases, the two forcewake domains, TLB invalidation registers |
 | `execlists.c`, `reset()` and `set_up()` | reset bits in `0x941c`; `GFX_MODE` bits; PAT registers; submission through `0x510` and `0x550` |

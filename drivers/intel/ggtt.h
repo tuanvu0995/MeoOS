@@ -38,23 +38,41 @@ struct ggtt_io {
     void (*delay_us)(void *ctx, uint32_t us);
 };
 
-#define GGTT_ENGINE_POINTERS    12                  /* status page, ring start and context of 4 engines */
+#define GGTT_ENGINES            5                   /* at most, of one generation */
+#define GGTT_ENGINE_POINTERS    (3 * GGTT_ENGINES)  /* status page, ring start and context of each */
 #define GGTT_FENCES             32
+
+/* Where a generation keeps what may point into the table (its own file fills it: EL_GGTT_LAYOUT of engine_regs.h for
+ * Gen12). The fences are at the same place on every generation. */
+struct ggtt_engine {
+    uint32_t base;                                  /* of the engine's registers */
+    uint32_t fw_req, fw_ack;                        /* a forcewake domain of its own, or 0: in the main ones */
+    bool must_be_idle;                              /* nobody may have set it up: the display side never drives it */
+};
+struct ggtt_layout {
+    uint32_t fw_req[2], fw_ack[2];                  /* the main domains, held for the look; [1] 0: only one */
+    bool fw_fallback;                               /* a lost acknowledge is retried with the fallback bit (Gen9+) */
+    uint8_t engines;
+    struct ggtt_engine engine[GGTT_ENGINES];
+};
 
 struct ggtt_pointers {
     uint32_t at[GGTT_ENGINE_POINTERS];              /* 0: none */
     uint64_t fence[GGTT_FENCES][2];                 /* [first byte, end); both 0: unused */
 };
 
-/* Take or give back one forcewake domain (its request and acknowledge registers). False: no acknowledge. */
+/* Take or give back one forcewake domain (its request and acknowledge registers). False: no acknowledge.
+ * ggtt_forcewake() retries a lost acknowledge with the fallback bit, as Gen12 wants; ggtt_forcewake_as() as the
+ * layout says. */
 bool ggtt_forcewake(const struct ggtt_io *io, uint32_t req, uint32_t ack, bool on);
+bool ggtt_forcewake_as(const struct ggtt_io *io, const struct ggtt_layout *l, uint32_t req, uint32_t ack, bool on);
 /* Has nobody set up the engine at 'base' to run anything? Its forcewake is held. */
 bool ggtt_engine_unused(const struct ggtt_io *io, uint32_t base);
-/* What the engines and fences point at; the GT and render domains are held by the caller, those of the video
- * engines are taken and given back. False: a video engine is in use or cannot be looked at. */
-bool ggtt_pointers_read(const struct ggtt_io *io, struct ggtt_pointers *p);
-/* The same for a caller that holds no forcewake. False also when somebody else holds the GT or render domain. */
-bool ggtt_pointers_look(const struct ggtt_io *io, struct ggtt_pointers *p);
+/* What the engines and fences point at; the main domains are held by the caller, an engine's own domain is taken
+ * and given back. False: an engine that must be idle is in use or cannot be looked at. */
+bool ggtt_pointers_read(const struct ggtt_io *io, const struct ggtt_layout *l, struct ggtt_pointers *p);
+/* The same for a caller that holds no forcewake. False also when somebody else holds a main domain. */
+bool ggtt_pointers_look(const struct ggtt_io *io, const struct ggtt_layout *l, struct ggtt_pointers *p);
 /* Does an engine register or a fence point into [from, to) of the global GTT, in bytes? */
 bool ggtt_pointed_into(const struct ggtt_pointers *p, uint64_t from, uint64_t to);
 

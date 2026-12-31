@@ -66,6 +66,14 @@
 #define EL_FENCE_LO(n)          (0x100000 + (n) * 8)    /* bit 0 valid, bits 31:12 the first page */
 #define EL_FENCE_HI(n)          (0x100004 + (n) * 8)    /* bits 31:12 the last page */
 #define EL_FENCES               32
+
+/* What may point into the global GTT on Gen12 (ggtt.h): the render and copy engines in the GT and render domains,
+ * the video engines each in its own, idle */
+#define EL_GGTT_LAYOUT { \
+    .fw_req = { EL_FW_REQ_GT, EL_FW_REQ_RENDER }, .fw_ack = { EL_FW_ACK_GT, EL_FW_ACK_RENDER }, .fw_fallback = true, \
+    .engines = 4, .engine = { { EL_RCS_BASE, 0, 0, false }, { EL_BCS_BASE, 0, 0, false }, \
+                              { EL_VCS_BASE, EL_FW_REQ_VDBOX, EL_FW_ACK_VDBOX, true }, \
+                              { EL_VECS_BASE, EL_FW_REQ_VEBOX, EL_FW_ACK_VEBOX, true } } }
 #define EL_PTE_ADDRESS          0x00003ffffffff000ull   /* bits 45:12 of an entry */
 #define EL_PTE_HIGH             0xffffc00000000000ull   /* above every address: no entry that was written has one */
 

@@ -1,35 +1,16 @@
-/* Intel Gen12 integrated graphics, 2D display core: see igd.h for what it does and igd_regs.h for where the
- * register facts come from. No kernel calls here: the machine is reached through struct igd_host and the
- * four accessors below, which the host-side test replaces with a mock (IGD_MOCK).
+/* Intel integrated graphics, 2D display core: see igd.h for what it does. What differs by generation comes from
+ * g->gen (igd_gen.h); register offsets both generations share are in igd_regs.h. No kernel calls here: the machine
+ * is reached through struct igd_host and the four accessors of igd_gen.h, which the host-side test replaces with a
+ * mock (IGD_MOCK).
  *
  * On hardware: "Status" in docs/intel-gpu-design.md. */
 #include <string.h>
 #include "igd.h"
+#include "igd_gen.h"
 #include "igd_regs.h"
 
 #if defined(IGD_DUMP) && IGD_DUMP
 #error "igd.c writes the GPU: a register dump build (IGD_DUMP=1) must not contain it"
-#endif
-
-#ifdef IGD_MOCK
-uint32_t igd_mock_rd32(uint32_t reg);
-void     igd_mock_wr32(uint32_t reg, uint32_t v);
-uint64_t igd_mock_rd64(uint32_t reg);
-void     igd_mock_wr64(uint32_t reg, uint64_t v);
-#define RD(g, reg)        igd_mock_rd32(reg)
-#define WR(g, reg, v)     igd_mock_wr32(reg, v)
-#define RD64(g, reg)      igd_mock_rd64(reg)
-#define WR64(g, reg, v)   igd_mock_wr64(reg, v)
-#else
-/* Device registers go through the architecture's accessors (docs/porting.md), which are 8 to 32 bits wide.
- * A GTT entry is therefore two 32-bit accesses, low half first: that is safe because an entry is only
- * written while nothing uses it (it lies above everything the display engine has been pointed at). */
-#include "arch.h"
-#define MMIO(g, reg)      ((uintptr_t)(g)->host.mmio + (reg))
-#define RD(g, reg)        mmio_read32(MMIO(g, reg))
-#define WR(g, reg, v)     mmio_write32(MMIO(g, reg), (v))
-#define RD64(g, reg)      ((uint64_t)RD(g, reg) | (uint64_t)RD(g, (reg) + 4) << 32)
-#define WR64(g, reg, v)   do { uint64_t v_ = (v); WR(g, reg, (uint32_t)v_); WR(g, (reg) + 4, (uint32_t)(v_ >> 32)); } while (0)
 #endif
 
 #define PAGE_UP(n)   (((n) + IGD_PAGE - 1) & ~(uint64_t)(IGD_PAGE - 1))
@@ -72,23 +53,23 @@ static uint64_t ggtt_bytes(const struct igd *g)
 
 static bool pipe_powered(struct igd *g, int p)
 {
-    static const uint8_t well[IGD_NUM_PIPES] = { IGD_PW_INDEX_PIPE_A, IGD_PW_INDEX_PIPE_B, IGD_PW_INDEX_PIPE_C };
-    if (p == g->pipe) return true;                      /* it shows the screen */
-    return (RD(g, IGD_PWR_WELL_CTL1) | RD(g, IGD_PWR_WELL_CTL2)) & IGD_PWR_WELL_STATE(well[p]);
+    const struct igd_gen *gen = g->gen;
+    if (p == g->pipe || !gen->well_state[p]) return true;  /* it shows the screen, or is always powered */
+    return (RD(g, gen->well_reg[0]) | RD(g, gen->well_reg[1])) & gen->well_state[p];
 }
 
 /* Does the display engine read anything in [at, end)? Sizes are rounded up: tiled strides count tiles. */
 static bool ggtt_scanned_out(struct igd *g, uint64_t at, uint64_t end)
 {
-    for (int p = 0; p < IGD_NUM_PIPES; p++) {
+    for (int p = 0; p < IGD_GEN_PIPES; p++) {
         if (!pipe_powered(g, p)) continue;
-        for (int n = 0; n < IGD_NUM_PLANES; n++) {
-            uint32_t ctl = RD(g, IGD_PLANE_CTL_N(p, n));
-            if (!(ctl & IGD_PLANE_ENABLE)) continue;
-            uint64_t from = RD(g, IGD_PLANE_SURF_N(p, n)) & ~(IGD_PAGE - 1);
+        for (int n = 0; n < g->gen->planes; n++) {
+            uint32_t surf;
+            uint64_t bytes = g->gen->plane_bytes(g, p, n, &surf);
+            if (!bytes) continue;
+            uint64_t from = surf & ~(IGD_PAGE - 1);
             /* and a little more: the engine may read past the end of a surface */
-            uint64_t size = ggtt_plane_bytes(ctl, RD(g, IGD_PLANE_SIZE_N(p, n)), RD(g, IGD_PLANE_STRIDE_N(p, n))) +
-                            GGTT_GUARD * IGD_PAGE;
+            uint64_t size = bytes + GGTT_GUARD * IGD_PAGE;
             if (at < from + size && from < end) return true;
         }
         uint32_t cursor = ggtt_cursor_bytes(RD(g, IGD_CUR_CTL(p)));
@@ -109,7 +90,7 @@ uint32_t igd_ggtt_map(struct igd *g, uint64_t phys, size_t bytes)
     uint32_t at = g->ggtt_top - (uint32_t)len - IGD_PAGE;
     struct ggtt_io io = ggtt_of(g);
     struct ggtt_pointers p;
-    if (ggtt_scanned_out(g, at, g->ggtt_top) || !ggtt_pointers_look(&io, &p) ||
+    if (ggtt_scanned_out(g, at, g->ggtt_top) || !ggtt_pointers_look(&io, g->gen->layout, &p) ||
         ggtt_pointed_into(&p, at, g->ggtt_top)) return 0;
     uint32_t pte = IGD_GGTT_OFFSET + at / IGD_PAGE * 8;
     for (uint64_t off = 0; off < len; off += IGD_PAGE, pte += 8) WR64(g, pte, (phys + off) | IGD_PTE_PRESENT);
@@ -126,23 +107,8 @@ uint32_t igd_ggtt_map(struct igd *g, uint64_t phys, size_t bytes)
 static int inspect_pipe(struct igd *g, int p, uint32_t *surf_out)
 {
     const struct igd_host *host = &g->host;
-    if (!(RD(g, IGD_TRANS_CONF(p)) & IGD_TRANS_ENABLE) || !(RD(g, IGD_PLANE_CTL(p)) & IGD_PLANE_ENABLE)) return IGD_E_NO_PIPE;
-
-    uint32_t ctl = RD(g, IGD_PLANE_CTL(p));
-    if ((ctl & IGD_PLANE_FMT_MASK) != IGD_PLANE_FMT_XRGB8888 || (ctl & IGD_PLANE_ORDER_RGBX) || (ctl & IGD_PLANE_TILE_MASK) ||
-        (ctl & IGD_PLANE_ROT_MASK) || (ctl & IGD_PLANE_FLIP_H)) return IGD_E_FORMAT;
-
-    uint32_t src = RD(g, IGD_PIPE_SRC(p)), size = RD(g, IGD_PLANE_SIZE(p));
-    g->width = (int)(src >> 16 & 0x1fff) + 1;
-    g->height = (int)(src & 0x1fff) + 1;
-    g->pitch = (int)(RD(g, IGD_PLANE_STRIDE(p)) & IGD_PLANE_STRIDE_MASK) * 64;
-    if ((int)(size & 0x1fff) + 1 != g->width || (int)(size >> 16 & 0x1fff) + 1 != g->height ||
-        RD(g, IGD_PLANE_POS(p)) || RD(g, IGD_PLANE_OFFSET(p)) || g->pitch < g->width * 4) return IGD_E_LAYOUT;
-    g->scaled = false;
-    for (int i = 0; i < 2; i++) {
-        uint32_t ps = RD(g, IGD_PS_CTRL(p, i));
-        if ((ps & IGD_PS_ENABLE) && !(ps & IGD_PS_BINDING_MASK)) g->scaled = true;
-    }
+    int err = g->gen->inspect(g, p);
+    if (err) return err;
 
     uint32_t surf = RD(g, IGD_PLANE_SURF(p)) & ~(IGD_PAGE - 1);
     if (surf + PAGE_UP((uint64_t)g->pitch * g->height) > g->ggtt_end) return IGD_E_LAYOUT;
@@ -157,13 +123,12 @@ static int inspect_pipe(struct igd *g, int p, uint32_t *surf_out)
     return IGD_OK;
 }
 
-static bool cursor_dbuf_setup(struct igd *g);
-
 int igd_attach(struct igd *g, const struct igd_host *host, unsigned flags)
 {
     memset(g, 0, sizeof(*g));
     g->host = *host;
-    if (!igd_match(IGD_PCI_VENDOR, host->pci_device)) return IGD_E_DEVICE;
+    g->gen = igd_gen_for(IGD_PCI_VENDOR, host->pci_device);
+    if (!g->gen) return IGD_E_DEVICE;
 
     uint64_t reach = ggtt_bytes(g) < host->aperture_size ? ggtt_bytes(g) : host->aperture_size;
     if (reach > 0xfff00000ull) reach = 0xfff00000ull;   /* GTT offsets are 32 bits here */
@@ -174,7 +139,7 @@ int igd_attach(struct igd *g, const struct igd_host *host, unsigned flags)
      * With several screens lit, the one that shows the boot framebuffer is taken. */
     int err = IGD_E_NO_PIPE;
     uint32_t surf = 0;
-    for (int p = 0; p < IGD_NUM_PIPES; p++) {
+    for (int p = 0; p < IGD_GEN_PIPES; p++) {
         int e = inspect_pipe(g, p, &surf);
         if (e == IGD_OK) { g->pipe = p; err = IGD_OK; break; }
         if (e != IGD_E_NO_PIPE) err = e;
@@ -199,7 +164,7 @@ int igd_attach(struct igd *g, const struct igd_host *host, unsigned flags)
         size_t bytes = IGD_CUR_SIZE * IGD_CUR_SIZE * 4;
         uint64_t phys = host->alloc_pages ? host->alloc_pages(bytes) : 0;
         g->cursor_ggtt = phys ? igd_ggtt_map(g, phys, bytes) : 0;
-        g->has_cursor = g->cursor_ggtt != 0 && cursor_dbuf_setup(g);
+        g->has_cursor = g->cursor_ggtt != 0 && g->gen->cursor_setup(g);
     }
     return IGD_OK;
 }
@@ -233,7 +198,7 @@ static uint32_t find_range(struct igd *g, const struct ggtt_io *io, uint32_t nee
     for (uint32_t at = (block + GGTT_DISPLAY_GAP + 0x3ff) & ~0x3ffu; at + need <= limit; at += 0x400) {
         uint64_t from = (uint64_t)at * IGD_PAGE, to = (uint64_t)(at + need) * IGD_PAGE;
         if (!ggtt_range_clean(io, at, need) || ggtt_scanned_out(g, from, to)) continue;
-        if (!looked && !(looked = ggtt_pointers_look(io, &p))) return 0;    /* what cannot be looked at is not taken */
+        if (!looked && !(looked = ggtt_pointers_look(io, g->gen->layout, &p))) return 0;    /* what cannot be looked at is not taken */
         if (!ggtt_pointed_into(&p, from, to)) return at;
     }
     return 0;
@@ -279,8 +244,8 @@ int igd_flip_start(struct igd *g)
     if (g->flip) return IGD_FLIP_OK;
     /* somebody else moved the plane, or changed what it shows: nothing is taken over */
     if ((RD(g, IGD_PLANE_SURF(g->pipe)) & ~(IGD_PAGE - 1)) != g->buf[0].ggtt || live_surface(g) != g->buf[0].ggtt ||
-        (int)(RD(g, IGD_PLANE_STRIDE(g->pipe)) & IGD_PLANE_STRIDE_MASK) * 64 != g->pitch ||
-        !(RD(g, IGD_PLANE_CTL(g->pipe)) & IGD_PLANE_ENABLE) || (RD(g, IGD_PLANE_CTL(g->pipe)) & IGD_PLANE_TILE_MASK))
+        (int)((RD(g, IGD_PLANE_STRIDE(g->pipe)) & g->gen->stride_mask) * g->gen->stride_unit) != g->pitch ||
+        !(RD(g, IGD_PLANE_CTL(g->pipe)) & IGD_PLANE_ENABLE) || (RD(g, IGD_PLANE_CTL(g->pipe)) & g->gen->tile_mask))
         return IGD_FLIP_E_STATE;
     if (!g->flip_entries) {
         int err = map_buffers(g);
@@ -391,7 +356,7 @@ bool igd_flip_done(struct igd *g)
 
 uint32_t igd_us_to_vblank(struct igd *g, uint32_t frame_us)
 {
-    uint32_t total = (RD(g, IGD_TRANS_TIMING_V(g->pipe)) >> 16 & 0x1fff) + 1;
+    uint32_t total = (RD(g, g->vtotal_reg) >> 16 & 0x1fff) + 1;
     uint32_t line = RD(g, IGD_PIPE_SCANLINE(g->pipe)) & 0x1fff;
     if (total <= (uint32_t)g->height || line >= total) return 0;
     uint32_t left = ((uint32_t)g->height + total - line) % total;
@@ -470,46 +435,6 @@ bool igd_try_present(struct igd *g, const void *src, int src_pitch, const struct
 
 /* ---- hardware cursor ---- */
 
-/* The firmware leaves the cursor without blocks in the display data buffer. Give it a small range that no
- * enabled plane or cursor of any pipe uses, inside a powered slice, and a level-0 watermark. The primary
- * plane's own allocation is never changed: if nothing is free there is no hardware cursor. */
-#define CUR_BLOCKS      32
-#define CUR_WM_BLOCKS   8
-#define CUR_WM_LINES    2
-
-static bool blocks_free(struct igd *g, unsigned start, unsigned end)
-{
-    for (int p = 0; p < IGD_NUM_PIPES; p++) {
-        for (int n = 0; n <= IGD_NUM_PLANES; n++) {             /* n == IGD_NUM_PLANES: the pipe's cursor */
-            bool cur = n == IGD_NUM_PLANES;
-            if (cur ? !(RD(g, IGD_CUR_CTL(p)) & IGD_CUR_MODE_MASK) : !(RD(g, IGD_PLANE_CTL_N(p, n)) & IGD_PLANE_ENABLE)) continue;
-            uint32_t cfg = RD(g, cur ? IGD_CUR_BUF_CFG(p) : IGD_PLANE_BUF_CFG_N(p, n));
-            unsigned s = cfg & IGD_BUF_CFG_MASK, e = cfg >> 16 & IGD_BUF_CFG_MASK;
-            if (start <= e && s <= end) return false;
-        }
-    }
-    return true;
-}
-
-static bool cursor_dbuf_setup(struct igd *g)
-{
-    static const uint32_t slice_reg[2] = { IGD_DBUF_CTL_S1, IGD_DBUF_CTL_S2 };
-    for (unsigned sl = 0; sl < 2; sl++) {
-        if (!(RD(g, slice_reg[sl]) & IGD_DBUF_POWERED)) continue;
-        unsigned lo = sl * IGD_DBUF_SLICE_BLOCKS, hi = lo + IGD_DBUF_SLICE_BLOCKS;
-        for (unsigned start = hi - CUR_BLOCKS; ; start -= CUR_BLOCKS) {         /* from the top of the slice down */
-            if (blocks_free(g, start, start + CUR_BLOCKS - 1)) {
-                /* Both are latched together with the cursor's other registers by the next CUR_BASE write */
-                WR(g, IGD_CUR_BUF_CFG(g->pipe), (start + CUR_BLOCKS - 1) << 16 | start);
-                WR(g, IGD_CUR_WM0(g->pipe), IGD_WM_ENABLE | CUR_WM_LINES << IGD_WM_LINES_SHIFT | CUR_WM_BLOCKS);
-                return true;
-            }
-            if (start == lo) break;
-        }
-    }
-    return false;
-}
-
 bool igd_cursor_set(struct igd *g, const uint32_t *argb, int w, int h, int hot_x, int hot_y)
 {
     if (g->released || !g->has_cursor || !argb || w <= 0 || h <= 0 || w > IGD_CUR_SIZE || h > IGD_CUR_SIZE) return false;
@@ -561,10 +486,7 @@ bool igd_release(struct igd *g, bool final)
     uint32_t start = igd_frame_count(g);
     if (g->has_cursor) {
         WR(g, IGD_CUR_CTL(g->pipe), IGD_CUR_MODE_OFF);
-        if (final) {                                            /* the firmware gave the cursor no blocks */
-            WR(g, IGD_CUR_WM0(g->pipe), 0);
-            WR(g, IGD_CUR_BUF_CFG(g->pipe), 0);
-        }
+        if (final) g->gen->cursor_release(g);                   /* what the firmware did not give it */
         WR(g, IGD_CUR_BASE(g->pipe), 0);                        /* arms the change */
         g->cursor_on = false;
     }
@@ -618,18 +540,17 @@ static void irq_block_off(struct igd *g, uint32_t imr, uint32_t iir, uint32_t ie
 
 void igd_irq_quiesce(struct igd *g)
 {
-    static const uint32_t gt_enable[] = IGD_GT_INTR_ENABLES, gt_mask[] = IGD_GT_INTR_MASKS;
-    static const uint32_t blocks[] = { IGD_DE_PORT_IRQ, IGD_DE_MISC_IRQ, IGD_DE_HPD_IRQ, IGD_SDE_IRQ,
-                                       IGD_GU_MISC_IRQ, IGD_PCU_IRQ };
-    WR(g, IGD_GFX_MSTR_IRQ, 0);                             /* first: the line drops here */
-    (void)RD(g, IGD_GFX_MSTR_IRQ);
-    for (unsigned i = 0; i < sizeof(gt_enable) / sizeof(gt_enable[0]); i++) WR(g, gt_enable[i], 0);
-    for (unsigned i = 0; i < sizeof(gt_mask) / sizeof(gt_mask[0]); i++) WR(g, gt_mask[i], 0xffffffffu);
-    WR(g, IGD_DISPLAY_INT_CTL, 0);
-    for (int p = 0; p < IGD_NUM_PIPES; p++)                 /* a pipe without power has nothing to say */
+    const struct igd_gen *gen = g->gen;
+    uint32_t top = gen->irq_outer ? gen->irq_outer : IGD_DISPLAY_INT_CTL;
+    WR(g, top, 0);                                          /* first: the line drops here */
+    (void)RD(g, top);
+    for (unsigned i = 0; i < gen->gt_offs; i++) WR(g, gen->gt_off[i], 0);
+    for (unsigned i = 0; i < gen->gt_masks; i++) WR(g, gen->gt_mask[i], 0xffffffffu);
+    if (gen->irq_outer) WR(g, IGD_DISPLAY_INT_CTL, 0);
+    for (int p = 0; p < IGD_GEN_PIPES; p++)                 /* a pipe without power has nothing to say */
         if (pipe_powered(g, p)) irq_block_off(g, IGD_DE_PIPE_IMR(p), IGD_DE_PIPE_IIR(p), IGD_DE_PIPE_IER(p));
-    for (unsigned i = 0; i < sizeof(blocks) / sizeof(blocks[0]); i++)
-        irq_block_off(g, IGD_IRQ_IMR(blocks[i]), IGD_IRQ_IIR(blocks[i]), IGD_IRQ_IER(blocks[i]));
+    for (unsigned i = 0; i < gen->nblocks; i++)
+        irq_block_off(g, IGD_IRQ_IMR(gen->blocks[i]), IGD_IRQ_IIR(gen->blocks[i]), IGD_IRQ_IER(gen->blocks[i]));
 }
 
 void igd_irq_give_up(struct igd *g, enum igd_irq_fault why)
@@ -641,7 +562,7 @@ void igd_irq_give_up(struct igd *g, enum igd_irq_fault why)
 void igd_irq_enable(struct igd *g, bool on)
 {
     int p = g->pipe;
-    uint32_t want = IGD_PIPE_IRQ_VBLANK | IGD_PIPE_IRQ_FLIP_DONE | IGD_PIPE_IRQ_UNDERRUN;
+    uint32_t want = IGD_PIPE_IRQ_VBLANK | g->gen->pipe_flip_done | IGD_PIPE_IRQ_UNDERRUN;
     igd_irq_quiesce(g);
     if (!on || g->irq_fault) return;
     g->irq_frame = igd_frame_count(g);
@@ -649,31 +570,46 @@ void igd_irq_enable(struct igd *g, bool on)
     WR(g, IGD_DE_PIPE_IMR(p), ~want);
     WR(g, IGD_DE_PIPE_IER(p), want);
     WR(g, IGD_DISPLAY_INT_CTL, IGD_DISPLAY_INT_ENABLE);
-    WR(g, IGD_GFX_MSTR_IRQ, IGD_MSTR_ENABLE);
+    if (g->gen->irq_outer) WR(g, g->gen->irq_outer, IGD_MSTR_ENABLE);
+}
+
+/* The display control's pipe bit: acknowledge exactly what the pipe's IIR holds */
+static uint32_t pipe_events(struct igd *g, uint32_t disp, bool *unknown)
+{
+    uint32_t ev = 0;
+    if (disp & ~(IGD_DISPLAY_INT_ENABLE | IGD_DISPLAY_INT_PIPE(g->pipe))) *unknown = true;
+    if (disp & IGD_DISPLAY_INT_PIPE(g->pipe)) {
+        uint32_t iir = RD(g, IGD_DE_PIPE_IIR(g->pipe));
+        WR(g, IGD_DE_PIPE_IIR(g->pipe), iir);
+        if (iir & IGD_PIPE_IRQ_VBLANK) { ev |= IGD_EV_VBLANK; g->vblanks++; }
+        if (iir & g->gen->pipe_flip_done) ev |= IGD_EV_FLIP_DONE;
+        if (iir & IGD_PIPE_IRQ_UNDERRUN) ev |= IGD_EV_UNDERRUN;
+    }
+    return ev;
 }
 
 /* The order is the one the display manual gives: switch the level off, read what is pending, acknowledge,
- * switch the level back on. */
+ * switch the level back on. Where the display control is the master (no irq_outer), it is both levels. */
 uint32_t igd_irq(struct igd *g)
 {
     uint32_t ev = 0, disp = 0;
+    bool unknown = false;
     if (g->irq_fault) return 0;                             /* the device is off; the line is another's */
-    uint32_t master = RD(g, IGD_GFX_MSTR_IRQ);
+    uint32_t top = g->gen->irq_outer ? g->gen->irq_outer : IGD_DISPLAY_INT_CTL;
+    uint32_t master = RD(g, top);
     if (!(master & IGD_MSTR_ENABLE) || !(master & ~IGD_MSTR_ENABLE)) return 0;  /* not ours (shared line) */
-    WR(g, IGD_GFX_MSTR_IRQ, 0);
-    bool unknown = master & ~(IGD_MSTR_ENABLE | IGD_MSTR_DISPLAY);
-    if (master & IGD_MSTR_DISPLAY) {
-        disp = RD(g, IGD_DISPLAY_INT_CTL);
-        WR(g, IGD_DISPLAY_INT_CTL, 0);
-        if (disp & ~(IGD_DISPLAY_INT_ENABLE | IGD_DISPLAY_INT_PIPE(g->pipe))) unknown = true;
-        if (disp & IGD_DISPLAY_INT_PIPE(g->pipe)) {
-            uint32_t iir = RD(g, IGD_DE_PIPE_IIR(g->pipe));
-            WR(g, IGD_DE_PIPE_IIR(g->pipe), iir);           /* acknowledge exactly what was seen */
-            if (iir & IGD_PIPE_IRQ_VBLANK) { ev |= IGD_EV_VBLANK; g->vblanks++; }
-            if (iir & IGD_PIPE_IRQ_FLIP_DONE) ev |= IGD_EV_FLIP_DONE;
-            if (iir & IGD_PIPE_IRQ_UNDERRUN) ev |= IGD_EV_UNDERRUN;
+    WR(g, top, 0);
+    if (!g->gen->irq_outer) {
+        disp = master;
+        ev = pipe_events(g, disp, &unknown);
+    } else {
+        unknown = master & ~(IGD_MSTR_ENABLE | g->gen->irq_outer_display);
+        if (master & g->gen->irq_outer_display) {
+            disp = RD(g, IGD_DISPLAY_INT_CTL);
+            WR(g, IGD_DISPLAY_INT_CTL, 0);
+            ev = pipe_events(g, disp, &unknown);
+            WR(g, IGD_DISPLAY_INT_CTL, IGD_DISPLAY_INT_ENABLE);
         }
-        WR(g, IGD_DISPLAY_INT_CTL, IGD_DISPLAY_INT_ENABLE);
     }
     /* A source that fires again and again is as bad as one nobody can acknowledge. The frame counter is the
      * clock: it also catches the case where the display control claims something the pipe does not show. */
@@ -686,6 +622,6 @@ uint32_t igd_irq(struct igd *g)
         igd_irq_give_up(g, unknown ? IGD_IRQ_UNKNOWN : IGD_IRQ_STORM);
         return ev | IGD_EV_IRQ_OFF;
     }
-    WR(g, IGD_GFX_MSTR_IRQ, IGD_MSTR_ENABLE);
+    WR(g, top, IGD_MSTR_ENABLE);
     return ev;
 }

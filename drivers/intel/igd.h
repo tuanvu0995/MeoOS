@@ -65,11 +65,15 @@ enum igd_flip_error {
 };
 const char *igd_flip_strerror(int err);
 
+struct igd_gen;
+
 struct igd {
     struct igd_host host;
+    const struct igd_gen *gen;          /* what differs by generation (igd_gen.h) */
     int pipe;
     int width, height, pitch;
     bool scaled;                        /* the firmware scales this plane to the panel (pipe scaler on) */
+    uint32_t vtotal_reg;                /* the transcoder's vertical timing: (total - 1) << 16 | (visible - 1) */
     /* global GTT: one allocator for everything the driver maps (see docs/intel-gpu-design.md) */
     uint32_t ggtt_floor, ggtt_top;      /* free range, bytes; handed out from the top downwards */
     uint32_t ggtt_end;                  /* end of what both the GTT and the aperture reach */
@@ -107,8 +111,8 @@ enum igd_irq_fault {
 
 #define IGD_F_CURSOR  2
 
-/* Is this a GPU the driver knows? Here and inline because the register dump (igd_dump.c) needs it too and is
- * built without any other file of the driver. */
+/* Is this a Gen12 GPU the driver knows? Here and inline because the register dump (igd_dump.c) needs it too and
+ * is built without any other file of the driver. Which generation drives a device: igd_gen_for() (igd_gen.h). */
 /* Rocket Lake GT1 device ids (Intel's public id list; cross-checked with the i915 id table) */
 #define IGD_DEVICE_IDS(X) X(0x4C80) X(0x4C8A) X(0x4C8B) X(0x4C8C) X(0x4C90) X(0x4C9A)
 static inline bool igd_match(uint16_t vendor, uint16_t device)
