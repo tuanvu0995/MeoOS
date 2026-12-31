@@ -259,10 +259,52 @@ static void test_layer_blend(void)
     CHECK(dst[0] == 0x404040);
 }
 
+/* One pixel of a stretched picture by the arithmetic of tools/venus/composer.comp, written as it stands there */
+static uint32_t plain_sample(const uint32_t *src, int sw, int sh, int rx, int ry, int w, int h)
+{
+    int fx = (2 * rx + 1) * sw * 128 / w - 128, fy = (2 * ry + 1) * sh * 128 / h - 128;
+    if (fx < 0) fx = 0;
+    if (fy < 0) fy = 0;
+    int px = fx >> 8, py = fy >> 8, qx = px + 1 < sw ? px + 1 : sw - 1, qy = py + 1 < sh ? py + 1 : sh - 1;
+    uint32_t wx = (uint32_t)fx & 255, wy = (uint32_t)fy & 255, r = 0;
+    for (int s = 0; s <= 16; s += 8) {
+        uint32_t top = (src[py * sw + px] >> s & 255) * (256 - wx) + (src[py * sw + qx] >> s & 255) * wx;
+        uint32_t low = (src[qy * sw + px] >> s & 255) * (256 - wx) + (src[qy * sw + qx] >> s & 255) * wx;
+        r |= (top * (256 - wy) + low * wy + 32768) >> 16 << s;
+    }
+    return r;
+}
+
+/* The walk without divisions gives the composer's pixels at every size, also where drawing begins inside */
+static void test_layer_stretch(void)
+{
+    static const int size[][4] = { { 64, 40, 80, 50 }, { 64, 40, 96, 60 }, { 64, 40, 57, 36 }, { 64, 40, 64, 50 },
+                                   { 64, 40, 80, 40 }, { 1, 1, 9, 7 }, { 63, 37, 101, 11 }, { 64, 40, 64, 40 } };
+    static uint32_t src[64 * 40], dst[110 * 70];
+    uint32_t seed = 1;
+    for (int i = 0; i < 64 * 40; i++) src[i] = seed = seed * 1664525u + 1013904223u;
+    src[0] = src[1] = 0xffffffff;
+    for (unsigned n = 0; n < sizeof size / sizeof size[0]; n++)
+        for (int from = 0; from <= 5; from += 5) {
+            const int *z = size[n], clip[4] = { 3 + from, 2 + from, 3 + z[2] - from, 2 + z[3] - from };
+            int bad = 0;
+            for (int i = 0; i < 110 * 70; i++) dst[i] = 0x123456;
+            winlayers_blend(dst, 110, clip, src, z[0], z[1], 3, 2, z[2], z[3], 255, 0);
+            for (int y = 0; y < 70; y++)
+                for (int x = 0; x < 110; x++) {
+                    bool in = x >= clip[0] && x < clip[2] && y >= clip[1] && y < clip[3];
+                    uint32_t want = in ? plain_sample(src, z[0], z[1], x - 3, y - 2, z[2], z[3]) : 0x123456;
+                    bad += dst[y * 110 + x] != want;
+                }
+            CHECK(bad == 0);
+        }
+}
+
 int main(void)
 {
     test_layer_places();
     test_layer_blend();
+    test_layer_stretch();
     test_curves();
     test_enable();
     test_run_and_idle();
