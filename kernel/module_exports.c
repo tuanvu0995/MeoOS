@@ -51,7 +51,7 @@
     X(vfs_close) X(vfs_fsync) X(vfs_load) X(vfs_open) X(vfs_remove) X(vfs_stat) X(vfs_sync) X(vfs_write) \
     X(netdev_register) X(netdev_unregister) X(netdev_rx) X(netdev_set_link) X(netdev_ipv4) \
     X(input_add) X(input_event) X(input_moved) X(input_interrupt) \
-    X(hidinput_keyboard) X(hidinput_keyboards_change) X(hidinput_mouse) \
+    X(hidinput_keyboard) X(hidinput_keyboard_map) X(hidinput_trackpad) X(hidinput_keyboards_change) X(hidinput_mouse) X(hidinput_trackpads_change) X(hidinput_apple_keyboards_change) X(hidinput_fn_keys) \
     X(usb_buf_alloc) X(usb_buf_release) X(usb_bulk) X(usb_class_add) X(usb_clear_halt) X(usb_control) \
     X(usb_intr_start) X(usb_lock) X(usb_set_interface) X(usb_unlock) \
     X(bluetooth_add) X(bluetooth_remove) X(bluetooth_rx) \

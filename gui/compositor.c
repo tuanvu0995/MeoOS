@@ -24,6 +24,8 @@
 #include "hotkeys.h"
 #include "poll.h"
 #include "pointer.h"
+#include "trackpad.h"
+#include "hidinput.h"
 #include "monocypher.h"         /* crypto_wipe */
 #include "icons.h"
 #include "appicon.h"
@@ -322,6 +324,11 @@ static struct ptr_config pcfg = { .speed = PTR_SPEED_DEF, .scroll_speed = PTR_SP
 static struct ptr_state pstate;
 static int rel_x, rel_y;                /* relative motion since the last EV_SYN, in device counts */
 static bool rel_pending, rel_seen;      /* rel_seen: a relative pointer has moved since boot (win_pointer_info) */
+/* Trackpads (trackpad.h, docs/pointer.md) */
+static struct { int speed; bool natural, tap; } tcfg = { TRACKPAD_SPEED_DEF, true, true };
+static struct ptr_state tpstate;        /* only how fast the finger moves */
+static int64_t tprem[2];
+static struct trackpad_scroller scroller;
 
 static void pointer_settings_load(void)
 {
@@ -332,12 +339,17 @@ static void pointer_settings_load(void)
     pcfg.natural = setting_get_int(PTR_KEY_NATURAL, 0) != 0;
     pcfg.swap = setting_get_int(PTR_KEY_SWAP, 0) != 0;
     ptr_config_clamp(&pcfg);            /* whatever the file says, the pointer stays usable */
+    hidinput_set_fn_keys(setting_get_int("keyboard.fn_keys", 0) != 0);
+    tcfg.speed = setting_get_int(TRACKPAD_KEY_SPEED, TRACKPAD_SPEED_DEF);
+    tcfg.natural = setting_get_int(TRACKPAD_KEY_NATURAL, 1) != 0;
+    tcfg.tap = setting_get_int(TRACKPAD_KEY_TAP, 1) != 0;
 }
 
 int win_pointer_info(int id)
 {
     (void)id;
-    return rel_seen ? WIN_PTR_RELATIVE : 0;
+    return (rel_seen ? WIN_PTR_RELATIVE : 0) | (hidinput_trackpads() ? WIN_PTR_TRACKPAD : 0)
+         | (hidinput_apple_keyboards() ? WIN_PTR_APPLE_KEYBOARD : 0);
 }
 static int drag_id = -1, drag_dx, drag_dy, grab_id = -1;
 static int mid_id = -1;             /* the window that got the press of the middle button and is owed its release */
@@ -7856,6 +7868,75 @@ static bool pointer_set(int x, int y)
     return true;
 }
 
+/* Scrolling of `lines` wheel steps (positive = up) to whoever takes it. px: the same in logical pixels, of a
+ * trackpad, 0 from a wheel; wheel: the direction as the device reported it, for the volume. */
+static void scroll_window(int lines, int px, int wheel)
+{
+    if (lines && winswitch_active()) { winswitch_wheel(lines); lines = 0; px = 0; }
+    if (lines && clippop_up()) { clip_popup_done(clippop_scroll(lines)); lines = 0; px = 0; }
+    if (lines && on_speaker()) { sound_volume_step(wheel); scene_dirty = true; lines = 0; px = 0; }
+    if (lines && popup_scroll(lines)) { lines = 0; px = 0; }
+    struct win *w = (!lines && !px) || (lines && !screen_covered() && notify_scroll(mx, my, lines)) || (full_id >= 0 && note_at(mx, my))
+                    || ending_overlaps(mx, my, 1, 1) || on_dock(mx, my) ? NULL : win_at(mx, my);
+    if (w && !blocked(w) && (!tabbed(w) || in_client(w, mx, my)))
+        push_event(w, &(struct win_event){ .type = WIN_EV_SCROLL, .mods = (uint8_t)mods, .x = px, .y = lines });
+}
+
+/* A trackpad's scrolling and the momentum after it */
+static void scroll_deliver(int lines, int px)
+{
+    if ((lines || px) && !shield_input(IN_SCROLL, (uint32_t)(lines > 0 ? 1 : lines < 0 ? -1 : 0), 0, false))
+        scroll_window(lines, px, lines > 0 ? 1 : -1);
+}
+
+static void handle_one(const struct vinput_event *e);
+
+/* A trackpad's state or gesture (trackpad.h) */
+static void trackpad_event(const struct vinput_event *e)
+{
+    bool on = e->value != 0;
+    if (e->code == TRACKPAD_CODE_TOUCH) {
+        if (on) { trackpad_stop(&scroller); tprem[0] = tprem[1] = 0; }
+        return;
+    }
+    if (e->code == TRACKPAD_CODE_SCROLLING) {
+        if (!on) trackpad_release(&scroller, e->us);
+        return;
+    }
+    if (!on) return;                                        /* gestures act on the press */
+    leader_tap = false;
+    if (e->code == TRACKPAD_CODE_TAP || e->code == TRACKPAD_CODE_TAP2) {     /* a click of the button meant */
+        if (!tcfg.tap) return;
+        struct vinput_event b = { .type = 1, .code = e->code == TRACKPAD_CODE_TAP ? 0x110 : 0x111, .value = 1,
+                                  .kind = VINPUT_TRACKPAD, .us = e->us };
+        handle_one(&b);
+        b.value = 0;
+        handle_one(&b);
+        return;
+    }
+    if (winswitch_host_barred()) return;                    /* the lock, a question of the system */
+    switch (e->code) {
+    case TRACKPAD_CODE_SWIPE_UP:                            /* the window switcher, which stays */
+        if (!winswitch_active()) winswitch_start(SWITCHER_NEXT, 0, false);
+        break;
+    case TRACKPAD_CODE_SWIPE_DOWN:
+        if (winswitch_active()) winswitch_abort();
+        else window_shortcut(HOTKEY_DESKTOP);
+        break;
+    case TRACKPAD_CODE_SWIPE_LEFT:
+    case TRACKPAD_CODE_SWIPE_RIGHT: {                       /* the window used before, or the one used longest ago */
+        enum switcher_step step = e->code == TRACKPAD_CODE_SWIPE_LEFT ? SWITCHER_NEXT : SWITCHER_PREV;
+        if (winswitch_active()) winswitch_key(step == SWITCHER_NEXT ? 106 : 105, true, mods);
+        else {
+            winswitch_start(step, WIN_MOD_LEADER, false);
+            winswitch_mods(0, false);                       /* nothing is held: choose at once */
+        }
+        break;
+    }
+    }
+    scene_dirty = true;
+}
+
 /* Every event of every input device passes through here (auto-repeat in the main loop replays a key that
  * did). The session shortcuts are in key_event(); the hand-off to the login and lock screen is shield_input(). */
 static void handle_one(const struct vinput_event *e)
@@ -7866,7 +7947,11 @@ static void handle_one(const struct vinput_event *e)
     if (inject_blocked(e)) return;
     if (!input_injected && session_input_seen) session_input_seen();     /* for the idle lock */
     if (!input_injected && ((e->type == 1 && e->value == 1) || e->type == 2 || e->type == 3)) real_input();
-    if (!input_injected && e->type == 1 && e->value == 1) real_press_ms = millis();
+    if (e->type == 1 && e->kind == VINPUT_TRACKPAD && e->code >= TRACKPAD_CODE_FIRST && e->code <= TRACKPAD_CODE_LAST) {
+        trackpad_event(e);                                /* not a key: no app sees it, and it is no press */
+        return;
+    }
+    if (!input_injected && e->type == 1 && e->value == 1) { real_press_ms = millis(); trackpad_stop(&scroller); }
     /* to the pointer settings (include/pointer.h): injected events are not scaled, reversed or swapped, and
      * their clicks are counted apart from real ones */
     const bool injected = input_injected;
@@ -7877,7 +7962,8 @@ static void handle_one(const struct vinput_event *e)
     } else if (e->type == 2 && e->code < 2) {             /* EV_REL x, y: a relative pointer (a mouse) */
         if (e->code == 0) rel_x += (int)e->value; else rel_y += (int)e->value;
         pointer_device_moved();                           /* a real device moved the pointer */
-        rel_pending = rel_seen = true;
+        rel_pending = true;
+        if (e->kind != VINPUT_TRACKPAD) rel_seen = true;
     } else if (e->type == 0 && lock_id >= 0 && !injected) { /* EV_SYN, the pointer locked: the move to the game */
         int dx = rel_x, dy = rel_y;
         if (!rel_pending && ax >= 0 && ay >= 0) {
@@ -7886,12 +7972,21 @@ static void handle_one(const struct vinput_event *e)
         }
         rel_x = rel_y = 0;
         rel_pending = false;
+        if (e->kind == VINPUT_TRACKPAD) { dx /= 5; dy /= 5; }   /* finger travel to about a mouse's counts */
         raw_motion(dx, dy);
     } else if (e->type == 0) {                            /* EV_SYN: apply the pointer position */
         if (rel_pending) {                                /* relative motion: mouse.speed and mouse.acceleration, kept on the screen */
-            if (!injected) ptr_moved(&pstate, &pcfg, rel_x, rel_y, platform_time_us());
-            ax = ptr_move(&pstate, &pcfg, 0, rmx, rel_x, screen_w, injected);
-            ay = ptr_move(&pstate, &pcfg, 1, rmy, rel_y, screen_h, injected);
+            if (e->kind == VINPUT_TRACKPAD) {             /* finger travel: the trackpad's own speed and curve */
+                ptr_moved(&tpstate, &pcfg, rel_x, rel_y, e->us);
+                int x = rmx + trackpad_pointer(&tprem[0], rel_x, tpstate.rate, tcfg.speed, screen_w);
+                int y = rmy + trackpad_pointer(&tprem[1], rel_y, tpstate.rate, tcfg.speed, screen_w);
+                ax = x < 0 ? 0 : x >= screen_w ? screen_w - 1 : x;
+                ay = y < 0 ? 0 : y >= screen_h ? screen_h - 1 : y;
+            } else {
+                if (!injected) ptr_moved(&pstate, &pcfg, rel_x, rel_y, platform_time_us());
+                ax = ptr_move(&pstate, &pcfg, 0, rmx, rel_x, screen_w, injected);
+                ay = ptr_move(&pstate, &pcfg, 1, rmy, rel_y, screen_h, injected);
+            }
             rel_x = rel_y = 0;
             rel_pending = false;
         }
@@ -7901,15 +7996,14 @@ static void handle_one(const struct vinput_event *e)
         if (pointer_set(e->code, (int)e->value)) pointer_move();
     } else if (e->type == 2 && e->code == 8) {            /* REL_WHEEL: mouse.scroll_speed, mouse.natural_scroll */
         leader_tap = false;
+        if (e->kind == VINPUT_TRACKPAD) {                 /* finger travel: pixels, and the steps they make */
+            int px = trackpad_scroll(&scroller, (int)e->value, tcfg.natural, pcfg.scroll_speed, e->us);
+            scroll_deliver(trackpad_lines(&scroller, px), px);
+            return;
+        }
+        trackpad_stop(&scroller);
         int lines = shield_input(IN_SCROLL, (uint32_t)(int32_t)e->value, 0, false) ? 0 : ptr_scroll(&pstate, &pcfg, (int)e->value, injected);
-        if (lines && winswitch_active()) { winswitch_wheel(lines); lines = 0; }
-        if (lines && clippop_up()) { clip_popup_done(clippop_scroll(lines)); lines = 0; }
-        if (lines && on_speaker()) { sound_volume_step((int)e->value); scene_dirty = true; lines = 0; }
-        if (lines && popup_scroll(lines)) lines = 0;
-        struct win *w = !lines || (!screen_covered() && notify_scroll(mx, my, lines)) || (full_id >= 0 && note_at(mx, my)) || ending_overlaps(mx, my, 1, 1) || on_dock(mx, my)
-                        ? NULL : win_at(mx, my);
-        if (w && !blocked(w) && (!tabbed(w) || in_client(w, mx, my)))
-            push_event(w, &(struct win_event){ .type = WIN_EV_SCROLL, .mods = (uint8_t)mods, .y = lines });
+        scroll_window(lines, 0, (int)e->value);
     } else if (e->type == 1) {                            /* EV_KEY */
         int c = leader_on_alt ? keymap_swap_leader(e->code) : e->code;
         bool down = e->value != 0;
@@ -7952,6 +8046,13 @@ static void handle_one(const struct vinput_event *e)
                 if (c == 113) sound_mute_toggle();
                 else sound_volume_step(c == 115 ? 1 : -1);
                 scene_dirty = true;
+            }
+        }
+        else if (c == 224 || c == 225) {                  /* brightness down, up */
+            int now = down ? display_brightness(-1) : -1;
+            if (now >= 0) {
+                int to = now + (c == 225 ? 6 : -6);
+                display_brightness(to < 0 ? 0 : to > 100 ? 100 : to);
             }
         }
         else if (c >= 163 && c <= 165) {                  /* next, play or pause, previous: what plays, never a window */
@@ -8730,6 +8831,7 @@ static uint64_t loop_wait(uint64_t next_frame, bool input_irq, bool shield)
     if (owes && ms > POLL_MS) ms = POLL_MS;                             /* the screen was being read */
     if (theme_known && (dark != theme_dark || accent != theme_accent)) ms = 1;    /* seen by the last frame */
     if (rs.id >= 0) ms = sooner(ms, now + FRAME_US, now);               /* a resize drag */
+    if (scroller.coasting) ms = sooner(ms, now + FRAME_US, now);        /* a trackpad's momentum */
     uint32_t t = millis(), c = cursor_next_ms(pointer_shape(), t);       /* a pointer that moves by itself */
     if (c < ms) ms = c;
     c = dnd_pointer_wait_ms(t);                                      /* a silent drag target */
@@ -8903,6 +9005,10 @@ APP_DEFINE(gui, "", "display server (compositor)", CMD_ROOT | CMD_SERVICE, GUI_S
         if (wifi_gui_tick(pop.kind == P_WIFI)) scene_dirty = true;  /* the networks, the signal, the switch */
         if (bt_gui_tick()) scene_dirty = true;                      /* the adapter, or a device came or went */
         if (clippop_up() && clip_popup_barred()) { clippop_close(); scene_dirty = true; }
+        if (scroller.coasting) {
+            int px = trackpad_coast(&scroller, platform_time_us());
+            scroll_deliver(trackpad_lines(&scroller, px), px);
+        }
         leave_check();
         ending_tick();
         theme_flush();

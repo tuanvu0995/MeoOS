@@ -40,6 +40,8 @@ $CC -Wall -Wextra -Iinclude tools/test_pointer.c gui/pointer.c -o "$out/pointer"
 $CC -Wall -Wextra -Igui tools/test_cursor.c gui/cursor_anim.c -o "$out/cursor"
 "$out/cursor"
 "$out/pointer"
+$CC -Wall -Wextra -Iinclude tools/test_trackpad.c gui/trackpad.c -o "$out/trackpad"
+"$out/trackpad"
 "$RUSTC" --edition 2021 --test -A dead_code tools/test_textmodel.rs -o "$out/textmodel"
 "$out/textmodel" --quiet
 "$RUSTC" --edition 2021 --test -A dead_code tools/test_cmdline.rs -o "$out/cmdline"

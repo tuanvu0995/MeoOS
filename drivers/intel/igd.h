@@ -173,6 +173,20 @@ bool igd_cursor_set(struct igd *g, const uint32_t *argb, int w, int h, int hot_x
 void igd_cursor_move(struct igd *g, int x, int y);
 void igd_cursor_hide(struct igd *g);
 
+/* The panel's backlight as the firmware left it, read by the generation (igd_gen.h). Its frequency is never changed:
+ * only the duty cycle is written, and never below IGD_BRIGHTNESS_MIN percent, so the screen never goes dark. */
+struct igd_backlight {
+    uint32_t period, duty;              /* PWM clocks; duty as the panel sees it (polarity undone) */
+    uint32_t duty_reg;                  /* the register the PWM takes its duty from */
+    bool cpu;                           /* that is the CPU's register */
+    bool inverted;                      /* active low */
+};
+#define IGD_BRIGHTNESS_MIN 5
+/* Brightness in percent: set it (clamped to IGD_BRIGHTNESS_MIN..100), or only read it (percent < 0). Returns the
+ * brightness now, or -1: no backlight this driver may change (the generation has none, the PWM is off, its period is
+ * 0, or the screen is given back for good). The level set stays through a restart; the firmware sets its own. */
+int  igd_brightness(struct igd *g, int percent);
+
 /* Put the firmware's picture back before something else takes the screen: the cursor off, the plane on the
  * firmware's buffer. Takes no lock and does not switch tasks, so a fault handler may call it. 'final' (before a
  * kexec, a restart or a power-off): also unmap the driver's GTT entries and write nothing from then on. False:

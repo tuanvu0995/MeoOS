@@ -10,6 +10,16 @@ static unsigned keyboards;      /* atomic */
 void hidinput_keyboards_change(int by) { __atomic_add_fetch(&keyboards, (unsigned)by, __ATOMIC_RELEASE); }
 unsigned hidinput_keyboards(void) { return __atomic_load_n(&keyboards, __ATOMIC_ACQUIRE); }
 
+static unsigned trackpads, apple_keyboards;     /* atomic */
+static bool fn_keys;                            /* atomic */
+
+void hidinput_trackpads_change(int by) { __atomic_add_fetch(&trackpads, (unsigned)by, __ATOMIC_RELEASE); }
+unsigned hidinput_trackpads(void) { return __atomic_load_n(&trackpads, __ATOMIC_ACQUIRE); }
+void hidinput_apple_keyboards_change(int by) { __atomic_add_fetch(&apple_keyboards, (unsigned)by, __ATOMIC_RELEASE); }
+unsigned hidinput_apple_keyboards(void) { return __atomic_load_n(&apple_keyboards, __ATOMIC_ACQUIRE); }
+void hidinput_set_fn_keys(bool on) { __atomic_store_n(&fn_keys, on, __ATOMIC_RELAXED); }
+bool hidinput_fn_keys(void) { return __atomic_load_n(&fn_keys, __ATOMIC_RELAXED); }
+
 static void push(uint8_t kind, uint16_t type, uint16_t code, uint32_t value)
 {
     vinput_put(&(struct vinput_event){ .type = type, .code = code, .value = value, .kind = kind });
@@ -33,18 +43,22 @@ static bool has(const uint8_t *r, uint8_t usage)
     return false;
 }
 
-void hidinput_keyboard(uint8_t last[8], const uint8_t r[8])
+void hidinput_keyboard(uint8_t last[8], const uint8_t r[8]) { hidinput_keyboard_map(last, r, NULL, NULL); }
+
+void hidinput_keyboard_map(uint8_t last[8], const uint8_t r[8], hidinput_map_fn map, void *arg)
 {
     if (r[2] == 1) return;                      /* too many keys held: the report carries no information */
     for (int b = 0; b < 8; b++)
         if ((r[0] ^ last[0]) & (1 << b)) push(1, EV_KEY, mod_key[b], r[0] >> b & 1);
     for (int i = 2; i < 8; i++) {               /* released, then pressed */
         uint8_t u = last[i];
-        if (u >= 4 && u < sizeof(usage_key) && usage_key[u] && !has(r, u)) push(1, EV_KEY, usage_key[u], 0);
+        if (u >= 4 && u < sizeof(usage_key) && usage_key[u] && !has(r, u))
+            push(1, EV_KEY, map ? map(arg, u, usage_key[u], false) : usage_key[u], 0);
     }
     for (int i = 2; i < 8; i++) {
         uint8_t u = r[i];
-        if (u >= 4 && u < sizeof(usage_key) && usage_key[u] && !has(last, u)) push(1, EV_KEY, usage_key[u], 1);
+        if (u >= 4 && u < sizeof(usage_key) && usage_key[u] && !has(last, u))
+            push(1, EV_KEY, map ? map(arg, u, usage_key[u], true) : usage_key[u], 1);
     }
     memcpy(last, r, 8);
 }
@@ -59,4 +73,24 @@ void hidinput_mouse(uint8_t *last, uint8_t buttons, int dx, int dy, int wheel)
     if (dy) push(2, EV_REL, 1, (uint32_t)dy);
     if (wheel) push(2, EV_REL, 8, (uint32_t)wheel);
     if (dx || dy) push(2, EV_SYN, 0, 0);
+}
+
+void hidinput_trackpad(struct trackpad_touch *last, const struct trackpad_touch *now)
+{
+    static const uint16_t btn[2] = { 0x110, 0x111 };
+    if (now->touch && !last->touch) push(VINPUT_TRACKPAD, EV_KEY, TRACKPAD_CODE_TOUCH, 1);
+    if (now->scrolling && !last->scrolling) push(VINPUT_TRACKPAD, EV_KEY, TRACKPAD_CODE_SCROLLING, 1);
+    for (int b = 0; b < 2; b++)
+        if ((now->buttons ^ last->buttons) & (1 << b)) push(VINPUT_TRACKPAD, EV_KEY, btn[b], now->buttons >> b & 1);
+    if (now->dx) push(VINPUT_TRACKPAD, EV_REL, 0, (uint32_t)now->dx);
+    if (now->dy) push(VINPUT_TRACKPAD, EV_REL, 1, (uint32_t)now->dy);
+    if (now->dx || now->dy) push(VINPUT_TRACKPAD, EV_SYN, 0, 0);
+    if (now->scroll) push(VINPUT_TRACKPAD, EV_REL, 8, (uint32_t)now->scroll);
+    if (!now->scrolling && last->scrolling) push(VINPUT_TRACKPAD, EV_KEY, TRACKPAD_CODE_SCROLLING, 0);
+    if (now->gesture) {
+        push(VINPUT_TRACKPAD, EV_KEY, now->gesture, 1);
+        push(VINPUT_TRACKPAD, EV_KEY, now->gesture, 0);
+    }
+    if (!now->touch && last->touch) push(VINPUT_TRACKPAD, EV_KEY, TRACKPAD_CODE_TOUCH, 0);
+    *last = *now;
 }

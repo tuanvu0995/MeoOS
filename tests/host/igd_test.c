@@ -200,6 +200,7 @@ static void test_inherit(void)
     CHECK(igd_attach(&g, &host, 0) == IGD_OK);
     CHECK(g.pipe == 0 && g.width == 1920 && g.height == 1080 && g.pitch == 7680 && !g.scaled);
     CHECK(g.buf[0].px == aperture && !g.flip && !g.has_cursor);
+    CHECK(igd_brightness(&g, 50) == -1);                                /* Gen12 has no backlight control */
     CHECK(nlog == 0);
 
     SECTION("a width that needs padding, on pipe B, at a non-zero GTT offset");

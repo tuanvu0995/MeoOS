@@ -74,7 +74,7 @@ That history is not part of the public repository.
 | [amd64-qemu.md](amd64-qemu.md) | you build or run the amd64 port (QEMU `q35` PC), or need its limits |
 | [pc-boot.md](pc-boot.md) | you work on booting a real PC: the UEFI stage, the boot stick, the early log and SSH on it (partly verified, on one PC) |
 | [cpu-power.md](cpu-power.md) | you work on the processor clock, deep idle or the package energy, or add a backend for another chip |
-| [mbp2015-plan.md](mbp2015-plan.md) | you bring MeoOS up on a MacBook Pro 13 Early 2015 (`MacBookPro12,1`): Wi-Fi (`BCM43602`), Intel Iris 6100 (`Gen8` 2D + Vulkan), SPI keyboard/trackpad, Bluetooth and HDA sound (partly built) |
+| [mbp2015-plan.md](mbp2015-plan.md) | you bring MeoOS up on a MacBook Pro 13 Early 2015 (`MacBookPro12,1`): Wi-Fi (`BCM43602`), Intel Iris 6100 (`Gen8` 2D + Vulkan), built-in keyboard/trackpad, Bluetooth and HDA sound (partly built) |
 | [kexec.md](kexec.md) | you work on starting a new kernel without the firmware |
 | [stick-layout.md](stick-layout.md) | you change the partitions of the boot stick, what an update writes, or how the data partition is found and formatted (**Planned**) |
 | [arch-porting.md](arch-porting.md) | you write code that must work on both architectures, a PCI or virtio driver, or merge a branch into the two-architecture layout |
@@ -161,7 +161,7 @@ That history is not part of the public repository.
 | [camera-design.md](camera-design.md) | you work on cameras: the camera core, the `meokit::camera` interface, the Camera app or the fake camera (the UVC driver is **Planned**) |
 | [privacy-indicator.md](privacy-indicator.md) | you capture the camera, the microphone or the screen, or touch the red signs of the top bar and lock screen |
 | [boot-screen.md](boot-screen.md) | you touch what the screen shows at boot, shutdown, restart or a kernel panic |
-| [pointer.md](pointer.md) | you work on the Mouse settings, a pointer device, scrolling or double clicks |
+| [pointer.md](pointer.md) | you work on the Mouse settings, a trackpad, a pointer device, scrolling or double clicks |
 | [audio-decoding.md](audio-decoding.md) | you play audio files or the sound track of a video: codecs, interface, limits, patents |
 | [media-controls.md](media-controls.md) | you want what plays in Quick controls, on the lock screen or on the media keys |
 | [music.md](music.md) | you work on the Music app: its parts, files, formats and rules |

@@ -30,7 +30,8 @@ struct winswitch_window {
 
 /* ---- called by the display server ---- */
 /* The shortcut went down: start a switch towards the previous (SWITCHER_NEXT) or the least recently used window
- * (SWITCHER_PREV). `mods` are the WIN_MOD_* held, which decide what letting go means. */
+ * (SWITCHER_PREV). `mods` are the WIN_MOD_* held, which decide what letting go means; 0 (a trackpad swipe): nothing
+ * is held, the switcher stays until a click, Enter or Esc. */
 void winswitch_start(enum switcher_step step, unsigned mods, bool injected);
 bool winswitch_active(void);            /* keys, the pointer's buttons and the wheel are the switcher's */
 bool winswitch_panel(void);             /* the panel is on the screen instead of the windows */

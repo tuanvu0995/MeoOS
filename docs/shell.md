@@ -84,6 +84,9 @@ therefore reach the terminal, not the next stage, unless `2>&1` is given. Comman
 Sound commands (`beep`, `play`, `volume`) exist only in a build with `AUDIO=1`:
 [audio-design.md](audio-design.md#commands-and-procaudio).
 
+`brightness [0-100]` shows or sets the screen's brightness where the display driver controls the backlight (the
+Gen8 Intel driver on an eDP panel, [mbp2015-plan.md](mbp2015-plan.md), stage G2b); it never goes below 5 %.
+
 Scripts of this shell are plain files; run them with `sh file`. A file with a `#!` line and the execute bit can
 also be run by its path: the program named on that line runs it
 ([kernel/memory-and-exec.md](kernel/memory-and-exec.md#scripts)). The built-in shell is not such a program.

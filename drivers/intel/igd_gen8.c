@@ -67,6 +67,29 @@ static void cursor_release(struct igd *g)
     WR(g, IGD8_WM0_PIPE(g->pipe), g->cursor_saved);
 }
 
+/* The backlight as i915 reads it on this chipset [lpt_setup_backlight(), lpt_get_backlight()]. Where the firmware
+ * left the CPU PWM feeding the PCH, i915 moves the duty over to the PCH; here the duty is written where it is. */
+static bool backlight_read(struct igd *g, struct igd_backlight *bl)
+{
+    uint32_t ctl1 = RD(g, IGD8_BLC_PWM_PCH_CTL1);
+    bl->period = RD(g, IGD8_BLC_PWM_PCH_CTL2) >> 16;
+    if (!(ctl1 & IGD8_BLM_PCH_ENABLE) || !bl->period) return false;
+    bl->cpu = !(ctl1 & IGD8_BLM_PCH_OVERRIDE) && (RD(g, IGD8_BLC_PWM_CPU_CTL2) & IGD8_BLM_CPU_ENABLE);
+    bl->duty_reg = bl->cpu ? IGD8_BLC_PWM_CPU_CTL : IGD8_BLC_PWM_PCH_CTL2;
+    bl->inverted = ctl1 & IGD8_BLM_PCH_POLARITY;
+    uint32_t duty = RD(g, bl->duty_reg) & IGD8_BLC_DUTY_MASK;
+    if (duty > bl->period) duty = bl->period;
+    bl->duty = bl->inverted ? bl->period - duty : duty;
+    return true;
+}
+
+/* The duty bits only: the period in the same register stays [lpt_set_backlight()] */
+static void backlight_write(struct igd *g, const struct igd_backlight *bl, uint32_t duty)
+{
+    if (bl->inverted) duty = bl->period - duty;
+    WR(g, bl->duty_reg, (RD(g, bl->duty_reg) & ~IGD8_BLC_DUTY_MASK) | duty);
+}
+
 static const uint32_t blocks[] = { IGD8_GT_IRQ(0), IGD8_GT_IRQ(1), IGD8_GT_IRQ(2), IGD8_GT_IRQ(3),
                                    IGD8_DE_PORT_IRQ, IGD8_DE_MISC_IRQ, IGD8_PCU_IRQ, IGD8_SDE_IRQ };
 static const struct ggtt_layout layout = IGD8_GGTT_LAYOUT;
@@ -82,6 +105,8 @@ static const struct igd_gen gen8 = {
     .stride_mask = IGD8_STRIDE_MASK, .stride_unit = 1, .tile_mask = IGD8_PLANE_TILED,
     .cursor_setup = cursor_setup,
     .cursor_release = cursor_release,
+    .backlight_read = backlight_read,
+    .backlight_write = backlight_write,
     .irq_outer = 0,
     .blocks = blocks, .nblocks = sizeof(blocks) / sizeof(blocks[0]),
     .pipe_flip_done = IGD8_PIPE_FLIP_DONE,

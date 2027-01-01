@@ -25,6 +25,7 @@ Shell commands: `lsusb` lists the devices, `lspci` shows the controller.
 | `drivers/usb/usb.c` | the lock, the device tree, enumeration, class driver binding, hot plug, the `usb` task, `lsusb` |
 | `drivers/usb/usb_hub.c` | hubs: descriptor, port power, port status and reset, status change endpoint |
 | `drivers/usb/usb_hid.c` | boot keyboard and mouse; their reports become input events in `drivers/hidinput.c`, shared with Bluetooth. A [module](driver-modules.md) with `MODULES=1` |
+| `drivers/usb/usb_hid_apple.c` | the MacBook Pro 2015 keyboard and trackpad (`05ac:0272`-`0274`, Linux's "wellspring 9") for `usb_hid.c`: the keyboard in report protocol for its Fn key (F1/F2 brightness, F7-F9 media, F10-F12 sound, Fn+F-key the plain key; `keyboard.fn_keys` = 1 turns the F-keys round, so that they are plain without Fn), the trackpad in its multitouch mode ([pointer.md](pointer.md#trackpads): movement, scrolling, clicks, taps, three-finger swipes). Either falls back to boot protocol and says why in the log (`[apple-kbd]`, `[bcm5974]`) |
 | `drivers/usb/usb_bt.c` | Bluetooth adapters: HCI transport for the service in [bluetooth.md](bluetooth.md). A [module](driver-modules.md) with `MODULES=1` |
 | `drivers/usb/usb_mt7601u*.c` | MT7601U Wi-Fi adapters (`148f:7601`), host-managed, for the service in [wifi.md](wifi.md). A [module](driver-modules.md) with `MODULES=1` |
 | `drivers/usb/usb_cdc_ecm*.c` | USB Ethernet adapters of the CDC Ethernet class (ECM), see [USB Ethernet](#usb-ethernet-cdc-ecm). A [module](driver-modules.md) with `MODULES=1` |
