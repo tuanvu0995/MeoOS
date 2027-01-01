@@ -184,10 +184,11 @@ a branch in progress? Expect questions and requests for a smaller change. Silenc
 
 Copyright (C) 2026 Pixalab Team.
 
-MeoOS is under the GNU AGPL version 3 or later ([LICENSE](LICENSE)). What apps link or copy is also published, by
-the copyright holder, under the MIT licence in the [App SDK](https://github.com/tuanvu0995/meoos-sdk). The SenFS
+MeoOS is under the GNU AGPL version 3 or later ([LICENSE](LICENSE)). What apps link or copy is under the MIT licence
+in the [App SDK](https://github.com/tuanvu0995/meoos-sdk). The SenFS
 library in `senfs/` is under the GNU LGPL, version 2.1 or later ([senfs/LICENSE](https://github.com/tuanvu0995/senfs/blob/main/LICENSE)). It is a git
-submodule: send a change to its files to <https://github.com/tuanvu0995/senfs>.
+submodule: send a change to its files to <https://github.com/tuanvu0995/senfs>. The App SDK in `sdk/` is a submodule
+too: send a change to its files to <https://github.com/tuanvu0995/meoos-sdk>.
 [docs/licensing.md](docs/licensing.md) says which file is under which. Third-party code keeps its own notices
 ([NOTICE.md](NOTICE.md), [docs/third-party-notes.md](docs/third-party-notes.md)).
 
@@ -196,7 +197,7 @@ submodule: send a change to its files to <https://github.com/tuanvu0995/senfs>.
 - You keep the copyright in it, and your name stays on your commits.
 - You license it to everyone under the licence of the files it changes; a new file takes the licence that
   docs/licensing.md gives for its folder.
-- If it changes or adds a file that docs/licensing.md lists under "Files the App SDK also publishes", you license
+- If it changes or adds a file that docs/licensing.md lists as not in the SDK yet, you license
   that contribution to everyone under the MIT licence as well (SPDX `MIT`), so that it can move to the SDK and
   no user of the SDK is bound by the AGPL through it.
 - You also give Pixalab Team and the maintainer, [@tuanvu0995](https://github.com/tuanvu0995), a perpetual,

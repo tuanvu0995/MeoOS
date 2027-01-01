@@ -6,7 +6,7 @@ mod digest;
 mod http;
 #[path = "../rust/c3apps/src/share/pages.rs"]
 mod pages;
-#[path = "../rust/meokit/src/qr.rs"]
+#[path = "../sdk/rust/meokit/src/qr.rs"]
 mod qr;
 
 use digest::{Guard, Verdict};

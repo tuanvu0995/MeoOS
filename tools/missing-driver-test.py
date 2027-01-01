@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 os.environ["ARCH"] = "amd64"
 from c3test.vm import Vm, TestFailure, wait_for          # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sdk', 'tools'))   # the SDK's tools
 import c3pkg, c3sign, kmod                              # noqa: E402
 
 BUILD = os.path.abspath(sys.argv[1])

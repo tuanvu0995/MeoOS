@@ -8,7 +8,7 @@ user-facing pages are [sdk.md](sdk.md), [meoapp.md](meoapp.md), [package-conf.md
 **Names.** The operating system's name is MeoOS. What this branch introduces uses that name: the command
 `meoapp`, its library `meoapplib`, the crate `meosdk`. Each name is defined once (`PRODUCT`, `TOOL`, `CRATE` in
 `sdk/meoapplib/__init__.py`; the crate name in `sdk/meosdk/Cargo.toml`; templates use the placeholders
-`{{id}}` and `{{name}}` only). Identifiers that exist in the OS keep the internal name `c3os`: `C3_APPDATA`, the note `c3os`, `.c3pkg`, `rust/meokit`, `c3os.elf`.
+`{{id}}` and `{{name}}` only). Identifiers that exist in the OS keep the internal name `c3os`: `C3_APPDATA`, the note `c3os`, `.c3pkg`, `sdk/rust/meokit`, `c3os.elf`.
 
 Goal: a person or an AI makes a MeoOS app **without touching the OS source**: create it from a template, build
 it, run it in QEMU, look at it, click and type into it, read its output, package it. Everything is driven by
@@ -32,15 +32,15 @@ sdk/
 docs/sdk*.md            design (this page), overview, API reference, tutorial
 ```
 
-`tools/` keeps the OS's own build and test scripts; `sdk/` is what an app author uses. The SDK reads, and never
-changes, `user/` (the C library for apps and `app.ld`), `rust/meokit` (bindings and the c3ui toolkit) and the
-top-level `Makefile`.
+`tools/` keeps the OS's own build and test scripts; `sdk/`, a submodule, is what an app author uses. The SDK reads, and never
+changes, the top-level `Makefile` of the MeoOS tree. The C library for apps, `app.ld` and `sdk/rust/meokit` (bindings and the
+c3ui toolkit) are part of the SDK, and the system is built from them too.
 
 ## 2. The `meoapp` command
 
 Python 3, standard library only, as every host tool in this repository (`coding-style.md` section 6). Reasons:
 no build step, nothing to install, present on every development machine, and the same language as
-`tools/c3pkg.py`, which `meoapp package` calls. It must run on Python 3.9.
+`sdk/tools/c3pkg.py`, which `meoapp package` calls. It must run on Python 3.9.
 
 ### 2.1 Rules that make it usable by an AI
 
@@ -74,7 +74,7 @@ no build step, nothing to install, present on every development machine, and the
 | `meoapp shell "command"` | runs one MeoOS shell command and returns what it printed (`cat /proc/procs`) | built |
 | `meoapp status` / `meoapp sessions` | is the session and the app alive; list sessions | built |
 | `meoapp stop [--session NAME\|--all]` | stops the QEMU of the session | built |
-| `meoapp package [--app DIR] [-o FILE] [--key FILE] [--pkg-tool PATH]` | signed `.c3pkg` through the stable command line of `tools/c3pkg.py` (docs/packages.md, "Stable CLI") | built |
+| `meoapp package [--app DIR] [-o FILE] [--key FILE] [--pkg-tool PATH]` | signed `.c3pkg` through the stable command line of `sdk/tools/c3pkg.py` (docs/packages.md, "Stable CLI") | built |
 | `meoapp install` (into a running system, no restart) | | **Planned**: needs the agent (section 5) |
 
 Commands that act on a running system take `--session NAME` (default: the app id, or the only session).
@@ -112,7 +112,7 @@ descriptors; `QemuTarget.start_app` and `QemuTarget.log` are the two functions t
 
 ### 2.4 App manifest: `package.conf`
 
-One file describes the app, the same file and format `tools/c3pkg.py` already reads on branch `packages`
+One file describes the app, the same file and format `sdk/tools/c3pkg.py` already reads on branch `packages`
 (`key = value` lines), with one more key:
 
 ```
@@ -126,7 +126,7 @@ color = 2e9e6b              # optional tile color
 
 `meoapp build` turns `permissions` into the request mask (environment variable `MEOSDK_PERMISSIONS`) and the
 crate's `app!` macro puts it into the ELF note that the loader reads: `PT_NOTE`, name `c3os`, type 1, in the
-input section `.note.c3os` that `user/app.ld` keeps (the loader looks only at program headers, and only at
+input section `.note.c3os` that `sdk/user/app.ld` keeps (the loader looks only at program headers, and only at
 the first 1056 bytes of the segment; [syscall-design.md](syscall-design.md), "Programs"). The payload is the
 16-byte `struct sbx_manifest`; the crate does not repeat its layout but uses `meokit::sandbox::Note`. The package tool ignores the `permissions` key: the note in the signed program is the
 only source of permissions. The app author writes them once, in the manifest. The sandbox on this base enforces
@@ -179,7 +179,7 @@ The agent of section 5 becomes the second, chosen with `--target`; commands and 
 
 ## 3. The crate: `meosdk`
 
-`sdk/meosdk` is a small `no_std` crate with one dependency, `rust/meokit` (by path; the system apps in `rust/c3apps` use it the same way). It **re-exports** the
+`sdk/meosdk` is a small `no_std` crate with one dependency, `sdk/rust/meokit` (by path; the system apps in `rust/c3apps` use it the same way). It **re-exports** the
 toolkit and bindings under stable names and adds only what an app outside the OS tree needs. The toolkit is
 not copied: `ui.rs` stays owned by the toolkit and apps work.
 
@@ -249,7 +249,7 @@ An ordinary program (a process, Rust, built on the OS's app library), not kernel
 the signed-in user by the service manager (branch `services`, `docs/services-design.md`). Working name `devd`.
 
 Options for its channel. All crypto primitives named here exist in the tree already (Monocypher in
-`third_party/monocypher`: X25519, Ed25519, ChaCha20-Poly1305, BLAKE2b; SHA-256 in `lib/`); none is invented.
+`sdk/third_party/monocypher`: X25519, Ed25519, ChaCha20-Poly1305, BLAKE2b; SHA-256 in `lib/`); none is invented.
 
 | Option | For | Against, and the review it needs |
 |---|---|---|
@@ -267,9 +267,9 @@ its own listener, its own port and its **own list of paired keys**, separate fro
 `authorized_keys`: removing a paired computer never touches SSH logins, and the reverse.
 
 **The library, as drafted** (design in `docs/ssh-client-design.md` on `arm64-network`; not built, may change;
-its final header is the authority). `lib/ssh/` in C with one public header `include/ssh.h`: no allocation, no
+its final header is the authority). `lib/ssh/` in C with one public header `sdk/include/ssh.h`: no allocation, no
 shell, pty, password or file access; everything through callbacks; it takes a connected socket descriptor.
-A program links `lib/ssh/*.c`, Monocypher and `lib/sha256.c` and supplies `ssh_port_send`, `ssh_port_recv`,
+A program links `lib/ssh/*.c`, Monocypher and `sdk/lib/sha256.c` and supplies `ssh_port_send`, `ssh_port_recv`,
 `ssh_port_ms`, `ssh_port_sleep`, `ssh_port_random`. Nothing from `net/sshd*` is needed.
 
 The agent's flow with it:
@@ -375,7 +375,7 @@ For reference, the path of a real event on `processes` today: `drivers/input.c` 
 keyboard and tablet, Linux evdev codes) -> the display server task in `gui/compositor.c`: `handle()` ->
 `pointer_move()` / `pointer_button()` / `key_event()` -> `push_event(win, struct win_event)` into the focused
 or hit window's queue -> the app's `C3_win_wait` system call (`sys_win_wait` in `proc/sys_c3.c`, up to 32
-events per call) -> `win_wait()` in `user/lib/win.c` -> the frame loop of `ui::run` in `rust/meokit/src/ui.rs`,
+events per call) -> `win_wait()` in `sdk/user/lib/win.c` -> the frame loop of `ui::run` in `sdk/rust/meokit/src/ui.rs`,
 which turns each event into one call of the app's closure.
 
 ### What it needs from each owner
@@ -414,8 +414,8 @@ the restricted permissions, and they still run in the sandbox; a third-party app
 - **Vendor-signed is not "system app".** There is a small set of *restricted permissions* that no prompt and
   no Settings switch can give an ordinary app: `input` (`SBX_INPUT`, 7), `screen` (`SBX_SCREEN`, 6) and `dev-install` (`SBX_DEV_INSTALL`, 16; added by the sandbox maintainers, the owner
   was not asked about this one specifically). A first-party package holds one only if the installer verified
-  the vendor signature **and** the user allows it. Names from `include/sandbox.h`; the origin of a process is
-  `app_origin_of(p)` (`include/app_origin.h`). Today the loader gives a program run by its path the identity
+  the vendor signature **and** the user allows it. Names from `sdk/include/sandbox.h`; the origin of a process is
+  `app_origin_of(p)` (`sdk/include/app_origin.h`). Today the loader gives a program run by its path the identity
   `file-<hash>`; `dev-<id>` for development installs arrives with the agent. A process has one only if its manifest declares it **and** the
   installer verified the vendor key **and** the loader copied that fact into `struct proc` (a flag such as
   `is_vendor`), never from anything the app supplies. `win_inject_allowed()` checks the restricted
@@ -447,8 +447,8 @@ bundle would let them build and run apps with rustup and QEMU alone.
 | In the bundle | Size today | For |
 |---|---|---|
 | `meoapp`, `meoapplib/`, templates, `docs/sdk*.md` and the pages they link to | about 0.3 MB | the tool |
-| `rust/meokit/` and `sdk/meosdk/` as source | 504 kB + 40 kB | cargo compiles them into each app |
-| `user/libc3.a` and `user/app.ld` | 351 kB + 1 kB | linking |
+| `sdk/rust/meokit/` and `sdk/meosdk/` as source | 504 kB + 40 kB | cargo compiles them into each app |
+| `user/libc3.a` and `sdk/user/app.ld` | 351 kB + 1 kB | linking |
 | `target.json` (new): Rust target, link flags, screen size, QEMU machine | under 1 kB | replaces reading `arch.mk`, `soc.mk` and the values copied from them |
 | OS image `c3os.elf`, stripped | 2.5 MB (1.3 MB compressed); 6.4 MB unstripped | `meoapp run` |
 | `senfs`, one per host platform (today compiled on first use from `senfs/`, LGPL-2.1-or-later) | about 150 kB each | formatting the disk image and putting the app on it |
@@ -484,12 +484,12 @@ Open before it can be published:
 | per-app log | a start structure with descriptors 0/1/2 (process maintainers) | `meoapp log` is the whole console |
 | file times | the file system module gives no dates | listed as Planned in `sdk-api.md` |
 | newer toolkit declared stable | toolkit maintainers | `sdk-api.md` marks what is stable |
-| the agent (`devd`) | the shared SSH library (`user/libssh.mk` builds `$(BUILD)/user/libssh.a` on `arm64-network`, not built yet; the agent links that archive before `libc3.a`, with `include/ssh.h`, no second copy; its lockout functions take `now`), and the pieces of section 5 | QMP transport |
+| the agent (`devd`) | the shared SSH library (`user/libssh.mk` builds `$(BUILD)/user/libssh.a` on `arm64-network`, not built yet; the agent links that archive before `libc3.a`, with `sdk/include/ssh.h`, no second copy; its lockout functions take `now`), and the pieces of section 5 | QMP transport |
 
 Processes, the sandbox with app origins and restricted permissions, the network card, socket calls,
 notifications and `HOME` are in the base now. `PERMISSIONS` and `FIRST_PARTY_PERMISSIONS` in
-`sdk/meoapplib/project.py` were checked against `enum sbx_perm` in `include/sandbox.h` and the key table in
-`kernel/sandbox_core.c` (17 keys, bits 0-16; restricted: `screen`, `input`, `dev-install`).
+`sdk/meoapplib/project.py` were checked against `enum sbx_perm` in `sdk/include/sandbox.h` and the key table in
+`sdk/kernel/sandbox_core.c` (17 keys, bits 0-16; restricted: `screen`, `input`, `dev-install`).
 
 ## 7. Out of scope
 

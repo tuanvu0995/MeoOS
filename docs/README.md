@@ -59,6 +59,7 @@ That history is not part of the public repository.
 | [driver-modules.md](driver-modules.md) | you build, install or sign a driver as a file of its own |
 | [gpu-driver-module.md](gpu-driver-module.md) | you work on the Intel GPU driver as a module, or on choosing modules by hardware (**Planned**) |
 | [missing-drivers.md](missing-drivers.md) | you work on the notice for a device without a driver, or on drivers in Software (**Planned**) |
+| [firmware.md](firmware.md) | you write a driver that needs a firmware file, or work on adding one in Software |
 | [installer-design.md](installer-design.md) | you work on the installer: which disks can be chosen, the layout of an installed disk, how it starts, the install stick |
 | [internal-disks.md](internal-disks.md) | you work on the NVMe or SATA drivers, the `lsdisk` command, or what protects a disk from being erased |
 | [usb.md](usb.md) | you touch USB: xHCI, hubs, keyboard and mouse, the system on a USB stick, the log file on the stick |
@@ -79,7 +80,7 @@ That history is not part of the public repository.
 | [stick-layout.md](stick-layout.md) | you change the partitions of the boot stick, what an update writes, or how the data partition is found and formatted (**Planned**) |
 | [arch-porting.md](arch-porting.md) | you write code that must work on both architectures, a PCI or virtio driver, or merge a branch into the two-architecture layout |
 | [porting.md](porting.md) | you add an architecture or a machine (the HAL contract) |
-| [audio-design.md](audio-design.md) | you touch sound: the mixer, a sound driver, volume, alert tones, WAV files, the recorder (a design: most of it is **Planned**, the state table says what exists) |
+| [audio-design.md](audio-design.md) | you touch sound: the mixer, a sound driver, volume, alert tones, WAV files, Voice Recorder (parts of the design are **Planned**; the state table says what exists) |
 | [reliability.md](reliability.md) | you touch the watchdog, crash record, reset reason or persistent log, or need to know which of them work on QEMU |
 | [immutable.md](immutable.md) | you need to know what is writable at run time and how the system image is protected |
 | [demand-loaded-system.md](demand-loaded-system.md) | you work on the memory the system image takes, or on how system programs are loaded on A/B systems |
@@ -132,7 +133,7 @@ That history is not part of the public repository.
 | [netif.md](netif.md) | you write a network link driver (the `netdev` interface) |
 | [e1000e.md](e1000e.md) | you work on the Intel gigabit Ethernet driver, or bring a PC onto the network |
 | [ssh.md](ssh.md) | you use or configure the SSH server, or use the SSH client (`ssh`, `ssh-keygen`) |
-| [ssh-client-design.md](ssh-client-design.md) | you work on the SSH library (`lib/ssh/`, `include/ssh.h`), build another program on it, or need the client's design |
+| [ssh-client-design.md](ssh-client-design.md) | you work on the SSH library (`lib/ssh/`, `sdk/include/ssh.h`), build another program on it, or need the client's design |
 | [ssh-server-package.md](ssh-server-package.md) | you plan the SSH server as an installable package that is off by default (**Planned**), or look for the SSH work that still waits for a build |
 | [scp.md](scp.md) | you copy files with `scp` |
 | [security.md](security.md) | you need the security model, the open findings, or the state of the sandbox, packages and vault work |

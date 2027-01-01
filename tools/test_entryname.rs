@@ -1,5 +1,5 @@
 // Host test of the names fs::Folder takes (run by tools/test-input.sh).
-#[path = "../rust/meokit/src/entryname.rs"]
+#[path = "../sdk/rust/meokit/src/entryname.rs"]
 mod entryname;
 use entryname::is_entry_name;
 

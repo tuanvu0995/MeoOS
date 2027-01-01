@@ -12,7 +12,7 @@ CC=${CC:-cc}
 RUSTC=${RUSTC:-$(command -v rustc || echo "$HOME/.cargo/bin/rustc")}
 # On macOS the linker needs an SDK; ask for the default one when none is set.
 # One command per line: with "a && b" a failing compile would not stop the script (set -e ignores it).
-$CC -Wall -Wextra -Iinclude tools/test_trashinfo.c lib/trashinfo.c -o "$out/trashinfo"
+$CC -Wall -Wextra -Isdk/include -Iinclude tools/test_trashinfo.c lib/trashinfo.c -o "$out/trashinfo"
 "$out/trashinfo"
 "$RUSTC" --edition 2021 --test -A dead_code tools/test_trash.rs -o "$out/trash"
 "$out/trash" --quiet

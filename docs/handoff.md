@@ -23,7 +23,7 @@ sequenceDiagram
 ## Sending
 
 ```c
-/* include/handoff.h */
+/* sdk/include/handoff.h */
 int handoff_send(const struct c3_handoff *h);      /* 0 or -errno */
 ```
 
@@ -68,7 +68,7 @@ Rules:
 ## Receiving
 
 Declare what the app takes in its `package.conf`, verb and type, entries separated by commas. A type may end in
-`/*` here. The list is part of the signed package: `tools/c3pkg.py` stores it as `app.handoff` (system apps: it goes into
+`/*` here. The list is part of the signed package: `sdk/tools/c3pkg.py` stores it as `app.handoff` (system apps: it goes into
 the system image with `package.conf`, `tools/genapps.py`). At most 32 entries. An app made with the SDK declares
 it the same way.
 

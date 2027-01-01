@@ -3,7 +3,7 @@
 #include "sandbox.h"
 #include "confine.h"
 #include "share.h"
-#include "../../audio/dsp_core.h"
+#include "../../sdk/audio/dsp_core.h"
 #include "test.h"
 
 static bool may(int level, uint64_t nr, uint64_t a1, uint64_t a2)

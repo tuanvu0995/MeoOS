@@ -1,6 +1,6 @@
 // Host test wrapper for the icon grid's layout (run by tools/test-input.sh).
 extern crate alloc;
-#[path = "../rust/meokit/src/grid_layout.rs"]
+#[path = "../sdk/rust/meokit/src/grid_layout.rs"]
 mod grid;
 use grid::{label_lines, Area, GridSize, Layout};
 

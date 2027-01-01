@@ -47,8 +47,8 @@ flowchart TB
 | `include/bluetooth.h` | how a driver adds its adapter to the service |
 | `include/bt_bcm.h`, `lib/bt/bcm.c` | the Broadcom vendor setup |
 | `kernel/bluetooth.c` | the service task, the saved devices and the `bt` command |
-| `include/bt_service.h` | the service as the bar, System Settings and the `bt` command see it |
-| `user/lib/bt.c`, `rust/meokit/src/bt.rs` | the two system calls, for System Settings only |
+| `sdk/include/bt_service.h` | the service as the bar, System Settings and the `bt` command see it |
+| `sdk/user/lib/bt.c`, `sdk/rust/meokit/src/bt.rs` | the two system calls, for System Settings only |
 | `gui/bt_gui.c` | the Bluetooth cell of the top bar and its popup |
 | `rust/c3apps/src/apps/prefs/bluetooth.rs` | the Bluetooth page of System Settings |
 | `drivers/usb/usb_bt.c` | USB adapters: a USB class driver, and a [module](driver-modules.md) with `MODULES=1` |
@@ -97,7 +97,7 @@ The patch is the vendor's file and is **never part of the source tree or an imag
 `/data/firmware/brcm/` under the names Linux uses (`linux-firmware`, `brcm/`): `<chip>-<vendor>-<product>.hcd`,
 e.g. `BCM20703A1-05ac-8290.hcd`, else `BCM-<vendor>-<product>.hcd`; then in the older place
 `/data/firmware/bluetooth/<vendor>-<product>.hcd` (hex ids, e.g. `0a5c-21e8.hcd`). It is loaded into the
-controller's RAM at every start. Without it the controller runs what is in its ROM, which may be enough, and
+controller's RAM at every start. The user adds the file in Software, Drivers ([firmware.md](firmware.md)). Without it the controller runs what is in its ROM, which may be enough, and
 the log says `[bt] 05ac:8290: no patch in /data/firmware/brcm (<chip>-05ac-8290.hcd): the adapter runs what is in
 its ROM`. A Windows driver ships the same patch in another format, which has to be converted first. Take the file only
 from a copy of the vendor's software that you are licensed to use, and do not pass it on.
@@ -125,7 +125,7 @@ until Connect. A scan for devices to pair lasts 4 s and is asked again while the
 scans when no one looks; up to 8 devices nearby are kept, with what their advertising says they are
 (appearance: keyboard, mouse, audio, phone).
 
-The bar, System Settings and the `bt` command see the same state (`include/bt_service.h`). Its version number
+The bar, System Settings and the `bt` command see the same state (`sdk/include/bt_service.h`). Its version number
 moves at every change, so the bar redraws only then. The two system calls `C3_bt_status` and `C3_bt_request`
 answer only System Settings (a system app named `prefs`); other programs get `EPERM`.
 

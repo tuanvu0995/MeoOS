@@ -6,7 +6,7 @@ never touches display hardware and a display driver never draws: the server hand
 says which rectangles changed. The boot, shutdown and panic screens (`gui/splash.c`) use the same display
 ([boot-screen.md](boot-screen.md)).
 
-Header: [`include/display.h`](../include/display.h). Implementation of the shared parts:
+Header: [`sdk/include/display.h`](../sdk/include/display.h). Implementation of the shared parts:
 `drivers/display_core.c`. Backends: `drivers/display.c` (ramfb), `drivers/vgpu_display.c` (virtio-gpu),
 `drivers/video/bootfb.c` (boot loader's framebuffer), `drivers/intel/` (Intel integrated graphics, never run
 on hardware: [intel-gpu-design.md](intel-gpu-design.md)). Host tests: `tests/host/display_test.c`,
@@ -18,7 +18,7 @@ on hardware: [intel-gpu-design.md](intel-gpu-design.md)). Host tests: `tests/hos
   `present(src, src_pitch, rects, n)` with the rectangles that changed. The backend copies them to the
   screen, or to its own second buffer and flips. The server never sees the backend's buffers; there is no
   buffer acquire or buffer age in the interface.
-- There is one screen. Pixels are 32-bit `0xXXRRGGBB` (`DISPLAY_XRGB8888`, the format of `include/gfx.h`).
+- There is one screen. Pixels are 32-bit `0xXXRRGGBB` (`DISPLAY_XRGB8888`, the format of `sdk/include/gfx.h`).
   The mode is fixed while the display is open.
 - Calls come from the display server task and from `gui/splash.c`, which draws before multitasking, from its
   own task when boot stalls, and at shutdown. A lock (`splash_screen_lock`) keeps the two from using the screen
@@ -103,7 +103,7 @@ What the backends in the tree offer:
 - A backend with its own buffers fills its own `struct display` and may use `display_copy_rects()` for the
   copy; it clips the rectangles and treats `n == 0` as the whole screen.
 - A new backend gets a line in the order above, a weak declaration in `drivers/display_core.c` and a
-  prototype in `include/display.h`.
+  prototype in `sdk/include/display.h`.
 - `drivers/display_core.c` touches no hardware, so it also builds on the build machine for the host test.
 
 ## The display server today

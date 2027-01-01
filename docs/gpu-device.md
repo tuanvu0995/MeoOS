@@ -38,7 +38,7 @@ process function, as the layer rule asks.
 
 ## What Venus calls
 
-The structures and numbers are in `include/gpu_abi.h`.
+The structures and numbers are in `sdk/include/gpu_abi.h`.
 
 | Call | Answer |
 |---|---|
@@ -360,7 +360,7 @@ keeps them, and one of the 32 files, for good.** Resetting the context or the de
 ([sandbox-design.md](sandbox-design.md)). The gate checks it at `open`. An app that declares `gpu` has it
 without being asked; the user can switch it off in Settings or with `sandbox deny <app> gpu`, which applies to
 programs that open the device afterwards. To ask at first use instead, remove the bit from
-`SBX_GRANTED_BY_DECLARING` (`include/sandbox.h`).
+`SBX_GRANTED_BY_DECLARING` (`sdk/include/sandbox.h`).
 
 Without a GPU that offers Venus, `open` fails with `-ENODEV`.
 
@@ -458,7 +458,7 @@ no dynamic loader and too small a C library for Mesa.
 flowchart LR
     p["program"] --> l["libvulkan.so.1<br/>Khronos loader"]
     l -- "virtio_icd.json" --> v["libvulkan_virtio.so<br/>Mesa 26.3.2"]
-    v --> d["libdrm.so.2<br/>tools/libdrm"]
+    v --> d["libdrm.so.2<br/>sdk/tools/libdrm"]
     d --> g["/dev/gpu0"]
 ```
 

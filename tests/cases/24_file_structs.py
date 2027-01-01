@@ -13,7 +13,7 @@ FILLERS = re.compile(r'\bfn\s+(vfs_stat|vfs_fstat|vfs_readdir)\b')
 def test_structs_are_declared_once_in_rust(vm):
     found = sorted(str(path.relative_to(ROOT)) for path in (ROOT / 'rust').rglob('*.rs')
                    if 'target' not in path.parts and FILLERS.search(path.read_text()))
-    check_eq(found, ['rust/meokit/src/fs.rs'], 'use meokit::fs instead of binding these functions again')
+    check_eq(found, ['sdk/rust/meokit/src/fs.rs'], 'use meokit::fs instead of binding these functions again')
 
 
 def test_ssh_keygen_finds_an_existing_key(vm):

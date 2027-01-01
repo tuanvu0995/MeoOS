@@ -12,7 +12,7 @@ Downloads or Documents, and to paste it needs the whole `clipboard` permission.
 
 | Mechanism | What it gives | Where |
 |---|---|---|
-| File chooser | a **path**, to system apps only (they may start programs). `Choice` is already a handle, so that an open file can be added without changing the callers | `rust/meokit/src/chooser.rs:38`, `rust/c3apps/src/apps/filechooser.rs` |
+| File chooser | a **path**, to system apps only (they may start programs). `Choice` is already a handle, so that an open file can be added without changing the callers | `sdk/rust/meokit/src/chooser.rs:38`, `rust/c3apps/src/apps/filechooser.rs` |
 | Drag and drop | a sandboxed target gets one read-only descriptor per dropped file, after a real drop | `proc/dnd_grant.c:45`, `gui/dnd.c:437` |
 | Hand-off | a descriptor the sender already holds goes to another app; needs one real click or key press | `gui/compositor.c:1753`, `proc/sys_handoff.c:21` |
 | Show in Files | the same press rule, for a descriptor | `gui/compositor.c:1739` |

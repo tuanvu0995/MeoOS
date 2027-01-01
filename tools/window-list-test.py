@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The list of open windows from a sandboxed third-party app (include/win.h, docs/gui.md "The list of open
+"""The list of open windows from a sandboxed third-party app (sdk/include/win.h, docs/gui.md "The list of open
 windows"): system calls, Rust wrapper and permission, in QEMU.
 
 usage: tools/window-list-test.py [build directory] [--shot DIR] [--allow X Y]      (default: build-sdk)

@@ -27,36 +27,36 @@ rm -rf "$tree"
 mkdir -p "$tree/lib" "$tree/$lib" "$tree/licenses" "$tree/data/apps/vktest" "$tree/data/apps/tri" \
     "$tree/data/apps/wsitest" "$tree/data/apps/vkcompute"
 cp "$mesa/usr/lib/libvulkan_intel.so" "$tree/$lib/"
-"$src/../libdrm/build.sh" "$tree/$lib/libdrm.so.2" $cc
+"$src/../../sdk/tools/libdrm/build.sh" "$tree/$lib/libdrm.so.2" $cc
 # the window-system layer between the loader and ANV, which is built without a window system of its own
 $cc -O2 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -shared -fPIC -fvisibility=hidden \
-    -I"$venus" -I"$src/../../include" -Wl,-soname,libVkLayer_meoos_wsi.so \
+    -I"$venus" -I"$src/../../sdk/tools/venus" -I"$src/../../sdk/include" -I"$src/../../include" -Wl,-soname,libVkLayer_meoos_wsi.so \
     -o "$tree/$lib/libVkLayer_meoos_wsi.so" "$venus/wsi.c" -lpthread
 for name in vktest tri wsitest vkcompute; do
     source=$name
     [ $name != vkcompute ] || source=compute       # compute.c, with compute.comp beside it
-    $cc -O2 -Wall -Wextra -Wno-missing-field-initializers -no-pie -I"$venus" -I"$src/../../include" -I"$mesa/usr/include" \
+    $cc -O2 -Wall -Wextra -Wno-missing-field-initializers -no-pie -I"$venus" -I"$src/../../sdk/tools/venus" -I"$src/../../sdk/include" -I"$src/../../include" -I"$mesa/usr/include" \
         -Wl,--dynamic-linker=$installed/ld-linux-x86-64.so.2 -Wl,--disable-new-dtags -Wl,-rpath,$installed \
         -o "$tree/data/apps/$name/app.elf" "$venus/$source.c" -L/$lib -lvulkan -lpthread
 done
 # the test of libdrm, which it is linked to as any program is
 mkdir -p "$tree/data/apps/drmtest"
-$cc -O2 -Wall -Wextra -no-pie -I"$src/../../third_party/libdrm" -I"$src/../../third_party/libdrm/include/drm" \
+$cc -O2 -Wall -Wextra -no-pie -I"$src/../../sdk/third_party/libdrm" -I"$src/../../sdk/third_party/libdrm/include/drm" \
     -Wl,--dynamic-linker=$installed/ld-linux-x86-64.so.2 -Wl,--disable-new-dtags -Wl,-rpath,$installed \
-    -o "$tree/data/apps/drmtest/app.elf" "$src/../libdrm/drmtest.c" "$tree/$lib/libdrm.so.2"
+    -o "$tree/data/apps/drmtest/app.elf" "$src/../../sdk/tools/libdrm/drmtest.c" "$tree/$lib/libdrm.so.2"
 # The GPU composer. tools/venus/package.py puts it in meo-vulkan as libexec/composer, which is what a system starts
 # (docs/gpu-compositor.md); a test image (COMPOSER_ROOT=1) also takes this file, copied by hand to /data/composer/.
 mkdir -p "$tree/data/composer"
-$cc -O2 -Wall -Wextra -Wno-missing-field-initializers -no-pie -I"$venus" -I"$src/../../include" -I"$mesa/usr/include" \
+$cc -O2 -Wall -Wextra -Wno-missing-field-initializers -no-pie -I"$venus" -I"$src/../../sdk/tools/venus" -I"$src/../../sdk/include" -I"$src/../../include" -I"$mesa/usr/include" \
     -Wl,--dynamic-linker=$installed/ld-linux-x86-64.so.2 -Wl,--disable-new-dtags -Wl,-rpath,$installed \
     -o "$tree/data/composer/composer" "$venus/composer.c" -L/$lib -lvulkan
 x86_64-linux-gnu-strip "$tree/data/composer/composer"
 chmod 755 "$tree/data/composer" "$tree/data/composer/composer"
 if [ -n "${3:-}" ]; then
     mkdir -p "$tree/data/apps/vk-triangle"
-    $cc -O2 -Wall -Wextra -Wno-missing-field-initializers -no-pie -I"$venus" -I"$src/../../include" -I"$mesa/usr/include" \
+    $cc -O2 -Wall -Wextra -Wno-missing-field-initializers -no-pie -I"$venus" -I"$src/../../sdk/tools/venus" -I"$src/../../sdk/include" -I"$src/../../include" -I"$mesa/usr/include" \
         -Wl,--dynamic-linker=$installed/ld-linux-x86-64.so.2 -Wl,--disable-new-dtags -Wl,-rpath,$installed \
-        -Wl,-z,noexecstack -o "$tree/data/apps/vk-triangle/app.elf" "$src/../../rust/meovk/glibc.c" "$3" \
+        -Wl,-z,noexecstack -o "$tree/data/apps/vk-triangle/app.elf" "$src/../../sdk/rust/meovk/glibc.c" "$3" \
         -L/$lib -lvulkan -lpthread
 fi
 x86_64-linux-gnu-strip "$tree/$lib/libdrm.so.2" "$tree/$lib/libVkLayer_meoos_wsi.so" "$tree/data/apps/"*/app.elf

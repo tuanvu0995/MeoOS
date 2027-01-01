@@ -2,7 +2,7 @@
 extern crate alloc;
 // about_rules.rs takes the size formatter from the toolkit's crate: here this crate stands in for it.
 extern crate self as meokit;
-#[path = "../rust/meokit/src/size.rs"]
+#[path = "../sdk/rust/meokit/src/size.rs"]
 pub mod size;
 #[path = "../rust/c3apps/src/apps/prefs/about_rules.rs"]
 mod about_rules;

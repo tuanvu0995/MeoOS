@@ -116,7 +116,7 @@ keep both screens: the main one is wrapped again, the alternate one keeps its to
   lines and blocks join across cells and rows.
   East Asian wide characters and emoji take two cells, so columns stay aligned; combining marks and
   zero-width characters take none and are not shown. The widths are the shell's (`utf8_width()` in
-  `lib/utf8.c`), so its line editor and the Terminal always count the same. Typed non-ASCII characters are not sent.
+  `sdk/lib/utf8.c`), so its line editor and the Terminal always count the same. Typed non-ASCII characters are not sent.
 * **Selection is basic**: no double-click word selection, and dragging past the top or bottom edge does
   not scroll. Pasting several lines runs them, as in any terminal.
 * **Not supported, for full-screen programs**: mouse reporting (modes 1000, 1002, 1006), origin mode (6),

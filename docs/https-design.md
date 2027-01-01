@@ -52,10 +52,10 @@ turning that off with target features changes the ABI under the precompiled `cor
 `CRATE_APPS` are compiled for `x86_64-unknown-linux-musl`, whose `core` and `alloc` rustup ships ready made.
 Only the compiler target is used, none of its system:
 
-* The programs are `no_std` and `no_main`, linked at `user/app.ld`, start at our `crt0.S` and use `libc3.a`.
+* The programs are `no_std` and `no_main`, linked at `sdk/user/app.ld`, start at our `crt0.S` and use `libc3.a`.
 * The linker is `rust-lld` with `link-self-contained=no`, so no musl start file or library is taken. The
   `libc` crate asks for `-lc`; an empty archive answers. A symbol that nothing of ours defines fails the link.
-* `user/arch/x86_64/rust_support.c` holds the two functions the precompiled libraries expect (`bcmp`,
+* `sdk/user/arch/x86_64/rust_support.c` holds the two functions the precompiled libraries expect (`bcmp`,
   `_Unwind_Resume`), and `rust/c3https` the two that `getrandom` calls (above).
 * The C and assembly of `ring` are built by `x86_64-elf-gcc`, freestanding, with the headers in `include/libc`.
 * The programs have no thread-local storage and no relocations to apply when they start.

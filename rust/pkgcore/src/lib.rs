@@ -21,6 +21,8 @@ pub mod codecs;
 #[cfg(feature = "net")]
 pub mod drivers;
 #[cfg(feature = "net")]
+pub mod firmware;
+#[cfg(feature = "net")]
 pub mod reader;
 #[cfg(feature = "net")]
 pub mod repo;

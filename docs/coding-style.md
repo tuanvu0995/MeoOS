@@ -15,7 +15,7 @@ feature, they win. Prefer the smaller design, fixed limits over unbounded growth
 3. Portable code never touches hardware directly: only through `include/hal.h` or a driver interface.
 4. No new third-party code without a note in `docs/third-party-notes.md` and `NOTICE.md`.
 5. Licences ([licensing.md](licensing.md)): the system is under the GNU AGPL version 3 or later, SenFS is
-   LGPL-2.1-or-later. A file that the App SDK also publishes never depends on a file that it does not. No licence
+   LGPL-2.1-or-later, the App SDK in `sdk/` is MIT. A file in `sdk/` never depends on a file of this repository. No licence
    headers in source files until one-line SPDX identifiers are added in one announced commit; no change to the
    licence files.
 6. A change that alters behaviour updates the doc that describes it in the same commit (section 9).
@@ -31,7 +31,7 @@ callback or a table the higher layer registered.
 
 ```
 rust/c3apps/src/apps/      apps (Rust)
-rust/meokit/src/*.rs       c3ui toolkit and safe wrappers over the kernel API (never uses c3apps)
+sdk/rust/meokit/src/*.rs       c3ui toolkit and safe wrappers over the kernel API (never uses c3apps)
 --------------------------------------------------------------- C API: include/*.h
 gui/                       display server, drawing library, notifications
 shell/   net/              shell and commands; lwIP glue, network services
@@ -54,7 +54,7 @@ soc/<soc>/                 one machine: interrupt controller, timer, console, li
 | Anything that needs lwIP | `net/` |
 | A shell command | `shell/cmd_<area>.c` (network commands: `net/cmd_net.c`) |
 | A public C interface | `include/<name>.h`; private to one directory: a header in that directory |
-| A GUI app or toolkit widget | `rust/c3apps/src/apps/<name>.rs`, `rust/meokit/src/ui.rs` |
+| A GUI app or toolkit widget | `rust/c3apps/src/apps/<name>.rs`, `sdk/rust/meokit/src/ui.rs` |
 | Host-side scripts and test tools | `tools/` |
 | Vendored code (upstream sources) | `third_party/<name>/`; changes only through a script beside it, as in `third_party/symphonia/port.py` |
 
@@ -221,7 +221,7 @@ missing device or network. A service that listens on a port keeps a `struct net_
 - Sources are found by wildcard per directory: a new `.c` file in an existing directory needs no Makefile
   change. A new directory is added to `SRCS` in `Makefile`.
 - Always build into your own directory: `make SOC=qemu-virt BUILD=build-<name>`. Never commit build output.
-- Host tools are Python 3 with the standard library only (`tools/genfont.py`, run by hand, needs Pillow).
+- Host tools are Python 3 with the standard library only (`sdk/tools/genfont.py`, run by hand, needs Pillow).
 
 ## 7. Tests
 
@@ -302,7 +302,7 @@ reads this table.
 | `gui/` | [gui.md](gui.md) |
 | `gui/notify*` | [notifications.md](notifications.md) |
 | `gui/handoff*`, `proc/sys_handoff.c` | [handoff.md](handoff.md) |
-| `gui/filepick*`, `proc/sys_filepick.c`, `include/filepick.h` | [sandbox-design.md](sandbox-design.md) |
+| `gui/filepick*`, `proc/sys_filepick.c`, `sdk/include/filepick.h` | [sandbox-design.md](sandbox-design.md) |
 | `gui/switcher*`, `gui/winswitch*` | [window-switcher.md](window-switcher.md), [design-system.md](design-system.md) |
 | `gui/privsign*` | [privacy-indicator.md](privacy-indicator.md) |
 | `gui/session.c` | [login-lock.md](login-lock.md) |
@@ -312,18 +312,19 @@ reads this table.
 | `gui/compositor.c` | [gui.md](gui.md), [kernel/compositor-and-windows.md](kernel/compositor-and-windows.md), [kernel/boot.md](kernel/boot.md) |
 | `gui/evqueue.c` | [gui.md](gui.md), [kernel/compositor-and-windows.md](kernel/compositor-and-windows.md) |
 | `include/` | no page yet |
-| `include/c3os_syscall.h` | [syscall-design.md](syscall-design.md) |
+| `sdk/include/c3os_syscall.h` | [syscall-design.md](syscall-design.md) |
 | `include/hal.h` | [porting.md](porting.md) |
-| `include/win.h` | [gui.md](gui.md) |
-| `include/settings.h` | [settings.md](settings.md) |
-| `include/pkg.h` | [packages.md](packages.md) |
-| `include/notify.h` | [notifications.md](notifications.md) |
+| `sdk/include/win.h` | [gui.md](gui.md) |
+| `sdk/include/settings.h` | [settings.md](settings.md) |
+| `sdk/include/pkg.h` | [packages.md](packages.md) |
+| `sdk/include/notify.h` | [notifications.md](notifications.md) |
 | `include/privacy.h` | [privacy-indicator.md](privacy-indicator.md) |
 | `kernel/` | [kernel.md](kernel.md) |
 | `languages/` | [packages.md](packages.md) |
 | `kernel/camera*` | [camera-design.md](camera-design.md) |
 | `proc/sys_cam.c` | [camera-design.md](camera-design.md), [syscall-design.md](syscall-design.md) |
-| `include/camera.h` | [camera-design.md](camera-design.md) |
+| `kernel/firmware.c`, `proc/sys_firmware.c`, `lib/firmware_name.c` | [firmware.md](firmware.md), [syscall-design.md](syscall-design.md) |
+| `sdk/include/camera.h` | [camera-design.md](camera-design.md) |
 | `kernel/alarm.c` | [alarms.md](alarms.md) |
 | `kernel/cacerts.c`, `lib/ca_data.S` | [https.md](https.md) |
 | `kernel/clock.c` | [time.md](time.md) |
@@ -387,7 +388,7 @@ reads this table.
 | `proc/restrict.c` | [syscall-design.md](syscall-design.md), [kernel/sandbox-checks.md](kernel/sandbox-checks.md) |
 | `proc/sys_c3.c` | [syscall-design.md](syscall-design.md), [kernel/compositor-and-windows.md](kernel/compositor-and-windows.md) |
 | `rust/c3apps/` | [rust-apps.md](rust-apps.md), [ui-guide.md](ui-guide.md) |
-| `rust/meokit/` | [ui-guide.md](ui-guide.md), [rust-apps.md](rust-apps.md) |
+| `sdk/rust/meokit/` | [ui-guide.md](ui-guide.md), [rust-apps.md](rust-apps.md) |
 | `rust/searchcore/`, `rust/textfold/` | [search.md](search.md) |
 | `rust/archive/` | [archives.md](archives.md) |
 | `rust/audiodec/` | [audio-decoding.md](audio-decoding.md) |

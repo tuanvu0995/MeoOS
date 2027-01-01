@@ -14,7 +14,7 @@
 #include "testarch.h"   /* user/tests/arch/<arch>/ */
 #include "c3sys.h"
 #include "sandbox.h"
-#include "../../audio/dsp_core.h"
+#include "../../sdk/audio/dsp_core.h"
 
 /* the manifest: an ELF note "c3os" of type 1 (include/sandbox.h) */
 static const struct { uint32_t namesz, descsz, type; char name[8]; struct sbx_manifest m; } manifest

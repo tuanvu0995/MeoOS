@@ -19,6 +19,7 @@ From the repositories that were added ([repositories.md](repositories.md)):
     pkg install <id> [<repository>]             # download, then install as above
     pkg repo [add <address> | remove <name>]    # the repositories
     pkg driver [install <name> | remove <name>] # drivers for devices ([missing-drivers.md](missing-drivers.md))
+    pkg firmware [install <file> [<name>] | remove <name>]  # files drivers need ([firmware.md](firmware.md))
 
 Everyone may use `list`, `info`, `verify`, `keys`, `search` and `repo`. Root installs and removes; on a terminal
 somebody else may too, after typing an administrator's name and password, which approve exactly that file or that
@@ -71,7 +72,7 @@ because the data folder of that name now belongs to that program.
 Ids that start with `dev-` or `file-` are reserved and never accepted from a package, by the host tool or by
 the installer: the SDK runs development builds as `dev-<name>` and the loader names a loose program
 `file-<hash>`, and a package with such an id would inherit the permission grants made to those
-(`pkg_id_reserved` in `kernel/pkg_format.c`). Ids that start with `meo-` belong to the OS vendor: only a package
+(`pkg_id_reserved` in `sdk/kernel/pkg_format.c`). Ids that start with `meo-` belong to the OS vendor: only a package
 signed with a vendor key may have one (see "Two classes of signer"). Ids that start with `lang-` belong to
 language packages (see "Data packages: languages"), and no app may have one. At most 24 apps can be installed, and an app is refused ("no room in
 the permission table") if the sandbox has no slot for it ([sandbox-design.md](sandbox-design.md#identity-and-folders)).
@@ -87,7 +88,7 @@ One file, little endian, read front to back (the installer never needs to seek):
     files       for every file (1 to 4096): an entry of 112 bytes, then its contents
     signature   64 bytes
 
-Header (`struct pkg_header` in `include/pkg.h`):
+Header (`struct pkg_header` in `sdk/include/pkg.h`):
 
 | Offset | Size | Field |
 |---|---|---|
@@ -123,7 +124,7 @@ only files directly in it, named with letters, digits and `-` (1 to 31 bytes), e
 `ET_DYN`) for this processor, at most 32.
 
 The signature is Ed25519 over the bytes `c3os-package`, one zero byte, and the SHA-256 of everything before
-the signature. It is the scheme `tools/c3sign.py` uses for other system files, with its own purpose text, so
+the signature. It is the scheme `sdk/tools/c3sign.py` uses for other system files, with its own purpose text, so
 a signature made for one purpose is never valid for another. There is no compression in format 2. Format 1 (a file table, 32 files, 32 MB) is not read any more.
 
 The package does not repeat what the program says about itself: the permissions an app may ask for are in
@@ -132,7 +133,7 @@ the manifest inside `app.elf`, an ELF note. The installer does not parse it; it 
 
 ### Icons
 
-A package may carry one app icon, the file `icon.c3icon` (`include/appicon.h` has both layouts):
+A package may carry one app icon, the file `icon.c3icon` (`sdk/include/appicon.h` has both layouts):
 
 * **Format 3**, 14408 bytes: a full-color picture at 16, 24, 32, 48 and 96 px with its own palette of 256 colors.
   The packaging tool writes only this format.
@@ -140,7 +141,7 @@ A package may carry one app icon, the file `icon.c3icon` (`include/appicon.h` ha
   Still installed and drawn.
 
 The installer refuses anything else: a wrong length, a wrong header, a color 0 that is not transparent, or a
-picture that reaches outside the tile. It notes `icon=1` in `pkg.info`. `lib/appicon.c` is the one drawing routine;
+picture that reaches outside the tile. It notes `icon=1` in `pkg.info`. `sdk/lib/appicon.c` is the one drawing routine;
 an app without an icon gets a tile with its first letter.
 
 **Making an icon.** Draw a PNG, 8 bits a channel, not interlaced: a strip of 216 x 96 px with one drawing for each
@@ -338,7 +339,7 @@ permissions stay.
 A program that is running keeps the copy it was started from. `pkg info`, `pkg list` and Software show the version a
 start takes now.
 
-    python3 tools/c3pkg.py build --key <vendor key> --conf package.conf --elf app.elf --record app.sys -o editor.c3pkg
+    python3 sdk/tools/c3pkg.py build --key <vendor key> --conf package.conf --elf app.elf --record app.sys -o editor.c3pkg
 
 `package.conf` gives `id`, `name` and `version` only; the tool refuses a record that says another id, version,
 processor or size.
@@ -356,7 +357,7 @@ time; nothing on the data partition can add a key.
 * **Release.** Create the key once, away from the source tree and the build machines, and keep it secret
   and backed up:
 
-      python3 tools/c3pkg.py keygen /secure/place/c3os-packages.key     # prints the public key
+      python3 sdk/tools/c3pkg.py keygen /secure/place/c3os-packages.key     # prints the public key
 
   Build the image with only the public key, and sign packages where the private key lives:
 
@@ -374,7 +375,7 @@ release key given as `PKG_PUBKEY` is a vendor key. Three rules follow, checked a
 * a third party's app may not look like part of the system: its display name may not be that of a system app (upper or
   lower case and spaces around it do not count), and neither its id nor its name may be `system`, `meoos`, `files`,
   `updates`, `settings` or `textedit` (the old name of the Editor, which stored shortcuts and settings may
-  still say). Both short tables are in `kernel/pkg_format.c`. Look-alike letters (a Cyrillic letter in
+  still say). Both short tables are in `sdk/kernel/pkg_format.c`. Look-alike letters (a Cyrillic letter in
   "Terminal") are **not** detected;
 * only a vendor's app may declare a restricted permission (the sandbox checks this, see above).
 
@@ -410,9 +411,9 @@ app that is not installed any more. Any trusted key may sign any id that is not 
 
 ## Packaging an app
 
-An app is a Rust `no_std` program in its own directory (its own crate, depending on `rust/meokit` for the
+An app is a Rust `no_std` program in its own directory (its own crate, depending on `sdk/rust/meokit` for the
 system bindings and the c3ui toolkit, see `rust/pkg-samples/hello-pkg`), with a `package.conf` next to
-`Cargo.toml`. It is linked like the system's own apps (`user/app.ld`, the C library for apps):
+`Cargo.toml`. It is linked like the system's own apps (`sdk/user/app.ld`, the C library for apps):
 
     id = hello-pkg
     name = Hello Package
@@ -447,7 +448,7 @@ Files below `files/` are added to the package under the same relative paths.
     make BUILD=build-arm64 pkg APP=hello-pkg            # rust/pkg-samples/hello-pkg -> build-arm64/pkgs/hello-pkg.c3pkg
     make BUILD=build-arm64 pkg APP=myapp APP_DIR=path/to/myapp
     make BUILD=build-arm64 pkg-test-samples             # meo-hello.c3pkg and hello-restricted.c3pkg, for tests
-    python3 tools/c3pkg.py info build-arm64/pkgs/hello-pkg.c3pkg
+    python3 sdk/tools/c3pkg.py info build-arm64/pkgs/hello-pkg.c3pkg
 
 To try it in QEMU, copy the package onto the data disk image while the virtual machine is off:
 
@@ -463,7 +464,7 @@ To try it in QEMU, copy the package onto the data disk image while the virtual m
 Other tools (the SDK's `meoapp package`) build and sign a package with this command line. It will not change
 incompatibly; new options may be added.
 
-    python3 tools/c3pkg.py build --key <key file> --conf <package.conf> --elf <app.elf>
+    python3 sdk/tools/c3pkg.py build --key <key file> --conf <package.conf> --elf <app.elf>
                                  [--files <dir>] [--arch aarch64|x86_64] -o <out.c3pkg>
 
 With `--record <app.sys>` in place of `--files` it builds a [system app update](#system-app-updates).
@@ -479,14 +480,14 @@ With `--record <app.sys>` in place of `--files` it builds a [system app update](
 
 A language package is built from its one file instead of a program; `--elf` and `--files` are not used:
 
-    python3 tools/c3pkg.py build --key <key file> --conf <package.conf> --data <language.conf> -o <out.c3pkg>
+    python3 sdk/tools/c3pkg.py build --key <key file> --conf <package.conf> --data <language.conf> -o <out.c3pkg>
 
 Success: exit status 0 and one line on standard output,
 `<out>: <id> <version>, <n> file(s), <bytes> bytes, signed by <key fingerprint>`.
 Failure: a non-zero exit status, exactly one line `c3pkg: <reason>` on standard error, and no output file.
 
-    python3 tools/c3pkg.py keygen build-arm64/keys/my-test.key
-    python3 tools/c3pkg.py build --key build-arm64/keys/my-test.key --conf myapp/package.conf \
+    python3 sdk/tools/c3pkg.py keygen build-arm64/keys/my-test.key
+    python3 sdk/tools/c3pkg.py build --key build-arm64/keys/my-test.key --conf myapp/package.conf \
         --elf target/aarch64-unknown-none-softfloat/release/myapp --files myapp/files --arch aarch64 \
         -o build-arm64/pkgs/myapp.c3pkg
 
@@ -506,7 +507,7 @@ status bar says how many there are. There is no toolbar and no install button.
 * First the apps of the system, with no button: they are in the read-only image. Their version is that of the system,
   except for an app that is [updated on its own](#system-app-updates): the version a start takes now. Then the
   packages, each with **Remove**. The programs of the system image that are apps to a user, and their names, are the
-  table `system_apps` in `kernel/pkg_format.c`; services, examples and test programs are not listed.
+  table `system_apps` in `sdk/kernel/pkg_format.c`; services, examples and test programs are not listed.
 * **Source** shows `Built-in` for the apps of the system and for packages signed with a vendor key, and nothing for every
   other app. The list takes it from the sandbox's record of the app's origin, the question before an install from the
   signature that was just checked; never from text in the package. The word is one constant in `software.rs`.
@@ -553,7 +554,7 @@ by the kernel with a message.
 The program is `rust/software` (Software, and the `pkg` subcommands that need the network). It contains no package
 logic: it calls the crate `rust/pkgcore` (`pkg.rs` binds to the system calls below, `repo.rs`, `drivers.rs` and
 `codecs.rs` download), so every check is the installer's; a download runs in a thread of its own (`task.rs`). It draws with the `meokit` toolkit
-(`rust/meokit`): `Ui::run_over` opens a question over the list.
+(`sdk/rust/meokit`): `Ui::run_over` opens a question over the list.
 
 `make DESIGN_SAMPLE=1` builds a Software that shows the apps of the design boards, and `software --sample` shows the
 three questions one after the other, to compare screenshots with the design. Never use such an image for anything else.
@@ -568,8 +569,8 @@ that is opened while such a job runs shows it too.
 
 ## System calls
 
-Numbers 0x1060-0x106F and 0x10D0-0x10DF belong to packages (`include/pkg.h`, handlers in `kernel/pkg_sys.c`, user side in
-`user/lib/pkg.c`, which gives apps `pkg_list`, `pkg_info`, `pkg_generation`, `pkg_install`, `pkg_remove` with
+Numbers 0x1060-0x106F and 0x10D0-0x10DF belong to packages (`sdk/include/pkg.h`, handlers in `kernel/pkg_sys.c`, user side in
+`sdk/user/lib/pkg.c`, which gives apps `pkg_list`, `pkg_info`, `pkg_generation`, `pkg_install`, `pkg_remove` with
 the same signatures as in the kernel, and `pkg_icon`). The numbers 0x1131-0x1133 are those of the three calls
 that hand out an icon; 0x1063, 0x1065 and 0x1066 remain for programs built for ABI 10 and older
 ([app-kernel-split.md](app-kernel-split.md#old-programs-abi-10-and-11)).
@@ -620,7 +621,7 @@ at a time, and there is no repository, no version ranges and no virtual names.
     depends = webkit:3 >= 2.0.0           # an app: <library id>:<abi>, and optionally a lowest version
     jit = app.elf, webkit:libexec/jsc     # an app: its own programs, and helpers of a library
 
-`tools/c3pkg.py` writes them as the file `app.deps` (`--files` cannot supply it), one line per fact:
+`sdk/tools/c3pkg.py` writes them as the file `app.deps` (`--files` cannot supply it), one line per fact:
 
     library 3
     depends webkit 3 2.0.0
@@ -639,7 +640,7 @@ is needed after the header and one entry, before it writes or reads anything lar
 * The ids `webkit`, `lara` and `media-codecs` are reserved for the vendor, like the `meo-` ids. New MeoOS apps
   take a `meo-` id, so this list does not grow.
 * A helper's name may have capital letters and `_` (`libexec/WebProcess`); two that differ only in case are
-  refused. One rule for the package format, the loader and `app.jit` (`include/helper_name.h`).
+  refused. One rule for the package format, the loader and `app.jit` (`sdk/include/helper_name.h`).
 * A library's `jit = libexec/<name>` lists which of its helpers may have `jit`. A consumer's
   `jit = <library>:libexec/<name>` asks for it for one of them. The permission needs both lines **and** the user's
   grant to the consumer ([sandbox-design.md](sandbox-design.md#running-generated-code-jit)).
@@ -655,7 +656,7 @@ Nothing is written from an app's runtime.
 
 ### What the sandbox, the loader and others ask the package layer
 
-One call, in `include/pkg.h`:
+One call, in `sdk/include/pkg.h`:
 
 ```c
 /* The libraries installed app `app_id` may use: how many ids were written to ids (at most max), 0 for an app
@@ -882,13 +883,13 @@ disk error before the cut is reported as that and not as a lost app.
 
 ## For other parts of the system
 
-* `include/pkg.h` is the whole interface: `pkg_install`, `pkg_remove`, `pkg_list`, `pkg_info`,
+* `sdk/include/pkg.h` is the whole interface: `pkg_install`, `pkg_remove`, `pkg_list`, `pkg_info`,
   `pkg_generation` (changes whenever the set of apps changes) and `pkg_menu_item` for the Start menu.
 * Whoever wants the installed languages reads `/data/languages/<id>/language.conf`; a folder whose name starts with
   a dot is an install or removal in progress and is to be ignored.
-* `kernel/pkg_format.c` holds every check on untrusted package bytes and nothing else; it has no kernel
+* `sdk/kernel/pkg_format.c` holds every check on untrusted package bytes and nothing else; it has no kernel
   dependencies. The only architecture-dependent line is `pkg_native_arch()` in `kernel/pkg.c`.
-* The sandbox (`include/sandbox.h`) provides what the installer calls: `pkg_install_check`, `pkg_installed`,
+* The sandbox (`sdk/include/sandbox.h`) provides what the installer calls: `pkg_install_check`, `pkg_installed`,
   `pkg_removed`, `sbx_appdata_purge`. The installer provides `pkg_signer_is_vendor(id)` to the sandbox.
 * An id is refused if it is a program in the system image (`sysimg_find`), a shell command (`shell_find_cmd`) or a word
   of the shell (`shell_word_reserved`), because all are found before installed apps when a name is run.

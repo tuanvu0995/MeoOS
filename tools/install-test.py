@@ -312,11 +312,11 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     host = tempfile.mkdtemp()
     tool = os.path.join(host, "mktestdisks")
-    subprocess.run(["cc", "-O1", "-I" + os.path.join(ROOT, "tests/host/stubs/ab"), "-I" + os.path.join(ROOT, "include"), "-I" + os.path.join(ROOT, "senfs/include"),
-                    "-I" + os.path.join(ROOT, "senfs/src"), "-I" + os.path.join(ROOT, "soc/qemu-pc"), "-I" + os.path.join(ROOT, "third_party/monocypher"),
+    subprocess.run(["cc", "-O1", "-I" + os.path.join(ROOT, "tests/host/stubs/ab"), "-I" + os.path.join(ROOT, "include"), "-I" + os.path.join(ROOT, "sdk/include"), "-I" + os.path.join(ROOT, "senfs/include"),
+                    "-I" + os.path.join(ROOT, "senfs/src"), "-I" + os.path.join(ROOT, "soc/qemu-pc"), "-I" + os.path.join(ROOT, "sdk/third_party/monocypher"),
                     os.path.join(HERE, "mktestdisks.c"),
-                    *(os.path.join(ROOT, "lib", f) for f in ("installwrite.c", "espfs.c", "gpt.c", "utf8.c", "ab.c", "sha256.c")),
-                    *(os.path.join(ROOT, "third_party/monocypher", f) for f in ("monocypher.c", "monocypher-ed25519.c")),
+                    *(os.path.join(ROOT, f) for f in ("lib/installwrite.c", "lib/espfs.c", "lib/gpt.c", "sdk/lib/utf8.c", "lib/ab.c", "sdk/lib/sha256.c")),
+                    *(os.path.join(ROOT, "sdk/third_party/monocypher", f) for f in ("monocypher.c", "monocypher-ed25519.c")),
                     *sorted(os.path.join(ROOT, "senfs/src", f) for f in os.listdir(os.path.join(ROOT, "senfs/src")) if f.endswith(".c")),
                     "-o", tool], check=True)
     system, data, windows = (os.path.join(OUT, n + ".img") for n in ("system", "data", "windows"))

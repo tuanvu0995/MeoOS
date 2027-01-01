@@ -105,7 +105,7 @@ All label and text arguments of widgets are `&str`.
 <!-- api: ui:controls -->
 | Item | Meaning |
 |---|---|
-| `ui::Icon::{None, Folder, File, Text, App, Package, System, Up, Key, Back, Forward, Parent, ViewOptions, Close, Picture, Archive, Music, ListView, GridView, Bin, NewFolder, Down}` | The small picture of a list row or an icon button. Row tiles (16 px, colored): `Folder` to `Up`, `Key`, `Picture`, `Archive`, `Music` and `Bin`. Line glyphs (10 px, in the text color) for icon buttons: the others.<br>`Down`: With `Up`, the two buttons that move a row in a list; also the arrow to the next match. |
+| `ui::Icon::{None, Folder, File, Text, App, Package, System, Up, Key, Video, Code, Pdf, DocumentsFolder, DownloadsFolder, PicturesFolder, MusicFolder, VideosFolder, Back, Forward, Parent, ViewOptions, Close, Picture, Archive, Music, ListView, GridView, Bin, NewFolder, Down}` | The small picture of a list row or an icon button. Row tiles (16 px, colored): `Folder` to `Up`, `Key`, `Picture`, `Archive`, `Music` and `Bin`. Line glyphs (10 px, in the text color) for icon buttons: the others.<br>`Video`: Kinds of files and the usual folders, drawn as their picture (`art_name`).<br>`Down`: With `Up`, the two buttons that move a row in a list; also the arrow to the next match. |
 | `ui::ListItem { icon: Icon, text: String, detail: String }` | One row of `list`: an icon (`Icon::{None, Folder, File, Text, App, Up}`), a text and a detail shown small at the right (`""` for none). |
 | `ui::ListItem::new(icon: Icon, text: &str, detail: &str) -> ListItem` | A row from an icon, a text and a detail. |
 | `ui::ListEvent::{None, Select(usize), Open(usize)}` | What the user did with a `list` in this call. |
@@ -151,7 +151,7 @@ All label and text arguments of widgets are `&str`.
 | `ui::MOD_CTRL: u8 = 2` | The Control bit of `Key::mods`. |
 | `ui::MOD_ALT: u8 = 4` | The Alt bit of `Key::mods`. |
 | `ui::MOD_LEADER: u8 = 8` | The Leader key, the system's own modifier. With a printable key `MOD_CTRL` is set too, so a `MOD_CTRL` shortcut answers to Leader without asking for this bit. |
-| `ui::key::{BACKSPACE, TAB, ENTER, ESC, DELETE, LEFT, RIGHT, UP, DOWN, HOME, END, PGUP, PGDN, INSERT, F1}` | Special keys (values above 0xFF; a printable key is the ASCII code of its unshifted character). |
+| `ui::key::{CODE, BACKSPACE, TAB, ENTER, ESC, DELETE, LEFT, RIGHT, UP, DOWN, HOME, END, PGUP, PGDN, INSERT, PASTE, F1}` | Special keys (values above 0xFF; a printable key is the ASCII code of its unshifted character). |
 | `ui::Key { code: u32, mods: u8 }` | A key press, as `Ui::key_pressed` returns it (`ui::Key`). |
 | `ui::CloseReason::{Close, SignOut, Shutdown, Restart}` | Why the window was asked to close (`WIN_CLOSE_*`). The system sets it; an app cannot.<br>`Close`: The window only: its close button, or `Ui::request_close`.<br>`SignOut`: The user is logging out.<br>`Shutdown`: The machine is being switched off.<br>`Restart`: The machine is restarting. |
 | `ui.menubar(app: &str, menus: &[Menu])` | Declares the app's menus (`Menu` says what the system takes); `app` names the app and is not shown. Call it first in the closure, every time: it only talks to the system when the menus change. |
@@ -170,10 +170,10 @@ All label and text arguments of widgets are `&str`.
 | `ui.autofocus()` | The next `text_input`, `list` or `text_area` gets the keyboard. Call it once, in the first call of the closure. |
 | `ui.set_fullscreen(on: bool) -> bool` | Make the window cover the whole screen, or give it back its frame and size. The new size arrives like every other. False when the system refuses: entering needs a real key press or click in this window within the last second (`win_set_fullscreen` in win.h). The system also ends full screen by itself; ask `is_fullscreen` rather than remember. |
 | `ui.is_fullscreen() -> bool` | Whether the window covers the screen now. |
-| `ui.pointer_lock(on: bool) -> bool` | Lock the pointer to the window, for a game that turns its view with the mouse: hidden and still, its moves come in `raw_motion`. The same rule as `set_fullscreen`; the system ends it by itself (focus loss, Esc, the Super key, a prompt, the lock screen). |
-| `ui.pointer_locked() -> bool` | Whether the pointer is locked to the window now. |
-| `ui.raw_motion() -> (i32, i32)` | How far the mouse moved in this frame while the pointer is locked, in the device's own counts. |
 | `ui.hide_pointer()` | Hide the pointer until it moves next. Only a full screen window can. |
+| `ui.pointer_lock(on: bool) -> bool` | Lock the pointer to the window, for a game that turns its view with the mouse: the pointer is hidden and stays, and `raw_motion` says how far the mouse moved. The same rule as `set_fullscreen`: false unless a real key press or click reached the window within the last second. The system ends it by itself (focus loss, Esc, the Super key, a prompt, the lock screen); ask `pointer_locked` rather than remember. |
+| `ui.pointer_locked() -> bool` | The pointer is locked to the window (`pointer_lock`). |
+| `ui.raw_motion() -> (i32, i32)` | How far the mouse moved in this frame while the pointer is locked, in its own counts (not scaled). |
 | `ui.ctrl_key(letter: char) -> bool` | Was Ctrl+`letter` pressed in this call? |
 | `ui.key_pressed() -> Option<Key>` | The key of this call: `code` is a Unicode character or one of `ui::key::{ENTER, TAB, ESC, BACKSPACE, DELETE, LEFT, RIGHT, UP, DOWN, HOME, END, PGUP, PGDN}`; `mods` has `ui::MOD_SHIFT`, `ui::MOD_CTRL`, `ui::MOD_ALT`, `ui::MOD_LEADER`. |
 <!-- /api -->
@@ -260,7 +260,7 @@ c.text(gfx::Font::Bold, r.x + 12, r.y + 12, "Hello", ui::theme::accent());
 <!-- api: gfx -->
 | Item | Meaning |
 |---|---|
-| `gfx::Surface { w: c_int, h: c_int }` | The pixels of a window, as `Ui::canvas` returns them. Colors are `0xAARRGGBB`. |
+| `gfx::Surface { w: c_int, h: c_int }` | The pixels of a window, as `Ui::canvas` returns them. Colors are `0xAARRGGBB`.<br>`w`: The size in logical pixels: what every drawing call and every layout uses. At 100 % it is the real one. |
 | `gfx::rgb(r: u8, g: u8, b: u8) -> Color` | An opaque color, for one that must not follow the theme, such as in a chart. |
 | `gfx::rgba(r: u8, g: u8, b: u8, a: u8) -> Color` | A color with alpha, for one that must not follow the theme. |
 | `gfx::Font::{Body, Bold, Small, Large, SemiBold}` | A font of the system.<br>`SemiBold`: The small face's cell in a heavier weight. Name it by use: `theme_tokens::FONT_BAR`. |
@@ -324,7 +324,7 @@ No program can create a link yet (`symlink` is **Planned**, [links-design.md](li
 |---|---|
 | `fs::Error` | An error from the file system, a negative errno-style code. |
 | `error.message() -> String` | A text for the user. |
-| `fs::Result<T> = core::result::Result<T, Error>` | What the functions of `fs` that can fail return. Paths are absolute, separated by `/`, at most 127 bytes; names at most 63 bytes. |
+| `fs::Result<T> = core::result::Result<T, Error>` | What the functions of `fs` that can fail return. Paths are absolute, separated by `/`, at most 1023 bytes; names at most 255 bytes. |
 | `fs::Entry { name: String, size: u64, is_dir: bool, is_link: bool, mode: u16 }` | One entry of `read_dir`.<br>`is_link`: A symbolic link: the entry describes the link itself, whether or not what it names exists.<br>`mode`: Unix permission bits. |
 | `fs::read_dir(path: &str) -> Result<Vec<Entry>>` | The entries of a folder: folders first, then names in order, ignoring case. |
 | `fs::Metadata { size: u64, is_dir: bool, is_device: bool, is_link: bool, uid: u16, gid: u16, mode: u16 }` | What the file system knows of a file, without its dates.<br>`is_device`: Is it a device rather than a file or folder?<br>`is_link`: Is it a symbolic link? Then `is_dir` and `is_device` are false, whatever it leads to.<br>`uid`: The owner's user and group id and the Unix permission bits. |
@@ -356,7 +356,6 @@ No program can create a link yet (`symlink` is **Planned**, [links-design.md](li
 | `fs::parent(path: &str) -> String` | The folder a path is in; "." for a bare name. "/" is its own folder. What removes, moves or makes the entry a path names uses `crate::pathparts::split_entry`, which refuses "." and "..". |
 | `fs::file_name(path: &str) -> &str` | The last part of a path. |
 | `fs::disk_usage() -> Option<(u64, u64)>` | Used and total bytes of the disk. |
-| `fs::disk_usage_at(path) -> Option<(u64, u64)>` | Total and used bytes of the volume `path` is on. |
 | `fs::write_atomic(path: &str, data: &[u8]) -> Result<()>` | The same as `save`, under the SDK's earlier name. New code calls `save`.<br>"Like `write`, but for what the user asked to save: the file is replaced all at once, and the new content under its name is on stable storage when this returns" (the OS's documentation of `save`). The one exception: an error from the wait after the rename, when the new content has the name already but may not survive a power cut. The folder must be writable. |
 <!-- /api -->
 
@@ -478,7 +477,7 @@ module to explain before asking or to show a hint instead of failing.
 <!-- api: permission -->
 | Item | Meaning |
 |---|---|
-| `permission::Permission::{Documents, FullDisk, Network, Clipboard, Launch, Settings, Screen, Input, Notifications, Camera, Microphone, KeychainOthers, Downloads, Desktop, Background, NetListen, DevInstall, Jit, Windows, WindowThumbnails, Gpu}` | What an app can ask for, under `permissions` in `package.conf`.<br>`Documents`: The user's Documents folder.<br>`FullDisk`: Every file the Unix permission bits allow.<br>`Clipboard`: Read the clipboard (the app with the focused window may always write to it).<br>`Launch`: Start other apps.<br>`Settings`: Change system settings.<br>`KeychainOthers`: Ask the keychain app for a secret that another app stored.<br>`Downloads`: The user's Downloads folder.<br>`Desktop`: The user's Desktop folder.<br>`Background`: Keep background tasks registered with the service manager.<br>`NetListen`: Accept incoming network connections, asked for one port at a time with `net::allow_inbound`. A third-party app can be reached from the local network only.<br>`DevInstall`: Install development builds. Restricted: only apps of the OS vendor.<br>`Jit`: Run code created while running (a just-in-time compiler). Not declared in the manifest note but with the `jit` key of package.conf, which names the programs. `status` is the app's standing; a change applies to programs started afterwards.<br>`Windows`: See which windows are open, their apps and places (`win::list`). No titles, no content.<br>`WindowThumbnails`: See small pictures of the open windows (`windows::thumbnail`). Needs `Windows` too.<br>`Gpu`: Use the graphics processor for 3D work (`/dev/gpu0`). An app that declares it has it until the user says no. |
+| `permission::Permission::{Documents, FullDisk, Network, Clipboard, Launch, Settings, Screen, Input, Notifications, Camera, Microphone, KeychainOthers, Downloads, Desktop, Background, NetListen, DevInstall, Jit, Windows, WindowThumbnails, Gpu, Contacts}` | What an app can ask for, under `permissions` in `package.conf`.<br>`Documents`: The user's Documents folder.<br>`FullDisk`: Every file the Unix permission bits allow.<br>`Clipboard`: Read the clipboard (the app with the focused window may always write to it).<br>`Launch`: Start other apps.<br>`Settings`: Change system settings.<br>`KeychainOthers`: Ask the keychain app for a secret that another app stored.<br>`Downloads`: The user's Downloads folder.<br>`Desktop`: The user's Desktop folder.<br>`Background`: Keep background tasks registered with the service manager.<br>`NetListen`: Accept incoming network connections, asked for one port at a time with `net::allow_inbound`. A third-party app can be reached from the local network only.<br>`DevInstall`: Install development builds. Restricted: only apps of the OS vendor.<br>`Jit`: Run code created while running (a just-in-time compiler). Not declared in the manifest note but with the `jit` key of package.conf, which names the programs. `status` is the app's standing; a change applies to programs started afterwards.<br>`Windows`: See which windows are open, their apps and places (`win::list`). No titles, no content.<br>`WindowThumbnails`: See small pictures of the open windows (`windows::thumbnail`). Needs `Windows` too.<br>`Gpu`: Use the graphics processor for 3D work (`/dev/gpu0`). An app that declares it has it until the user says no.<br>`Contacts`: Read the user's contacts (`~/.appdata/contacts`, one vCard file per person). Read only. |
 | `permission::Status::{Allowed, Denied, NotAsked}` | Where a permission stands for an app ([sandbox-design.md](sandbox-design.md)).<br>`NotAsked`: The user has not decided yet: the first use (or `request`) shows the prompt. |
 | `permission::status(p: Permission) -> Status` | Where a permission stands for this app, without asking the user. |
 | `permission::request(p: Permission) -> bool` | Asks for a permission now: shows the system's prompt if the user has not decided yet and waits for the answer, otherwise returns the stored decision. Always `false` for a permission `package.conf` does not list. |

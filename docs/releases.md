@@ -113,6 +113,6 @@ These are independent of the MeoOS release and stay so:
 - **System apps that are updated on their own** have their own `MAJOR.MINOR.PATCH` in
   `rust/c3apps/updatable.conf`; a copy runs only when it is newer ([app-kernel-split.md](app-kernel-split.md)).
 - **Packages** have their own version ([packages.md](packages.md)). `pkg_parse_version` in
-  `kernel/pkg_format.c` compares them part by part; each part is 0 to 1023, the same limit as above.
+  `sdk/kernel/pkg_format.c` compares them part by part; each part is 0 to 1023, the same limit as above.
   `tools/sysapp.py` uses the same encoding.
 - **File formats and internal structures** have format numbers of their own.

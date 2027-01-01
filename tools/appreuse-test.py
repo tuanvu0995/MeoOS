@@ -10,14 +10,14 @@ import tempfile
 TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'appreuse.py')
 FILES = {
     'rust/app/src/main.rs': 'fn main() {}\n',
-    'user/lib/start.c': '#include "shared.h"\n',
+    'sdk/user/lib/start.c': '#include "shared.h"\n',
     'data/ca/roots': 'roots\n',
     'tools/apps.mk': '# rules\n',
     'tools/genapps.py': '# generator\n',
     'include/shared.h': '#define ABI 1\n',
     'include/kernel_only.h': '#define KERNEL 1\n',
     'third_party/lib/Cargo.toml': '[package]\n',
-    'out/user/user/lib/start.c.o.d': 'out/user/user/lib/start.c.o: user/lib/start.c \\\n include/shared.h\ninclude/shared.h:\n',
+    'out/user/user/lib/start.c.o.d': 'out/user/user/lib/start.c.o: sdk/user/lib/start.c \\\n include/shared.h\ninclude/shared.h:\n',
     'out/sysimg/app.elf': 'program',
 }
 failures = []

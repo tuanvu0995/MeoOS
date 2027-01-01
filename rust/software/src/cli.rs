@@ -10,6 +10,9 @@
 //!     pkg driver [list]                 devices and the drivers offered for them, one line each, fields by tabs
 //!     pkg driver install <name> [<repository id>]
 //!     pkg driver remove <name>
+//!     pkg firmware [list]               installed firmware files, and the ones drivers are missing
+//!     pkg firmware install <file> [<name>]   keep a downloaded file for its driver (docs/firmware.md)
+//!     pkg firmware remove <name>        root only
 //!
 //! What needs an administrator asks in the system's dialog (pkgcore::admin). Status 0, 1 on a failure, 2 for a
 //! wrong use.
@@ -17,7 +20,8 @@
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
-use pkgcore::{drivers, repo, write_all};
+use meokit::fs;
+use pkgcore::{drivers, firmware, repo, write_all};
 
 const OK: i32 = 0;
 const FAILURE: i32 = 1;
@@ -72,7 +76,28 @@ fn driver_row(row: &drivers::Row) -> String {
             format!("graphics\t{}\t{}\t{}\t{id}\t{kind}", p.id, field(&p.version), p.size)
         }
         Starting { id, kind } => format!("starting\t{id}\t{kind}"),
+        Firmware { id, kind, driver, file } => format!("firmware\t{driver}\t{}\t{id}\t{kind}", field(file)),
+        Added { id, kind } => format!("added\t{id}\t{kind}"),
     }
+}
+
+/// Without a name the file is kept under the name a driver asked for with the same file name.
+fn install_firmware(file: &str, name: Option<&str>) -> Result<(), String> {
+    let path = match fs::current_dir() {
+        Some(here) if !file.starts_with('/') => fs::join(&here, file),
+        _ => String::from(file),
+    };
+    let base = file.rsplit('/').next().unwrap_or(file);
+    let name = match name {
+        Some(name) => String::from(name),
+        None => firmware::wants().into_iter()
+            .map(|w| w.name)
+            .find(|n| n.rsplit('/').next() == Some(base))
+            .ok_or_else(|| format!("no driver asked for {base}: give the name, as in brcm/{base}"))?,
+    };
+    firmware::install(&path, &name)?;
+    say(&format!("installed {name}: it is used after a restart"));
+    Ok(())
 }
 
 fn run(words: &[&str]) -> Result<i32, String> {
@@ -161,9 +186,29 @@ fn run(words: &[&str]) -> Result<i32, String> {
                 say(&format!("removed {name}: it stops after a restart"));
             }
         }
+        ["firmware"] | ["firmware", "list"] => {
+            for name in firmware::installed() {
+                say(&format!("installed\t{name}"));
+            }
+            for w in firmware::wants() {
+                let state = match w.state {
+                    firmware::State::Missing => "missing",
+                    firmware::State::Optional => "optional",
+                    _ => continue,
+                };
+                say(&format!("{state}\t{}\t{}", w.name, w.device));
+            }
+        }
+        ["firmware", "install", file] => install_firmware(file, None)?,
+        ["firmware", "install", file, name] => install_firmware(file, Some(name))?,
+        ["firmware", "remove", name] => {
+            firmware::remove(name)?;
+            say(&format!("removed {name}: the device stops using it after a restart"));
+        }
         _ => {
             say("usage: pkg refresh | search [<text>] | install <id> [<repository>] | repo [list | add <address> | \
-                 remove <name>] | driver [list | install <name> [<repository id>] | remove <name>]");
+                 remove <name>] | driver [list | install <name> [<repository id>] | remove <name>] | \
+                 firmware [list | install <file> [<name>] | remove <name>]");
             return Ok(USAGE);
         }
     }

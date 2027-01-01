@@ -65,7 +65,7 @@ def taken_names(programs=()):
         for name in re.findall(r"^id\s*=\s*(\S+)", path.read_text(encoding="utf-8"), re.M):
             take(ids, name, "the package id of " + str(path.relative_to(ROOT)))
 
-    pkg = text("kernel/pkg_format.c")
+    pkg = text("sdk/kernel/pkg_format.c")
     for word in found("system words", r'"([^"]+)"', block("system words", r"system_words\[\]", pkg)[0]):
         take(ids, word, "a word reserved for the system")
         take(names, word.lower(), "a word reserved for the system")

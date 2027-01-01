@@ -28,7 +28,7 @@ sequenceDiagram
 
 ## Interface
 
-`include/win.h` is the reference; the calls are `C3_win_ctl` 26 to 28. The process must be allowed to use the GPU.
+`sdk/include/win.h` is the reference; the calls are `C3_win_ctl` 26 to 28. The process must be allowed to use the GPU.
 
 | Call | Meaning |
 |---|---|

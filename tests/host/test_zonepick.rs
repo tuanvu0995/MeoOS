@@ -1,7 +1,7 @@
 // Host test of the time zone picker's data (rust/c3apps/src/zonepick.rs) on the real table, which
 // tools/zonepick-test.sh builds with tools/mktz.py. Usage: test_zonepick <table>
 extern crate alloc;
-#[path = "../../rust/meokit/src/tz.rs"]
+#[path = "../../sdk/rust/meokit/src/tz.rs"]
 mod tz;
 #[path = "../../rust/c3apps/src/zonepick.rs"]
 mod zonepick;

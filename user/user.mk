@@ -1,44 +1,22 @@
 # User space: the C library for apps (libc3.a), the C sample apps and the system image.
 # Included by the top-level Makefile. See docs/syscall-design.md.
 #
-#   user/lib/*.c, user/arch/$(ARCH)/crt0.S   -> $(BUILD)/user/libc3.a
+#   sdk/library.mk: sdk/user/lib/*.c, ...     -> $(BUILD)/user/libc3.a
 #   user/tests/<name>.c                      -> test programs of the system call layer, only with TESTS=1
 #   $(SYSAPPS)                               -> linked into the kernel image as /system/apps/<name>
 
-# The flags of user programs are their own: USER_ARCH_CFLAGS, USER_ARCH_LDFLAGS and USER_RUSTFLAGS come from
-# arch/$(ARCH)/arch.mk, never the kernel's ARCH_CFLAGS.
-USER_CFLAGS := $(USER_ARCH_CFLAGS) $(OPT) -ffreestanding -nostdlib -MMD -MP -Wall -Wextra -Wno-unused-parameter \
-               -ffunction-sections -fdata-sections -DC3_USER -Iuser/include -Iuser/arch/$(ARCH) -Iarch/$(ARCH) -Iinclude \
-               $(if $(filter 1,$(AUDIO)),-DCONFIG_AUDIO)
-USER_LDFLAGS := -static -nostdlib -Wl,-T,user/app.ld -Wl,--gc-sections $(USER_ARCH_LDFLAGS) -Wl,-u,_start \
-                -Wl,--no-warn-rwx-segments
-
-# the drawing library, the design's icons and the string/format code are the kernel's own sources, built for
-# user space (a program links only the icons it uses: --gc-sections)
-USER_SRCS := $(wildcard user/lib/*.c) lib/string.c lib/printf.c lib/sha256.c lib/md5.c lib/utf8.c lib/avatars.c lib/repo_list.c lib/driver_list.c gui/gfx.c gui/icons12.c lib/appicon.c \
-             kernel/sandbox_core.c kernel/driver_missing.c user/arch/$(ARCH)/crt0.S $(wildcard user/arch/$(ARCH)/*.c) \
-             third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c
-USER_OBJS := $(patsubst %,$(BUILD)/user/%.o,$(USER_SRCS))
-USER_LIB  := $(BUILD)/user/libc3.a
-
-$(BUILD)/user/third_party/%.c.o: USER_CFLAGS += -w
-$(BUILD)/user/lib/repo_list.c.o $(BUILD)/user/lib/driver_list.c.o: USER_CFLAGS += -Ithird_party/monocypher
-$(BUILD)/user/kernel/driver_missing.c.o: USER_CFLAGS += -isystem include/libc
-# the one file of the library on vector registers (user/lib/gfx_simd.c: NEON, SSE2 and AVX2 chosen at run time).
-# Its 32-byte vectors pass only between always-inlined functions, so GCC's note on their calling convention is moot.
-$(BUILD)/user/user/lib/gfx_simd.c.o: USER_CFLAGS := $(filter-out -mgeneral-regs-only,$(USER_CFLAGS)) -Wno-psabi
-
-$(BUILD)/user/%.c.o: %.c
-	@mkdir -p $(dir $@)
-	$(CC) $(USER_CFLAGS) -c $< -o $@
-
-$(BUILD)/user/%.S.o: %.S
-	@mkdir -p $(dir $@)
-	$(CC) $(USER_CFLAGS) -c $< -o $@
-
-$(USER_LIB): $(USER_OBJS)
-	@rm -f $@
-	$(CROSS)ar rcs $@ $^
+# The flags, the sources of libc3.a and how they are built are the SDK's (sdk/library.mk): this system and the
+# apps built with the SDK link one library. Added here: this tree's own headers, and the test programs.
+SDK := sdk/
+include $(SDK)library.mk
+USER_CFLAGS += -Iinclude
+# A file of the library that is this system's alone: it needs the official driver repository's key and
+# address, which the build generates (tools/c3pkg/c3pkg.mk)
+USER_OBJS += $(BUILD)/user/user/lib/drivers.c.o
+$(USER_LIB): $(BUILD)/user/user/lib/drivers.c.o
+# and the firmware calls, which only this system's own programs may make (include/firmware.h)
+USER_OBJS += $(BUILD)/user/user/lib/firmware.c.o
+$(USER_LIB): $(BUILD)/user/user/lib/firmware.c.o
 
 # Test programs in C (user/tests): not apps (apps are Rust) and not in a normal image. `make TESTS=1` adds them;
 # the test tools build such an image in a directory of their own (<build directory>-tests). A TEST=1 image has
@@ -83,7 +61,7 @@ $(BUILD)/user/apps/testloader.elf: $(LOADER_OBJ)
 	@mkdir -p $(dir $@)
 	$(CC) -nostdlib $(USER_ARCH_LDFLAGS) $< -o $@ -Wl,-pie -Wl,--no-dynamic-linker $(ALIGN_2MB)
 
-$(BUILD)/user/apps/%.elf: $(BUILD)/user/user/tests/%.c.o $(USER_LIB) user/app.ld
+$(BUILD)/user/apps/%.elf: $(BUILD)/user/user/tests/%.c.o $(USER_LIB) sdk/user/app.ld
 	@mkdir -p $(dir $@)
 	$(CC) $(USER_CFLAGS) $(USER_LDFLAGS) $< $(USER_LIB) -lgcc -o $@
 
@@ -101,16 +79,16 @@ CRATE_APPS := $(if $(USER_HF_RUST_TARGET),$(filter $(or $(USER_CRATE_APPS),%),\
 CRATE_FLAGS_awk := --features os
 # ring (the cryptography of HTTPS in wget) includes <assert.h> and <string.h>, which a bare-metal gcc without a C
 # library does not have (Homebrew's aarch64-elf-gcc): it gets the few declarations in include/libc.
-CRATE_CFLAGS_wget := -ffreestanding -isystem $(abspath include/libc)
+CRATE_CFLAGS_wget := -ffreestanding -isystem $(abspath include/libc) -isystem $(abspath sdk/include/libc)
 CRATE_CFLAGS_software := $(CRATE_CFLAGS_wget)
 # DESIGN_SAMPLE=1: Software shows the apps of the design boards, to compare screenshots
 CRATE_FLAGS_software := $(if $(DESIGN_SAMPLE),--features design-sample)
-RUST_LINK  := -C link-arg=-T$(abspath user/app.ld) -C link-arg=-L$(abspath $(BUILD)/user) -C link-arg=-lc3 \
+RUST_LINK  := -C link-arg=-T$(abspath sdk/user/app.ld) -C link-arg=-L$(abspath $(BUILD)/user) -C link-arg=-lc3 \
               -C link-arg=-u_start -C link-arg=--gc-sections $(USER_RUSTFLAGS)
 # ONLY=<app> rebuilds that one program and keeps the others from the last full build in $(BUILD)
 # (docs/build.md, "Working on one app"). It stops if code that apps and the kernel share changed since then.
 ONLY ?=
-APP_SHARED := include user lib rust/meokit rust/textfold rust/vcard rust/searchcore rust/keyvault rust/printkit rust/c3audio rust/c3https rust/pkgcore data/ca rust/c3apps/Cargo.toml
+APP_SHARED := include user lib sdk/include sdk/user sdk/lib sdk/rust/meokit rust/textfold rust/vcard rust/searchcore rust/keyvault rust/printkit rust/c3audio rust/c3https rust/pkgcore data/ca rust/c3apps/Cargo.toml
 # its time is that of the start of the last full app build
 APPS_BUILT := $(BUILD)/rust-all.stamp
 
@@ -121,7 +99,7 @@ APPS_BUILT := $(BUILD)/rust-all.stamp
 #     $(call relink,<stamp>,<cargo target directory>,<Rust target>,<Cargo.toml>)
 #     ... cargo build ...
 #     touch -r <stamp>.start <stamp>
-LINK_INPUTS = $(USER_LIB) $(USER_SSH_LIB) user/app.ld
+LINK_INPUTS = $(USER_LIB) $(USER_SSH_LIB) sdk/user/app.ld
 relink = { mkdir -p $(dir $(1)) && touch $(1).start && \
     if [ ! -e $(1) ] || [ -n "$$(find $(LINK_INPUTS) -newer $(1))" ]; then \
         PATH="$(HOME)/.cargo/bin:$$PATH" CARGO_TARGET_DIR=$(2) $(CARGO) clean --quiet --release --target $(3) \
@@ -130,7 +108,7 @@ relink = { mkdir -p $(dir $(1)) && touch $(1).start && \
 # the stamp of the programs of rust/c3apps
 APPS_LINKED := $(BUILD)/rust-linked.stamp
 
-$(BUILD)/rust.stamp: FORCE $(USER_LIB) user/app.ld
+$(BUILD)/rust.stamp: FORCE $(USER_LIB) sdk/user/app.ld
 ifeq ($(ONLY),)
 	@touch $(APPS_BUILT).start
 else
@@ -174,7 +152,7 @@ $(BUILD)/user/nolibc/libc.a:
 	$(CROSS)ar rcs $@
 
 HF_CC_NAME = $(subst -,_,$(USER_HF_RUST_TARGET))
-$(patsubst %,$(BUILD)/rust-%.stamp,$(CRATE_APPS)): $(BUILD)/rust-%.stamp: FORCE $(USER_LIB) user/app.ld $(USER_HF_LINK_DEPS)
+$(patsubst %,$(BUILD)/rust-%.stamp,$(CRATE_APPS)): $(BUILD)/rust-%.stamp: FORCE $(USER_LIB) sdk/user/app.ld $(USER_HF_LINK_DEPS)
 	@test -d "$$(PATH="$(HOME)/.cargo/bin:$$PATH" rustc --print target-libdir --target $(USER_HF_RUST_TARGET))" || \
 	    { echo "Missing Rust target for apps with vector code: rustup target add $(USER_HF_RUST_TARGET)" >&2; exit 1; }
 	@test -n "$(ONLY)" -a "$(ONLY)" != "$*" || \

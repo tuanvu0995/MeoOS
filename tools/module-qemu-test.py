@@ -30,6 +30,7 @@ import functools, hashlib, http.server, json, math, os, re, socket, struct, subp
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path[:0] = [os.path.join(ROOT, "tests", "arch"), os.path.join(ROOT, "tools")]
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sdk', 'tools'))   # the SDK's tools
 import amd64, c3sign, kmod  # noqa: E402,E401
 
 args = sys.argv[1:]

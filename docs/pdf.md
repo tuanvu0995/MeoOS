@@ -21,7 +21,7 @@ A PDF file is data that must not be trusted, and a renderer of it is large. So t
 only by `pdfrender`, which can compute and use its two pipes and nothing else
 ([sandbox-design.md, "Restricted processes"](sandbox-design.md#restricted-processes)). The app reads the file
 and writes it to the helper; the helper answers with page sizes and then with the pixels of the rectangles it is
-asked for. The protocol is `rust/meokit/src/pdfproto.rs`, compiled into both. A helper that crashes, sends
+asked for. The protocol is `sdk/rust/meokit/src/pdfproto.rs`, compiled into both. A helper that crashes, sends
 nothing for 20 seconds or runs past its memory limit is shown as "The file is damaged."
 
 ## Limits

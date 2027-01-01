@@ -107,13 +107,13 @@ The declarations in `include/c3os.h` and `drivers/hw_stubs.c` were removed; no c
 |---|---|---|
 | `kernel/ksync.c`, `include/ksync.h`: `kq_*`, `ktimer_*` | message queues and software timers that served the removed Wi-Fi driver; no caller in the tree | delete; keep `rmutex` |
 | `kernel/pty_sys.c` | the pty system-call face, compiled against a "temporary shim" because `include/proc.h` does not exist on this branch; nothing calls it | keep out of the build until `processes` is merged, then delete the shim |
-| `lib/printf.c:76` `sbuf_put_public` | a wrapper that exists only so `lib/string.c:165` can reach a static function through a function-local `extern` | declare the buffer writer in one internal header, or move `ksnprintf`'s helper next to it |
+| `sdk/lib/printf.c:76` `sbuf_put_public` | a wrapper that exists only so `sdk/lib/string.c:165` can reach a static function through a function-local `extern` | declare the buffer writer in one internal header, or move `ksnprintf`'s helper next to it |
 
 - **Owner:** kernel; `processes` for `pty_sys.c`.
 
 ### 11. `extern "C"` outside the Rust binding modules
 
-- **Where:** `rust/meokit/src/ui.rs:42` (the `win_*` calls), `apps/prefs.rs:358` (`win_screen_size`),
+- **Where:** `sdk/rust/meokit/src/ui.rs:42` (the `win_*` calls), `apps/prefs.rs:358` (`win_screen_size`),
   `apps/terminal.rs:114` (`win_create`, `win_wait`, `win_present_rect`, ... and its own copy of the event
   struct).
 - **What:** the rule in `coding-style.md` keeps `unsafe` and C declarations in binding modules. Two
@@ -133,9 +133,9 @@ The declarations in `include/c3os.h` and `drivers/hw_stubs.c` were removed; no c
 
 ### 13. Stale paths and words
 
-- **Old paths** from before the layout change: `include/win.h:1`, `include/uitheme.h:2`,
-  `include/settings.h:8`, `include/gfx.h:4` (`rust/c3ui`), `rust/c3apps/src/lib.rs:2`,
-  `rust/c3apps/src/apps/mod.rs:2`, `tools/genfont.py:2-3`, `NOTICE.md:10` all say `soc/qemu-virt/...` for
+- **Old paths** from before the layout change: `sdk/include/win.h:1`, `sdk/include/uitheme.h:2`,
+  `sdk/include/settings.h:8`, `sdk/include/gfx.h:4` (`rust/c3ui`), `rust/c3apps/src/lib.rs:2`,
+  `rust/c3apps/src/apps/mod.rs:2`, `sdk/tools/genfont.py:2-3`, `NOTICE.md:10` all say `soc/qemu-virt/...` for
   files now in `gui/` and `kernel/`.
 - **ESP32 vocabulary** ("flash", "board", "chip", "firmware", "machine mode") in comments of `include/hal.h`,
   `include/vfs.h`, `include/c3os.h`, `kernel/syslog.c`, `kernel/watchdog.c`, `fs/vfs.c`, and in `docs/apps.md`.
@@ -158,10 +158,10 @@ repository offers what apps link or copy under the MIT licence ([licensing.md](l
 proposals that need coordination:
 
 - **Public headers**: move the parts of `vfs.h`, `kernel.h`, `c3os.h`, `clock.h`, `users.h` and the other
-  headers that `rust/meokit` mirrors into public headers that the SDK publishes, and separate them from the kernel
+  headers that `sdk/rust/meokit` mirrors into public headers that the SDK publishes, and separate them from the kernel
   headers (for example `include/public/`). Owner: toolkit and `layout-renames` areas.
-- **Shared sources**: move the C files that are built for both the kernel and apps (`lib/string.c`,
-  `gui/gfx.c`, `kernel/sandbox_core.c` and the others the SDK publishes) to one shared folder, so that this
+- **Shared sources**: move the C files that are built for both the kernel and apps (`sdk/lib/string.c`,
+  `sdk/gui/gfx.c`, `sdk/kernel/sandbox_core.c` and the others the SDK publishes) to one shared folder, so that this
   follows from the path. Owner: `layout-renames`.
 - **SPDX identifiers**: one line per first-party file, in one announced commit, then a build check that every
   file has one and that no file the SDK publishes includes one that it does not. Owner: every branch (announce first).
@@ -171,7 +171,7 @@ proposals that need coordination:
 
 | File | Lines | Natural split |
 |---|---|---|
-| `rust/meokit/src/ui.rs` | 1764 | layout and frame state / basic widgets / list, table and text area / menus and dialogs |
+| `sdk/rust/meokit/src/ui.rs` | 1764 | layout and frame state / basic widgets / list, table and text area / menus and dialogs |
 | `shell/sh_interp.c` | 1219 | expansion and variables / parser / control flow / command execution |
 | `gui/compositor.c` | 1114 | window management and API / top bar and popups / input / composition |
 | `net/sshd.c` | 999 | transport and key exchange / channels and session |
@@ -207,7 +207,7 @@ proposals that need coordination:
 
 ### 21. `win_present_rect` ignores its rectangle
 
-- **Where:** `gui/compositor.c:197`; documented as such in `include/win.h`.
+- **Where:** `gui/compositor.c:197`; documented as such in `sdk/include/win.h`.
 - **Fix:** damage tracking in the display server.
 - **Owner:** `compositor-perf`.
 

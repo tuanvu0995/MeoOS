@@ -4,3 +4,6 @@
 [submodule "lara"]
 	path = lara
 	url = ../Lara.git
+[submodule "sdk"]
+	path = sdk
+	url = ../meoos-sdk.git

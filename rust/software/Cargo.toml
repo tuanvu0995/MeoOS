@@ -19,7 +19,7 @@ design-sample = []
 # A crate of its own, as wget is: the cryptography under HTTPS needs the FP/SIMD registers (hard-float target).
 [dependencies]
 pkgcore = { path = "../pkgcore", features = ["net"] }
-meokit = { path = "../meokit" }
+meokit = { path = "../../sdk/rust/meokit" }
 # devtools unpacks the packages it downloads
 archive = { path = "../archive" }
 

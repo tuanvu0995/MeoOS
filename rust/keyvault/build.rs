@@ -1,5 +1,5 @@
 //! On MeoOS Monocypher is part of the C library for apps (user/user.mk), so there is nothing to do. On a host
-//! (cargo test) compile third_party/monocypher with the host C compiler; no crates are needed.
+//! (cargo test) compile sdk/third_party/monocypher with the host C compiler; no crates are needed.
 use std::env;
 use std::path::PathBuf;
 use std::process::Command;
@@ -10,7 +10,7 @@ fn main() {
         return;
     }
     let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
-    let src = root.join("../../third_party/monocypher/monocypher.c");
+    let src = root.join("../../sdk/third_party/monocypher/monocypher.c");
     println!("cargo:rerun-if-changed={}", src.display());
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
     let obj = out.join("monocypher.o");

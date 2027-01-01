@@ -2,7 +2,7 @@
 
 How an app learns that its window is about to go, and how unsaved work is kept when the user logs out, shuts
 down or restarts. Code: `gui/ending.c` (the waiting and the panel), `gui/compositor.c` (delivery, hold texts),
-`kernel/power.c` (forced paths), `rust/meokit/src/ui.rs` (the toolkit). Interface: `include/win.h`.
+`kernel/power.c` (forced paths), `sdk/rust/meokit/src/ui.rs` (the toolkit). Interface: `sdk/include/win.h`.
 
 This covers apps **with a window**. Background services and programs without a window get no notice yet
 (**Planned**).

@@ -156,23 +156,23 @@ The detail is in [docs/roadmap.md](docs/roadmap.md).
 
 ## Get the source
 
-SenFS, the file system, lives in [its own repository](https://github.com/tuanvu0995/senfs) and is a git
-submodule at `senfs/`. Clone with it:
+Two parts live in repositories of their own and are git submodules: the [App SDK](https://github.com/tuanvu0995/meoos-sdk)
+(MIT) at `sdk/`, and [SenFS](https://github.com/tuanvu0995/senfs), the file system, at `senfs/`. Clone with them:
 
 ```sh
 git clone --recurse-submodules https://github.com/tuanvu0995/MeoOS.git
 ```
 
-If you cloned without it, or `senfs/` is empty, fetch it (also after every update of the repository):
+If you cloned without them, or `sdk/` or `senfs/` is empty, fetch them (also after every update of the repository):
 
 ```sh
 git submodule update --init
 ```
 
-The web browser [Lara](https://github.com/tuanvu0995/Lara) (LGPL-2.1-or-later) is a second submodule, at `lara/`. The system builds without it;
-`git submodule update --init senfs` fetches SenFS alone.
+The web browser [Lara](https://github.com/tuanvu0995/Lara) (LGPL-2.1-or-later) is a third submodule, at `lara/`. The system builds without it;
+`git submodule update --init sdk senfs` fetches what the build needs.
 
-A source archive downloaded from GitHub does not contain the submodule.
+A source archive downloaded from GitHub does not contain the submodules.
 
 ## Build and run on macOS (Apple Silicon)
 
@@ -237,7 +237,7 @@ Other targets, build options and troubleshooting: [docs/build.md](docs/build.md)
 | `kernel/`, `proc/`, `fs/`, `senfs/` | kernel, user processes and system calls, file systems |
 | `drivers/`, `net/`, `shell/` | drivers, network, shell and commands |
 | `gui/`, `audio/` | display server, sound |
-| `rust/meokit/` | the toolkit and system bindings that apps are built from |
+| `sdk/rust/meokit/` | the toolkit and system bindings that apps are built from |
 | `rust/` (the rest) | the system's apps and their libraries |
 | `sdk/` | the SDK for apps of your own ([docs/sdk.md](docs/sdk.md)) |
 | `include/`, `lib/`, `user/` | headers, helper code, the C library for apps |

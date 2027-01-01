@@ -186,7 +186,7 @@ The timeouts of `futex`, `ppoll` and `epoll_pwait` are rounded to milliseconds t
 |---|---|---|
 | A process with threads pays an rmutex for every page copied to or from it; taking and releasing it takes the one kernel lock several times | `include/proc.h:142`, `kernel/ksync.c:98` | every call with a pointer, in the threaded cases |
 | One kernel lock for scheduler, heap, page pool, futex, pipes: two cores wait for each other | `include/smp.h`, `kernel/smp.c:15` | ping-pong and stream cases with 2 cores |
-| `memcpy` falls back to bytes when source and destination differ in alignment; `memset` stores 4 bytes at a time | `lib/string.c:21`, `:8` | `*_mb_s`, `page_fault` |
+| `memcpy` falls back to bytes when source and destination differ in alignment; `memset` stores 4 bytes at a time | `sdk/lib/string.c:21`, `:8` | `*_mb_s`, `page_fault` |
 | One `tlbi` broadcast and two barriers per page unmapped or changed, instead of one for the range | `arch/arm64/mmu.c` (`tlb_flush_page()`) | `mprotect_*`, `mmap_touch_munmap_64k` |
 | `sem_post()` yields at once to a waiter of equal priority: with a lock this can force two switches per use | `kernel/sched.c:1116` | ping-pong cases |
 | Waking an idle core is an interrupt to a core in `wfi`, which leaves the virtual machine | `kernel/sched.c:124` | ping-pong cases with 2 cores |

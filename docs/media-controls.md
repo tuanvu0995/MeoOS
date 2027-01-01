@@ -13,7 +13,7 @@ The table lives in the display server because all three readers are there, as th
 No new channel between apps is made: an app talks to the display server with system calls, as for notifications and
 windows.
 
-## Interface (`include/media.h`)
+## Interface (`sdk/include/media.h`)
 
 `struct media_info` (its own size first, state, buttons, a title and an artist of 96 bytes, a 32 x 32 cover) with
 `media_publish()`, and `media_wait(&button, timeout_ms)` for the commands. One entry for each process. An app
@@ -68,9 +68,9 @@ with it. Opening this to installed apps needs a permission of its own and the ap
 |---|---|
 | `gui/media_core.c` | the table and its rules, without the kernel; host tests in `tests/host/test_media.c` (`tools/media-test.sh`) |
 | `gui/media.c`, `media_gui.h` | the lock, the waiting, the row of the sound popup and the card of the lock screen |
-| `proc/sys_media.c`, `user/lib/media.c` | the system calls 0x10E0 and 0x10E1 |
+| `proc/sys_media.c`, `sdk/user/lib/media.c` | the system calls 0x10E0 and 0x10E1 |
 | `gui/compositor.c`, `gui/session.c` | a few calls into `gui/media.c` |
-| `rust/meokit/src/media.rs`, `rust/music/src/now_playing.rs` | the binding and Music's side |
+| `sdk/rust/meokit/src/media.rs`, `rust/music/src/now_playing.rs` | the binding and Music's side |
 | `rust/c3apps/src/bin/mediaprobe.rs` | a second player for tests, in the image with `TESTS=1`: `mediaprobe <title> [seconds]` prints the commands it gets |
 
 The design board `MusicQuick` draws the row in Quick controls; it moved to the sound popup, which only a build with

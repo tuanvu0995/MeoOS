@@ -42,7 +42,7 @@ cp tools/githooks/pre-push "$(git rev-parse --git-path hooks)/pre-push"
 | `.github/workflows/full.yml` | a tag `v*`, or by hand (Actions, "full", "Run workflow") | `tools/test-round.py --pc` (amd64) and `tools/test-round.py --all` (ARM64) ([testing.md](testing.md#a-test-round)) |
 
 A new push to a pull request cancels the run of the previous one. When a run fails, its logs are kept for seven
-days as an artifact of the run.
+days as an artifact of the run; a full run also prints the end of each failed log in the job's own log.
 
 Not in the pull request run: `tools/proc-test.py` (one of its cases measures time and fails under emulation),
 `tools/pc-boot-test.py`, and `make -C tests/host` (some of its programs do not build on Linux yet).
@@ -52,9 +52,25 @@ Not in the pull request run: `tools/proc-test.py` (one of its cases measures tim
 **Security.** Pull requests come from strangers. The workflows have a read-only token and no secrets, never use
 `pull_request_target`, and pin every action to a commit.
 
+## Cache
+
+A push to `main` that changes more than documentation runs `make check` and builds the test image, without booting
+it, and saves a cache. Pull requests restore the newest one and never save, so that one pull request cannot change
+what another starts from.
+
+| Saved | What it saves the next run |
+|---|---|
+| ccache | compiling C files that did not change |
+| `~/.cargo/registry` and `build-check/check-rust` | fetching and checking dependencies |
+| the programs of `main` (`build-apps/`) | building any program: a pull request that changes nothing they are made of builds the kernel alone, with `APPS_FROM=` ([build.md](build.md#kernel-changes)), which refuses them otherwise |
+
+Measured on four cores: `make check` 60 s without the cache and 31 s with it; the test image of a change to the
+kernel alone 117 s and 21 s. A change to a program or a library for programs still builds all programs. The key of
+the cache holds the Rust version and the scripts of `tools/ci/`, so a change to either starts afresh.
+
 ## The build machine
 
-`tools/ci/setup.sh` prepares an Ubuntu x86-64 machine: QEMU, the Rust targets, the `senfs` submodule and the
+`tools/ci/setup.sh` prepares an Ubuntu x86-64 machine: QEMU, the Rust targets, the `sdk` and `senfs` submodules and the
 cross toolchains. Ubuntu has no `x86_64-elf` or `aarch64-elf` compiler to install, so
 `tools/ci/elf-toolchain.sh` makes one out of the Linux GCC of the same architecture, without the headers of its C
 library. Builds for a release are not made with it.
