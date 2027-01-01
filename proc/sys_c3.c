@@ -1247,6 +1247,12 @@ static long sys_sys_ctl(struct proc *p, const uint64_t *a)
     case C3_SYS_TZ_RELOAD:
         time_zone_reload();
         return 0;
+    case C3_SYS_TIME_SYNC:
+        if (a[1]) time_sync_now();
+        return time_sync_state();
+    case C3_SYS_TIME_SERVER:
+        if ((r = strncpy_from_user(p, s1, a[1], sizeof(s1))) < 0) return r;
+        return time_server_set(s1) ? -C3_EINVAL : 0;
     case C3_SYS_POWEROFF:
         if (!may_power()) return -C3_EPERM;
         system_shutdown(false);             /* settings, the log and open files are written first */

@@ -4,10 +4,17 @@
  * and port that were asked (the socket is connected), it echoes the random 64-bit value sent as the
  * transmit timestamp (so an off-path attacker cannot forge it), it is a server reply from a
  * synchronized server, and the time is plausible. Somebody who can read and answer the packets on
- * the path can still lie about the time; see docs/time.md. */
+ * the path can still lie about the time; see docs/time.md.
+ *
+ * The switch "Set time automatically" is the setting "time.auto": while it is off the service sets nothing.
+ * The server is the one of /etc/ntp.conf; System Settings changes it with time_server_set(). */
 #include "net.h"
 #include "vfs.h"
 #include "clock.h"
+#include "settings.h"
+#include "c3os.h"
+#include "c3os_syscall.h"
+#include "../kernel/svc.h"
 #include "lwip/sockets.h"
 #include "netsock.h"
 #include "lwip/netif.h"
@@ -20,6 +27,8 @@
 #define NTP_RETRY_MIN_S 10                  /* after a failed round: 10 s, 20 s, 40 s ... at most 30 min */
 #define NTP_RETRY_MAX_S 1800
 #define USAGE (-2)
+
+static volatile int sync_state = TIME_SYNC_IDLE;        /* for System Settings: what the last run came to */
 
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 
@@ -98,7 +107,7 @@ int ntp_query(const char *server, uint64_t *epoch_us, char *err, int errmax)
 /* The server is the first word of the first line that is not a comment; "server" in front is allowed */
 static void read_conf(char *server, int max)
 {
-    char buf[128];
+    char buf[256];
     int fd = vfs_open(NTP_CONF, VO_READ), n = 0;
     if (fd >= 0) { n = vfs_read(fd, buf, sizeof(buf) - 1); vfs_close(fd); }
     buf[n > 0 ? n : 0] = 0;
@@ -136,8 +145,50 @@ static bool network_up(void)
     return false;
 }
 
+static bool automatic(void) { return setting_get_int("time.auto", 1) != 0; }
+
+int time_sync_state(void) { return sync_state; }
+
+/* Restarting, not starting: a run that waits to try again (up to 30 minutes) is to ask at once */
+void time_sync_now(void)
+{
+    int err;
+    if (!automatic()) return;
+    sync_state = TIME_SYNC_RUNNING;
+    if (svc_request(SVC_RESTART, "timesync", &err)) sync_state = TIME_SYNC_FAILED;
+}
+
+/* "host" or "host:port": the characters of a host name or an IPv4 address, and short enough for read_conf() */
+static bool server_ok(const char *s)
+{
+    size_t n = strlen(s);
+    if (n >= 64) return false;
+    for (size_t i = 0; i < n; i++)
+        if (!((s[i] >= 'a' && s[i] <= 'z') || (s[i] >= 'A' && s[i] <= 'Z') || (s[i] >= '0' && s[i] <= '9') ||
+              s[i] == '.' || s[i] == '-' || s[i] == ':')) return false;
+    return true;
+}
+
+/* Write the server into /etc/ntp.conf ("" = the default) and ask it. The file is root's, and the caller may be
+ * the program of any signed-in user, who can set the clock by hand as well. 0 or -1. */
+int time_server_set(const char *server)
+{
+    char text[160];
+    if (!server_ok(server)) return -1;
+    int n = ksnprintf(text, sizeof(text), "# NTP server that timesync asks for the time: host or host:port\n%s\n",
+                      *server ? server : NTP_DEFAULT);
+    uint16_t uid = current_task->uid;
+    current_task->uid = 0;
+    int r = file_write(NTP_CONF, text, n);
+    current_task->uid = uid;
+    if (r < 0) return -1;
+    time_sync_now();
+    return 0;
+}
+
 /* The service: a job that init starts at boot and then every six hours (kernel/svc_file.c). It ends as soon
- * as it has set the clock, so no task is left between runs; while it cannot, it stays and tries again. */
+ * as it has set the clock, so no task is left between runs; while it cannot, it stays and tries again. With
+ * "Set time automatically" off it ends at once. */
 int cmd_timesync(struct tty *t, int argc, char **argv)
 {
     char server[64], msg[96];
@@ -145,7 +196,10 @@ int cmd_timesync(struct tty *t, int argc, char **argv)
     bool failed = false;
     for (;;) {
         uint64_t us;
-        while (!network_up()) task_sleep(1000);
+        if (!network_up()) sync_state = TIME_SYNC_FAILED;
+        while (automatic() && !network_up()) task_sleep(1000);
+        if (!automatic()) break;
+        sync_state = TIME_SYNC_RUNNING;
         read_conf(server, sizeof(server));          /* every time: a changed file needs no restart */
         /* One round: the configured server twice (the first datagram after boot is often lost while
          * the gateway's address is still being looked up), then, only when the default pool is in
@@ -159,7 +213,9 @@ int cmd_timesync(struct tty *t, int argc, char **argv)
             from = fallback[i];
             rc = ntp_query(from, &us, other, sizeof(other));
         }
+        if (!automatic()) break;        /* switched off while we asked: the time may have been set by hand */
         if (!rc) {
+            sync_state = TIME_SYNC_OK;
             apply(us, msg, sizeof(msg));
             kprintf("[timesync] time set from %s: %s\n", from, msg);
             return 0;
@@ -167,9 +223,14 @@ int cmd_timesync(struct tty *t, int argc, char **argv)
         /* one line for the first failure of a row, then silence: the kernel log is small */
         if (!failed) kprintf("[timesync] %s, retrying\n", msg);
         failed = true;
-        for (uint32_t i = 0; i < retry; i++) task_sleep(1000);
-        retry = retry * 2 > NTP_RETRY_MAX_S ? NTP_RETRY_MAX_S : retry * 2;
+        sync_state = TIME_SYNC_FAILED;
+        uint32_t i = 0;
+        while (i < retry && automatic() && network_up()) { task_sleep(1000); i++; }
+        /* the network went away: ask as soon as it is back, e.g. after joining another Wi-Fi network */
+        retry = i < retry ? NTP_RETRY_MIN_S : retry * 2 > NTP_RETRY_MAX_S ? NTP_RETRY_MAX_S : retry * 2;
     }
+    sync_state = TIME_SYNC_IDLE;
+    return 0;
 }
 
 int cmd_ntpdate(struct tty *t, int argc, char **argv)

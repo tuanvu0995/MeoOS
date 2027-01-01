@@ -30,6 +30,30 @@ it.
   that also runs Windows, which keeps local time there, the time is off by the zone until it arrives from the
   network.
 
+## Set time automatically
+System Settings, page Date & Time. The switch is the setting `time.auto` (on by default; `settings set
+time.auto 0` from the shell). While it is on, `timesync` keeps the clock, and the page shows the date and time
+without letting them be typed. While it is off, `timesync` ends without asking anybody and the page has a field
+for the date and one for the time. **Time server** is the server of `/etc/ntp.conf`: Apply writes the file and
+asks the new server at once (an empty field means `pool.ntp.org`; comments in the file are replaced). **Sync
+now** asks at once. "Time not synced" under the page says that the last run got no answer.
+
+The switch does not stop root: `date -s`, `ntpdate` and `hwclock -s` set the clock as before, and the next run
+of `timesync` replaces that time. `service disable timesync` also keeps it from running at boot, whatever the
+switch says. Setting the time zone from the location is **Planned** (it needs an outside service).
+
+```mermaid
+flowchart LR
+    page["System Settings: Date & Time"] -->|"time.auto (setting)"| settings["kernel/settings.c"]
+    page -->|"C3_SYS_TIME_SERVER"| conf["/etc/ntp.conf"]
+    page -->|"C3_SYS_TIME_SYNC"| now["time_sync_now()"]
+    settings -->|"switched on"| now
+    conf -->|"written"| now
+    now -->|"restarts"| timesync["service timesync (net/ntp.c)"]
+    init["init: at boot, every 6 h"] --> timesync
+    timesync -->|"reads time.auto and the server"| clock["wall clock (kernel/clock.c)"]
+```
+
 ## Commands
 | command | what it does |
 |---|---|
@@ -61,15 +85,16 @@ it.
 
 ## Services
 `timesync` is a system service with a built-in definition (`kernel/svc_file.c`): a timer job that runs at boot
-and then every six hours. There is no `ntpd` and no `crond` task; lines for them in an `/etc/inittab` written
+and then every six hours; Sync now, a new server and switching "Set time automatically" on restart it. There is no `ntpd` and no `crond` task; lines for them in an `/etc/inittab` written
 by an older version are ignored, and `ntpd` in `/etc/services.off` keeps `timesync` off. Control it like any
 service: `service start timesync` asks for the time now, `service disable timesync` keeps it off at boot
 ([services.md](services.md)).
 
 ## timesync (SNTP, RFC 4330)
-Waits for an IP address, asks the server over UDP (lwIP sockets, 3 s timeout), sets the clock, logs one line
+Ends at once while `time.auto` is off. Otherwise it waits for an IP address, asks the server over UDP (lwIP sockets, 3 s timeout), sets the clock, logs one line
 `[timesync] time set from ...` and **ends**. While it gets no answer it stays and tries again after 10 s,
-20 s, 40 s ... at most every 30 min, and logs only the first failure of a row.
+20 s, 40 s ... at most every 30 min, and logs only the first failure of a row. If the network goes away while
+it waits to try again, it asks as soon as the network is back.
 Checks: the socket is connected (other senders are dropped), the reply echoes our random 64-bit transmit
 value (an off-path attacker cannot forge it), mode 4, version 3/4, stratum 1-15, leap indicator not 3,
 and the time lies between 2025-01-01 and 2100. SNTP is **not authenticated**: someone who can modify
@@ -104,7 +129,7 @@ cron). Times are local time. There is no `%` handling and no user column. The sa
 the time is unknown); littlefs keeps no times ([filesystem.md](filesystem.md)).
 
 ## Tests
-`tools/svc-test.py <build dir>` checks on QEMU arm64 that an `every` timer, a five-field timer and a crontab
+`tests/cases/56_time_auto.py` checks the switch against `tools/fake-sntp.py`. `tools/svc-test.py <build dir>` checks on QEMU arm64 that an `every` timer, a five-field timer and a crontab
 line run ([services.md](services.md#tests)). `tools/rtc-test.py` covers the hardware clock,
 `tools/tz-test.py` (host) and `tools/tz-boot-test.py` the zone table, and `tools/alarm-test.py` alarms when
 the clock or the zone changes ([alarms.md](alarms.md)). The rules for bad NTP replies and the cron rules for

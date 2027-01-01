@@ -54,5 +54,8 @@ void cron_run_crontab(const struct datetime *d);                    /* for init 
 struct tty;
 int ntp_query(const char *server, uint64_t *epoch_us, char *err, int errmax);   /* "host[:port]"; 0 or -1 */
 int cmd_timesync(struct tty *t, int argc, char **argv);
+void time_sync_now(void);                   /* ask the server now; nothing while "time.auto" is off */
+int time_sync_state(void);                  /* TIME_SYNC_* of include/c3os_syscall.h */
+int time_server_set(const char *server);    /* "host[:port]", "" = the default; 0 or -1 */
 int cmd_ntpdate(struct tty *t, int argc, char **argv);
 int cmd_crontab(struct tty *t, int argc, char **argv);

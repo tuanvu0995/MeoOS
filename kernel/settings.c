@@ -32,6 +32,7 @@ static const struct def defs[] = {
     { "ui.gpu_desktop",       S_BOOL, 1, 0, 1,  NULL },       /* the composer at boot (kernel/gpudesktop.c); on by default */
     { "menubar.clock24",      S_BOOL, 1, 0, 1,  NULL },
     { "time.zone",            S_STR,  0, 0, 0,  TIME_ZONE_DEFAULT },   /* as /etc/timezone: a zone name or a fixed offset */
+    { "time.auto",            S_BOOL, 1, 0, 1,  NULL },       /* set the clock from the time server (net/ntp.c) */
     { "time.city",            S_STR,  0, 0, 0,  "" },         /* which city of that zone was chosen (System Settings) */
     { "input.method",         S_STR,  0, 0, 0,  "en" },       /* id of the active input method (include/inputmethod.h) */
     { "trash.autoclean",      S_BOOL, 1, 0, 1,  NULL },       /* remove items from the Trash after 30 days (docs/trash.md) */
@@ -117,6 +118,7 @@ static void apply_side_effects(const char *key)
             time_zone_reload();
         }
     }
+    if (!strcmp(key, "time.auto")) time_sync_now();
     if (!strcmp(key, "cpu.idle")) cpu_idle_setting();
 }
 
@@ -309,6 +311,7 @@ void settings_reset(void)
     if (gui_wake) gui_wake();
     vfs_remove(SCONF);
     apply_side_effects("time.zone");
+    apply_side_effects("time.auto");
 }
 
 int settings_list(int index, char *key, int max)
