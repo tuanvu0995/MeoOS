@@ -125,6 +125,12 @@ def run(vm):
     time.sleep(1.5)
     check("and its window goes", not vm.has_text("Kept in KeyApp"))
 
+    mark = vm.mark()
+    vm.key("t")
+    vm.expect(r"webpw ask 0[\s\S]*webpw ask -1", 30, mark=mark, what="one press, one save")
+    check("one key press asks for one save", True)
+    time.sleep(1.5)
+
     line(vm, "Cancel ends without a password", lambda: (vm.key("f"), dialog(vm), vm.click_text("Cancel")), ended,
          "webpw end 0 take=-2 account=[] secret=[] again=-2")
     time.sleep(1)
@@ -142,6 +148,17 @@ def run(vm):
     dialog(vm)
     check("and the password is asked again", vm.has_text("Login password"))
     vm.key("esc")
+    time.sleep(1)
+
+    vm.key("u")
+    dialog(vm)
+    vm.type(PASSWORD)
+    vm.key("ret")
+    vm.wait_text("Update password?", timeout=90)
+    check("a save that replaces a password asks first, also after unlocking", True)
+    time.sleep(1)
+    line(vm, "and saves when told", lambda: vm.click_text("Save"), ended,
+         "webpw end 1 take=0 account=[sam] secret=[] again=-2")
     time.sleep(1)
 
     keyapp_window(vm)

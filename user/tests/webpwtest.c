@@ -5,7 +5,7 @@
  * signed by the vendor, because only such a program may ask.
  * Typed:  s  save sam / hunter2       u  save a new password for sam     f  fill, any account
  *         o  fill for the http origin x  a bad origin                    l  fill 1.5 s after the key press
- *         c  save, then take the question back */
+ *         c  save, then take the question back          t  two saves from one key press */
 #include "c3os.h"
 #include "c3sys.h"
 #include "win.h"
@@ -53,6 +53,10 @@ int main(void)
         if (ev.ch == 'l') {
             sleep_ms(1500);
             request(id, KEYAPP_FILL, SITE, "", "");
+        }
+        if (ev.ch == 't') {
+            keyapp_cancel(id, request(id, KEYAPP_SAVE, SITE, "kim", "pw"));
+            request(id, KEYAPP_SAVE, SITE, "kim", "pw");
         }
         if (ev.ch == 'c') {
             int r = request(id, KEYAPP_SAVE, SITE, "kim", "pw");

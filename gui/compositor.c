@@ -188,6 +188,7 @@ struct win {
     bool restore_due;               /* no memory for its old size yet (fullscreen_leave) */
     int full_x, full_y, full_w, full_h;     /* or at this place with this client size */
     struct fs_press press;          /* the last real key press or click it got */
+    uint32_t save_press;            /* press.ms of the one that already let a password save be asked */
     int rx, ry, rw, rh;             /* position and client size to restore after maximizing */
     uint32_t *old_px;               /* pixels before a resize, freed when the owner has fetched the new ones */
     size_t old_bytes;
@@ -1943,7 +1944,7 @@ static bool gesture(int id)
 bool win_handoff_gesture(void) { return gesture(0); }
 
 /* A key or button press in `id`, the focused window, within `ms`, used or not: for a question that gives the
- * app nothing back (saving a web password, which comes when the next page has loaded) */
+ * app nothing back (saving a web password, which comes when the next page has loaded). One press, one question. */
 bool win_recent_press(int id, uint32_t ms)
 {
     const struct task *me = current_task->app ? &tasks[current_task->app] : current_task;
@@ -1951,7 +1952,8 @@ bool win_recent_press(int id, uint32_t ms)
     struct win *w = by_id(focus_id);
     bool ok = w && w->id == id && !w->over && !has_over(id) && !is_bottom(w) && w->owner == me->id &&
               w->owner_serial == me->serial && !w->trusted && session_state() == SESSION_ACTIVE && !session_shield() &&
-              !system_prompt() && w->press.ms && millis() - w->press.ms <= ms;
+              !system_prompt() && w->press.ms && w->press.ms != w->save_press && millis() - w->press.ms <= ms;
+    if (ok) w->save_press = w->press.ms;
     unlock_and_wake();
     return ok;
 }
