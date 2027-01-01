@@ -11,14 +11,15 @@
 
 Built and **not run on it**: the register dump of `G1` (`IGD_DUMP=1`), as far as recorded here, and the USB Ethernet
 driver of `M0` item 3 (QEMU only). `W1` and `W4` were planned before the Wi-Fi service landed and are **done** in
-`main`. Everything else below is **Planned**: the Gen8 render side and Mesa (`G2b`–`G5`), the built-in keyboard and
-trackpad (`P2`) and the remaining items of `M0`, `P1` and `P3`. The MT7601U driver (`drivers/usb/usb_mt7601u*.c`,
+`main`. Built and **not run on it** either: the backlight of `G2b`, and the Fn key and multitouch mode of the built-in
+keyboard and trackpad (`P2`; in their boot protocol the two work on the machine). Everything else below is
+**Planned**: RC6, the Gen8 render side and Mesa (`G3`–`G5`) and the remaining items of `M0`, `P1` and `P3`. The MT7601U driver (`drivers/usb/usb_mt7601u*.c`,
 host-MAC) still receives nothing.
 
 **Purpose.** Self-contained engineering specification for AI agents (and contributors) to bring MeoOS up natively on
 an **Apple MacBook Pro 13-inch, Early 2015 (`MacBookPro12,1`)**, covering boot verification, Wi-Fi (`BCM43602`
 FullMAC), 2D Retina display & 3D Vulkan GPU (`Intel Iris Graphics 6100`, Broadwell Gen8), built-in keyboard & Force
-Touch trackpad (Apple SPI), Bluetooth, and Cirrus Logic HDA sound.
+Touch trackpad (Apple USB), Bluetooth, and Cirrus Logic HDA sound.
 
 ---
 
@@ -32,7 +33,7 @@ Touch trackpad (Apple SPI), Bluetooth, and Cirrus Logic HDA sound.
 | Retina Screen & GPU | **Intel Iris Graphics 6100** (Broadwell GT3, **Gen8**, 48 EUs, 128 MB eDRAM), 13.3" eDP **2560x1600** @ 60 Hz | PCI `00:02.0`, `8086:162B` (siblings: `1616`, `161E`, `1626`) | EFI GOP works (`bootfb.c`); `drivers/intel/` has Gen12 `4C8B` and a display-only `intel_gen8` for `162B`; `gpudesktop.c` is on by default (`a6b192ac4`) | `G1`–`G5` |
 | Wi-Fi | **Broadcom BCM43602** 802.11ac 3x3 **FullMAC** PCIe (`brcmfmac`) | PCI `03:00.0`, `14E4:43BA` (subvendor `106B:0133`) | `lib/wifi/` + Wi-Fi service `kernel/wifi.c` (`WIFI_FULLMAC` in `include/wifi_drv.h`), in the kernel; `drivers/wifi/bwfm*.c` (module `bwfm`) | `W2`–`W3` |
 | Bluetooth | Broadcom BCM20703A1 (Apple USB internal hub / xHCI port) | USB `05AC:8290` (vendor class `FF/01/01`) | `drivers/usb/usb_bt.c` already matches `05AC` `FF/01/01` and boots from ROM! | `P1` |
-| Internal Keyboard & Trackpad | Apple SPI Keyboard + Force Touch Trackpad behind Wildcat Point-LP GSPI (`8086:9CE6` / ACPI `APP000D`) | LPSS SPI DMA/PIO controller, CS 0, Apple SPI HID framing (`256`-byte packets) | None (requires external USB mouse/keyboard until built) | `P2` |
+| Internal Keyboard & Trackpad | Apple keyboard + Force Touch Trackpad, one USB device | USB `05AC:0272`-`0274` (HID, xHCI) | `drivers/usb/usb_hid.c`: boot protocol works; Fn and multitouch in `usb_hid_apple.c`, not run on the machine | `P2` |
 | Audio | Wildcat Point-LP HD Audio (`8086:9CA0`, HDMI audio `8086:160C`) + **Cirrus Logic CS4208** (`1013:4208`) | PCI `00:1B.0` (`9CA0`), PCI `00:03.0` (`160C`), HDA codec CAD 0 | `drivers/hda.c`, `drivers/hda_policy.c` (`43C8`, `9CA0` & `293E` listed; CS4208 set up) | `P3` |
 | Internal SSD | Apple AHCI PCIe SSD (Samsung `S4LN053X01` / `SM0128G`..`SM0512G`) | PCI `04:00.0` class `01.06.01` (AHCI) | `drivers/storage/ahci.c` (compile-time read-only; locked by `diskscan.c` on Apple partitions) | Keep **read-only** |
 
@@ -45,7 +46,7 @@ Any AI agent implementing a stage from this document **must** obey all rules bel
 1. **Zero internal SSD writes:** Never build or run an image on this MacBook with `DISK_INTERNAL_GRANT=1` or
    `DISK_INTERNAL_ERASE=1`. Always boot from an external USB 3.0 stick (`make SOC=qemu-pc BUILD=build-<stage> pc-image`).
    `drivers/storage/ahci.c` must remain compile-time read-only so macOS and Apple's EFI partition cannot be touched.
-2. **IOMMU / VT-d gate (`iommu_translation`):** Every DMA-capable PCI driver (`bwfm`, `intel_gpu`, `hda`, `apple_spi`)
+2. **IOMMU / VT-d gate (`iommu_translation`):** Every DMA-capable PCI driver (`bwfm`, `intel_gpu`, `hda`)
    **must** check `iommu_translation(0, d->bus, d->devfn) == IOMMU_OFF` (`soc/qemu-pc/dmar.c`) before enabling bus
    mastering (`pci_set_master`) or touching DMA rings. Never bypass an active DMAR unit.
 3. **Signed driver modules & symbol exports (`MODULES=1`):**
@@ -56,7 +57,7 @@ Any AI agent implementing a stage from this document **must** obey all rules bel
    - Every PCI driver must register a `pci_set_stop(d, stop)` hook (`no sleeping, no lock`) so `poweroff`, `reboot`
      and `kexec` quiesce DMA cleanly.
 4. **Licences & firmware blobs ([AGENTS.md](../AGENTS.md) rule 3):**
-   - **Never copy GPL-only code** (no Linux `drivers/net/wireless/broadcom/` GPL files, no GPL `applespi.c`).
+   - **Never copy GPL-only code** (no Linux `drivers/net/wireless/broadcom/` GPL files).
      Linux `sound/pci/hda/patch_cirrus.c` is GPL-2.0-or-later: none of its code is copied either, only the CS4208's
      register values are restated in `drivers/hda_out.c` ([NOTICE.md](../NOTICE.md)).
    - **Broadcom `BCM43602` (`bwfm`):** write from **OpenBSD `sys/dev/pci/if_bwfm_pci.c`, `sys/dev/ic/bwfm.c`,
@@ -65,7 +66,9 @@ Any AI agent implementing a stage from this document **must** obey all rules bel
    - **Intel Gen8 GPU (`intel_gpu`):** write from Intel's public **Broadwell Programmer's Reference Manuals (2014–2015)**
      (`[BDW]`) and MIT-licensed files of Mesa (`src/intel/vulkan_hasvk`) or MIT-header files of Linux i915
      (`i915_reg.h`, `gt/intel_gt_regs.h`), updating `NOTICE.md` and `docs/third-party-notes.md`.
-   - **Apple SPI input (`apple_spi`):** write from clean protocol specs or BSD/ISC-licensed OpenBSD `sys/dev/acpi/aplspi.c` / `aplkbd.c` / `aplms.c` (**ISC licence**!), recording notices in `NOTICE.md`.
+   - **Apple keyboard and trackpad:** Linux `drivers/hid/hid-apple.c` and `drivers/input/mouse/bcm5974.c` are
+     GPL-2.0-or-later, which AGPL-3.0-or-later can be combined with; what is taken from them is recorded in
+     [NOTICE.md](../NOTICE.md).
    - **No binary firmware in git:** `brcmfmac43602-pcie.bin` is placed by the user on the USB stick's SenFS data
      partition at `/data/firmware/brcm/brcmfmac43602-pcie.bin`. Without it, `bwfm` logs one clear line and declines the
      device cleanly.
@@ -100,7 +103,7 @@ flowchart TD
     end
     subgraph laptop["Track P: MacBook Peripherals (BT, Keyboard/Trackpad, Audio)"]
         P1["P1: Internal Apple Bluetooth (05AC:8290) verify & HID pairing"]
-        P2["P2: Internal Apple SPI Keyboard & Force Touch Trackpad (ISC)"]
+        P2["P2: Internal Apple USB keyboard and trackpad"]
         P3["P3: Broadwell HDA (8086:9CA0) + Cirrus CS4208 analog audio"]
     end
     M0 --> W1
@@ -389,7 +392,7 @@ the `intel_gen8` module), and nothing changes on `4C8B`.
    a `gpurc6` shell command that prints the residency counter twice, 5 s apart, while the desktop is idle: it must
    grow; battery drain at idle desktop (`ioreg`-free: read the battery's `BAT0` rate through ACPI, or compare 30 min
    runs) is compared with RC6 off.
-2. **eDP backlight — built (branch `feat/backlight-gen8`), not run on the MacBook.** The panel's backlight is a PWM
+2. **eDP backlight — built, not run on the MacBook.** The panel's backlight is a PWM
    in the PCH (Wildcat Point LP, which i915 drives as Lynx Point): `BLC_PWM_PCH_CTL1` (`0xC8250`: enable bit 31,
    override bit 30, active low bit 29) and `BLC_PWM_PCH_CTL2` (`0xC8254`, period in the upper 16 bits, duty in the
    lower 16). While the CPU PWM is on (`BLC_PWM_CPU_CTL2` `0x48250` bit 31) and the override bit off, the PCH takes
@@ -467,9 +470,11 @@ self-contained without external USB dongles:
   SPI (that came with the 2016 models). Linux drives it with `hid-apple.c` and `bcm5974.c` ("wellspring 9").
 - `drivers/usb/usb_hid.c` with `drivers/usb/usb_hid_apple.c`: the keyboard in report protocol for the Fn key, mapped as
   macOS does (F1/F2 brightness in 6 % steps through `display_brightness()`, F7-F9 media, F10-F12 mute and volume as
-  the `volume` command sets them, Fn+F-key the plain key, F3-F6 plain keys); the trackpad switched to its multitouch
-  mode: pointer, click, right click with two fingers, two-finger scroll, tap to click. No three-finger gestures, no
-  horizontal scroll, no palm rejection.
+  the `volume` command sets them, Fn+F-key the plain key, F3-F6 plain keys, `keyboard.fn_keys` for the other way
+  round); the trackpad switched to its multitouch mode: pointer with its own acceleration, click, right click with two
+  fingers, two-finger scroll with momentum, tap to click, three-finger swipes between windows, a resting thumb
+  ignored ([pointer.md](pointer.md#trackpads)). No horizontal scroll, pinch or rotate. Tested in QEMU with a pretend
+  device (`tests/cases/56_apple_usb.py`); whether the machine's reports match is not yet known.
 - In the boot log: `[apple-kbd] report protocol, Fn at bit ...` and `[bcm5974] wellspring mode on, 16 fingers max`;
   a failure names its reason and leaves the boot keyboard or mouse.
 
@@ -487,7 +492,7 @@ self-contained without external USB dongles:
 - [ ] No personal names, MAC addresses, serial numbers, IP addresses or raw `ggtt.bin` dumps in files or commit messages
       ([AGENTS.md](../AGENTS.md) rule 2).
 - [ ] `NOTICE.md` and `docs/third-party-notes.md` updated in the same commit for any OpenBSD ISC (`bwfm`, `aplspi`) or
-      MIT (`i915`, Mesa `intel_hasvk`) references.
+      MIT (`i915`, Mesa `intel_hasvk`) or GPL-2.0-or-later (`hid-apple.c`, `bcm5974.c`) references.
 - [ ] Host unit tests (`make -C tests/host`) and full builds (`SOC=qemu-virt` and `SOC=qemu-pc`, with and without
       `MODULES=1`) pass with zero warnings.
 - [ ] Matching live docs (`wifi.md`, `adding-an-intel-gpu.md`, `intel-gpu-design.md`, `intel-render-design.md`,

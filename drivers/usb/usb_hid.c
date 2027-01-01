@@ -24,6 +24,7 @@ struct hid {
     struct apple_fn fn;
     bool     wellspring;        /* an Apple trackpad in multitouch mode */
     struct bcm5974_pad pad;
+    struct trackpad_touch touch;        /* what was sent last */
 };
 
 static struct hid *hids[MAX_HID];
@@ -37,6 +38,14 @@ static bool usb_hid_listening(uint32_t *last)
     for (int k = 0; k < MAX_HID; k++)
         if (hids[k] && !hids[k]->given_up) return true;
     return false;
+}
+
+/* What is attached and listened to (hidinput.h): by is 1 or -1 */
+static void present(const struct hid *h, int by)
+{
+    if (h->kind == 1) hidinput_keyboards_change(by);
+    if (h->layout.nkeys) hidinput_apple_keyboards_change(by);
+    if (h->wellspring) hidinput_trackpads_change(by);
 }
 
 static uint16_t fn_map(void *arg, uint8_t usage, uint16_t key, bool down) { return apple_fn_key(arg, usage, key, down); }
@@ -53,19 +62,19 @@ static void apple_keyboard(struct hid *h, uint32_t n)
     bool fn;
     if (!apple_kbd_report(&h->layout, h->buf, n, boot, &fn)) return;
     h->fn.fn = fn;
+    h->fn.fkeys = hidinput_fn_keys();
     keyboard(h, boot);
 }
 
 static void trackpad(struct hid *h, uint32_t n)
 {
-    struct bcm5974_finger f[2];
-    struct bcm5974_move m;
+    struct bcm5974_finger f[BCM5974_PAD_FINGERS];
+    struct trackpad_touch m;
     bool pressed;
-    int fingers = bcm5974_fingers(h->buf, n, f, 2, &pressed);
+    int fingers = bcm5974_fingers(h->buf, n, f, BCM5974_PAD_FINGERS, &pressed);
     if (fingers < 0) return;
     bcm5974_step(&h->pad, f, fingers, pressed, ticks, &m);
-    if (m.tap) { hidinput_mouse(&h->last[0], 1, 0, 0, 0); hidinput_mouse(&h->last[0], 0, 0, 0, 0); }
-    hidinput_mouse(&h->last[0], m.buttons, m.dx, m.dy, m.wheel);
+    hidinput_trackpad(&h->touch, &m);
 }
 
 static void mouse(struct hid *h, const uint8_t *r, uint32_t n)
@@ -176,7 +185,7 @@ static void *usb_hid_attach(struct usb_dev *d, const struct usb_iface *i)
     if (usb_intr_start(d, h->ep, h->buf, h->len, report, h) != USB_OK) { usb_buf_release(d, h->buf); kfree(h); return NULL; }
     hids[slot] = h;
     last_report = ticks;
-    if (h->kind == 1) hidinput_keyboards_change(1);
+    present(h, 1);
     kprintf("[usb] port %s: %s\n", d->path, h->kind == 1 ? "keyboard" : "mouse");
     return h;
 }
@@ -186,6 +195,7 @@ static void release_all(struct hid *h)
 {
     static const uint8_t none[8];
     if (h->kind == 1) keyboard(h, none);
+    else if (h->wellspring) hidinput_trackpad(&h->touch, &(struct trackpad_touch){ 0 });
     else mouse(h, none, 3);
 }
 
@@ -194,7 +204,7 @@ static void usb_hid_detach(void *priv)
     struct hid *h = priv;
     for (int k = 0; k < MAX_HID; k++) if (hids[k] == h) hids[k] = NULL;
     release_all(h);
-    if (h->kind == 1 && !h->given_up) hidinput_keyboards_change(-1);
+    if (!h->given_up) present(h, -1);
     usb_buf_release(h->dev, h->buf);
     kfree(h);
 }
@@ -210,7 +220,7 @@ static void usb_hid_service(void)
             kprintf("[usb] port %s: %s stopped answering\n", h->dev->path, h->kind == 1 ? "keyboard" : "mouse");
             release_all(h);
             h->given_up = true;
-            if (h->kind == 1) hidinput_keyboards_change(-1);
+            present(h, -1);
             continue;
         }
         usb_clear_halt(h->dev, h->ep);

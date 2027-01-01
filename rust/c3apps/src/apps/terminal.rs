@@ -165,6 +165,8 @@ struct Session {
     vt: Vt,
     /// Lines the view is scrolled back (0 = the live screen).
     view: usize,
+    /// Trackpad scrolling not yet a whole line, in pixels.
+    scroll_rem: i32,
     /// Selected text, from where the mouse went down to where it is (either order).
     sel: Option<(Point, Point)>,
     /// Keys the session has not taken yet (its key buffer is small; a paste can be large).
@@ -178,7 +180,7 @@ impl Session {
     /// A new shell on a grid of that size; None when no pty is free.
     fn open(cols: usize, rows: usize, number: usize) -> Option<Session> {
         let pty = Pty::open()?;
-        Some(Session { pty, vt: Vt::new(cols, rows, SCROLLBACK), view: 0, sel: None, pending: Vec::new(), sent: false, number })
+        Some(Session { pty, vt: Vt::new(cols, rows, SCROLLBACK), view: 0, scroll_rem: 0, sel: None, pending: Vec::new(), sent: false, number })
     }
 
     /// Start the shell, in `dir` if there is one, else in the home folder.
@@ -661,10 +663,17 @@ impl Term {
 
     /// The mouse wheel: through the scrollback on the main screen. The alternate screen has none, so
     /// there the wheel moves the program's own view, as arrow keys.
-    fn wheel(&mut self, lines: i32) {
+    /// `steps` of a wheel, positive = up; `px`: the same in pixels when it is a trackpad's, else 0.
+    fn wheel(&mut self, steps: i32, px: i32) {
         if !self.vt.on_alt {
-            return self.scroll_view(lines * 3);
+            if px == 0 {
+                return self.scroll_view(steps * 3);
+            }
+            let total = self.scroll_rem + px;
+            self.scroll_rem = total % CH as i32;
+            return self.scroll_view(total / CH as i32);
         }
+        let lines = steps;
         for _ in 0..lines.unsigned_abs().min(8) * 3 {
             self.cursor_key(if lines > 0 { b'A' } else { b'B' }, 0);
         }
@@ -997,7 +1006,7 @@ pub fn main(args: Vec<String>) {
                     }
                 }
                 EV_KEY if ev.down != 0 => t.key(&ev),
-                EV_SCROLL => t.wheel(ev.y),
+                EV_SCROLL => t.wheel(ev.y, ev.x),
                 EV_MOVE | EV_DOWN | EV_UP => t.mouse(&ev),
                 EV_FOCUS => {
                     t.bar_hot = false;

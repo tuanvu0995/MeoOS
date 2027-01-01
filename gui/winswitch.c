@@ -78,7 +78,7 @@ void winswitch_start(enum switcher_step step, unsigned mods, bool injected)
         if (i > st.newest && winswitch_host_window(i, &w)) st.newest = i;
     if (!st.newest) return;
     st.sel = mru_step(winswitch_host_current(), step);
-    st.chord = mods & WIN_MOD_LEADER ? WIN_MOD_LEADER : WIN_MOD_CTRL | WIN_MOD_ALT;
+    st.chord = !mods ? 0 : mods & WIN_MOD_LEADER ? WIN_MOD_LEADER : WIN_MOD_CTRL | WIN_MOD_ALT;
     st.injected = injected;
     st.no_panel = false;
     st.open_at = (uint32_t)(platform_time_us() / 1000) + WINSWITCH_DELAY_MS;

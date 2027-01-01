@@ -50,6 +50,9 @@ stateDiagram-v2
     Panel --> Closed: let go, Enter, click (switch); Esc; lock or prompt
 ```
 
+On a multitouch trackpad ([pointer.md](pointer.md#trackpads)) three fingers up open the panel, which then stays
+until a click, Enter or Esc, three fingers down close it, and three fingers left or right choose.
+
 ## The panel
 
 It does not know what a window is: the caller gives it an

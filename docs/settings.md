@@ -11,6 +11,8 @@ counter that changes on every change, so apps and the display server notice at o
 | `ui.accent` | 0-6 | accent color (pink, blue, teal, green, yellow, red, graphite): menu highlight, buttons, focus |
 | `ui.wallpaper` | 0-4 | no effect and offered nowhere; the desktop uses `desktop.wallpaper` |
 | `keyboard.leader_alt` | bool, off | Alt is the Leader key and the logo key is Alt ([text-input.md](text-input.md#global-shortcuts)) |
+| `keyboard.fn_keys` | bool, off | an Apple keyboard's F1-F12 are plain function keys and Fn gives brightness, media and sound; off, the other way round ([usb.md](usb.md)) |
+| `trackpad.speed`, `trackpad.natural_scroll`, `trackpad.tap` | 25-400, bool on, bool on | multitouch trackpads ([pointer.md](pointer.md#trackpads)) |
 | `fs.writeback` | bool, default off | `write()` is kept in memory for a while ([vfs-and-senfs.md](kernel/vfs-and-senfs.md#write-back-the-caches-side)) |
 | `fs.writeback.off` | string, default empty | mount points whose volumes do not do that, `:` between them |
 | `cpu.idle` | `auto` (default), `deep`, `light` | how idle cores wait: deep idle where tried, always, or never ([cpu-power.md](cpu-power.md#deep-idle-and-cpuidle)) |

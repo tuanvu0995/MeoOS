@@ -7,6 +7,7 @@
 #include "uitheme.h"
 #include "hal.h"
 #include "pointer.h"
+#include "trackpad.h"
 #include "audio.h"
 #include "cpupower.h"
 
@@ -45,6 +46,10 @@ static const struct def defs[] = {
     { PTR_KEY_DOUBLE_MS,      S_INT,  PTR_DOUBLE_DEF, PTR_DOUBLE_MIN, PTR_DOUBLE_MAX, NULL },   /* milliseconds */
     { PTR_KEY_NATURAL,        S_BOOL, 0, 0, 1,  NULL },
     { PTR_KEY_SWAP,           S_BOOL, 0, 0, 1,  NULL },
+    { "keyboard.fn_keys",     S_BOOL, 0, 0, 1,  NULL },       /* Apple keyboards: F1-F12 are plain without Fn */
+    { TRACKPAD_KEY_SPEED,     S_INT,  TRACKPAD_SPEED_DEF, TRACKPAD_SPEED_MIN, TRACKPAD_SPEED_MAX, NULL },   /* percent */
+    { TRACKPAD_KEY_NATURAL,   S_BOOL, 1, 0, 1,  NULL },
+    { TRACKPAD_KEY_TAP,       S_BOOL, 1, 0, 1,  NULL },
 #ifdef CONFIG_AUDIO                                           /* read by audio/audio.c (docs/audio-design.md) */
     { "sound.output.volume",  S_INT,  AUDIO_DEFAULT_VOLUME, 0, 100, NULL },
     { "sound.output.mute",    S_BOOL, 0, 0, 1,  NULL },

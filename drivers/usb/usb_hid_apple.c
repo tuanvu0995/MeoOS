@@ -132,7 +132,7 @@ uint16_t apple_fn_key(struct apple_fn *s, uint8_t usage, uint16_t key, bool down
         *b &= (uint8_t)~bit;
         return was ? o : key;
     }
-    if (!o || fkey(key) == s->fn) return key;       /* F-keys change without Fn, the others with it */
+    if (!o || (fkey(key) ? s->fn != s->fkeys : !s->fn)) return key;  /* F-keys change without Fn (fkeys: with it), the others with it */
     *b |= bit;
     return o;
 }
@@ -167,54 +167,84 @@ int bcm5974_fingers(const uint8_t *r, unsigned n, struct bcm5974_finger *f, int 
     return got;
 }
 
-#define UNITS_PER_COUNT     5       /* pad units per mouse count (the pad is about 10000 units wide) */
-#define UNITS_PER_LINE      120     /* two fingers: pad units per wheel step */
-#define TAP_MS              180     /* a tap is shorter */
-#define TAP_UNITS           120     /* and moves less */
+#define TAP_MS          180         /* a tap is shorter */
+#define TAP2_MS         250         /* with two fingers, which do not leave at once */
+#define TAP_UNITS       150         /* and moves less */
+#define CLICK_SLOP       80         /* pressing the pad rolls the finger: this much movement does not move the pointer */
+#define THUMB_Y        5300         /* the near edge of the pad */
+#define THUMB_GAP      1500         /* a thumb lies this far below every other finger */
+#define SWIPE_UNITS    1200
 
 static int iabs(int v) { return v < 0 ? -v : v; }
 
-void bcm5974_step(struct bcm5974_pad *p, const struct bcm5974_finger *f, int n, bool pressed, uint32_t ms, struct bcm5974_move *m)
+/* The fingers of f without a resting thumb, into out; returns how many */
+static int without_thumb(const struct bcm5974_finger *f, int n, struct bcm5974_finger *out)
 {
+    int low = 0, got = 0;
+    for (int k = 1; k < n; k++) if (f[k].y > f[low].y) low = k;
+    bool thumb = n >= 2 && f[low].y > THUMB_Y;
+    for (int k = 0; k < n; k++) if (k != low && f[low].y - f[k].y < THUMB_GAP) thumb = false;
+    for (int k = 0; k < n; k++) if (!thumb || k != low) out[got++] = f[k];
+    return got;
+}
+
+static uint16_t swipe(int x, int y)
+{
+    if (iabs(x) >= iabs(y)) return iabs(x) < SWIPE_UNITS ? 0 : x > 0 ? TRACKPAD_CODE_SWIPE_RIGHT : TRACKPAD_CODE_SWIPE_LEFT;
+    return iabs(y) < SWIPE_UNITS ? 0 : y > 0 ? TRACKPAD_CODE_SWIPE_DOWN : TRACKPAD_CODE_SWIPE_UP;
+}
+
+void bcm5974_step(struct bcm5974_pad *p, const struct bcm5974_finger *all, int count, bool pressed, uint32_t ms, struct trackpad_touch *m)
+{
+    struct bcm5974_finger f[BCM5974_PAD_FINGERS];
+    int n = without_thumb(all, count > BCM5974_PAD_FINGERS ? BCM5974_PAD_FINGERS : count, f);
     memset(m, 0, sizeof(*m));
-    if (n > 2) n = 2;                               /* three fingers and more: as two */
-    if (!p->n && n) { p->touch_ms = ms; p->travel = 0; p->tap = !pressed; }
-    if (!n && p->n) {
-        m->tap = p->tap && ms - p->touch_ms <= TAP_MS && p->travel <= TAP_UNITS && !pressed;
-        p->tap = false;
+    if (!p->n && n) {                               /* a touch begins */
+        p->touch_ms = ms;
+        p->travel = p->swipe_x = p->swipe_y = 0;
+        p->tap = !pressed;
+        p->most = 0;
+        p->scrolled = p->swiped = false;
     }
-    if (n == 2) p->tap = false;
-    if (pressed && !p->pressed) { p->buttons = n == 2 ? 2 : 1; p->tap = false; }
+    if (n > p->most) p->most = (uint8_t)n;
+    if (!n && p->n && p->tap && !pressed && p->most <= 2 && p->travel <= TAP_UNITS
+        && ms - p->touch_ms <= (p->most == 2 ? TAP2_MS : TAP_MS))
+        m->gesture = p->most == 2 ? TRACKPAD_CODE_TAP2 : TRACKPAD_CODE_TAP;
+    if (pressed && !p->pressed) { p->buttons = n == 2 ? 2 : 1; p->slop = 0; p->tap = false; }
     if (!pressed) p->buttons = 0;
     p->pressed = pressed;
     m->buttons = p->buttons;
-    if (n && n == p->n) {                           /* the same fingers as before: they moved */
-        int dx = f[0].x - p->last[0].x, dy = f[0].y - p->last[0].y;
-        if (n == 2) {
-            int dx1 = f[1].x - p->last[1].x, dy1 = f[1].y - p->last[1].y;
-            if (pressed) {                          /* one finger clicks, the other drags */
-                if (iabs(dx1) + iabs(dy1) > iabs(dx) + iabs(dy)) { dx = dx1; dy = dy1; }
-            } else {
-                dx = (dx + dx1) / 2;
-                dy = (dy + dy1) / 2;
+    m->touch = n > 0;
+    m->scrolling = n == 2 && !pressed && p->most == 2;
+    if (n && n == p->n && count == p->count) {      /* the same fingers as before: they moved */
+        int dx = 0, dy = 0, far = 0;
+        if (pressed) {                              /* one finger clicks, another drags: the one that moves */
+            for (int k = 0; k < n; k++) {
+                int x = f[k].x - p->last[k].x, y = f[k].y - p->last[k].y;
+                if (iabs(x) + iabs(y) > far) { far = iabs(x) + iabs(y); dx = x; dy = y; }
             }
+        } else {
+            for (int k = 0; k < n; k++) { dx += f[k].x - p->last[k].x; dy += f[k].y - p->last[k].y; }
+            dx /= n;
+            dy /= n;
         }
         p->travel += iabs(dx) + iabs(dy);
-        if (n == 1 || pressed) {
-            p->rx += dx;
-            p->ry += dy;
-            m->dx = p->rx / UNITS_PER_COUNT;
-            m->dy = p->ry / UNITS_PER_COUNT;
-            p->rx -= m->dx * UNITS_PER_COUNT;
-            p->ry -= m->dy * UNITS_PER_COUNT;
-        } else {
-            p->rs -= dy;                            /* fingers away from the user: positive */
-            m->wheel = p->rs / UNITS_PER_LINE;
-            p->rs -= m->wheel * UNITS_PER_LINE;
+        if (pressed) {
+            if (p->slop < CLICK_SLOP) p->slop += iabs(dx) + iabs(dy);
+            else { m->dx = dx; m->dy = dy; }
+        } else if (p->most >= 3) {                  /* a swipe, once; nothing else moves until every finger has left */
+            p->swipe_x += dx;
+            p->swipe_y += dy;
+            if (!p->swiped && n >= 3 && (m->gesture = swipe(p->swipe_x, p->swipe_y))) p->swiped = true;
+        } else if (n == 2) {
+            m->scroll = -dy;
+            if (p->travel > TAP_UNITS) p->scrolled = true;
+        } else if (!p->scrolled) {
+            m->dx = dx;
+            m->dy = dy;
         }
-    } else {                                        /* fingers came or left: start from where they are */
-        p->rx = p->ry = p->rs = 0;
     }
     for (int k = 0; k < n; k++) p->last[k] = f[k];
     p->n = (uint8_t)n;
+    p->count = (uint8_t)count;
 }

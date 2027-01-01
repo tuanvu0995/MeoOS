@@ -1,6 +1,6 @@
-# Pointer and mouse settings
+# Pointer, mouse and trackpad
 
-The pointer's shapes and motion, and what the Mouse settings do and where. For anyone who changes how the pointer moves, designs the
+The pointer's shapes and motion, what the Mouse settings do and where, and what a [trackpad](#trackpads) does. For anyone who changes how the pointer moves, designs the
 Mouse page of System Settings, or adds a pointer device. Status: tested on the host and in QEMU (see
 [Tests](#tests)). The acceleration was tuned by calculation, not yet with a real mouse.
 
@@ -129,7 +129,7 @@ Rust: `settings::get_int("mouse.speed", 100)`, `settings::set_int(..)`, `setting
   range is put on the nearest edge (`ptr_abs`). QEMU's macOS window reports such positions, negative ones
   included, while a button is held and the Mac's pointer has left the window.
 - **Is there a relative pointer?** `win_pointer_info(id)` (C; `C3_win_ctl` operation 3) returns the bit
-  `WIN_PTR_RELATIVE` once a relative pointer has moved since boot. In Rust: `ui.pointer_is_relative() ->
+  `WIN_PTR_RELATIVE` once a relative pointer (not a trackpad) has moved since boot. In Rust: `ui.pointer_is_relative() ->
   bool`, cheap enough to call every frame. It is run-time state of the display server, not a setting:
   nothing is stored and nothing can set it. Nothing wakes an app when it changes; a page that is open
   sees it at its next redraw (the next event in its window, or the half-second tick of `ui::run`). A mouse
@@ -178,7 +178,8 @@ device, absolute ones included.
   wheel scrolls, at 250 the steps alternate between 2 and 3. Nothing is rounded away.
 - Natural scrolling reverses the sign first.
 - `WIN_EV_SCROLL.y` is what the app gets (positive = up). What one step means stays with the app: one row in
-  a list, three lines in a text area or in Terminal.
+  a list, three lines in a text area or in Terminal. A trackpad also sets `x`, the distance in logical pixels
+  ([Trackpads](#trackpads)).
 
 ### Buttons
 
@@ -200,6 +201,45 @@ device, absolute ones included.
   press of the primary button and stays until the next press, so a button can ask when it reports its
   click: `if ui.button("Double-click here") && ui.click_count() == 2 { .. }`.
 - An app with its own event loop reads `ev.key` of the button-down event.
+
+## Trackpads
+
+A multitouch trackpad (so far the MacBook Pro 2015's, [usb.md](usb.md)) is not treated as a mouse. Its driver
+turns fingers into what they did (`struct trackpad_touch`, `include/trackpad.h`) and the display server decides
+what that means, with the pure logic of `gui/trackpad.c`. Without the multitouch mode the pad is a boot mouse.
+
+```
+ fingers ─► drivers/usb/usb_hid_apple.c ─► hidinput_trackpad() ─► events of kind VINPUT_TRACKPAD ─► handle()
+            which fingers count, taps,      finger travel, buttons,                     speed, acceleration,
+            swipes, a resting thumb         gestures                                    direction, momentum
+```
+
+| Fingers | What happens |
+|---|---|
+| one, moving | the pointer moves; slow movement is fine, a flick across the pad crosses the screen |
+| pad pressed | left button; with two fingers on the pad the right button |
+| tap with one or two | left or right click (`trackpad.tap`) |
+| two, moving | scrolling by pixels, vertical only; it coasts on if the fingers leave while moving |
+| three or more, up | the [window switcher](window-switcher.md), which stays open |
+| three or more, down | closes the switcher; else shows the desktop |
+| three or more, left or right | the window used before, or the one used longest ago |
+
+A thumb resting at the near edge of the pad does not count. Swipes do nothing on the lock screen and while a
+system question is up. There is no horizontal scroll, pinch or rotate.
+
+| Key | Type, range | Default | Effect |
+|---|---|---|---|
+| `trackpad.speed` | int, 25-400 (percent) | 100 | pointer distance for the same finger travel |
+| `trackpad.natural_scroll` | bool | 1 | the content follows the fingers |
+| `trackpad.tap` | bool | 1 | a tap is a click |
+
+The distance scrolled also follows `mouse.scroll_speed`. System Settings has no Trackpad page yet; the keys are
+set with the `settings` command.
+
+**For apps.** `WIN_EV_SCROLL.x` is the distance in logical pixels and `y` the whole wheel steps that it has
+completed (72 pixels each, often 0). An app that only reads `y` scrolls in steps; one that reads `x` scrolls
+smoothly. c3ui's scroll areas, pickers and tab strips and Terminal read `x`. `win_pointer_info()` has
+`WIN_PTR_TRACKPAD` while such a pad is attached.
 
 ## Injected events
 
@@ -226,6 +266,12 @@ middle of the two speed sliders.
 | Double-click time | `mouse.double_click_ms` | a place to try it is missing; it would use `ui.click_count() == 2` |
 
 ## Tests
+
+Trackpads: `tools/test_trackpad.c` (curves, fractions, momentum), run by `tools/test-input.sh`;
+`tests/host/usb_hid_apple_test.c` (reports, taps, thumb, swipes, Fn); and in QEMU (amd64)
+`tests/cases/56_apple_usb.py`, which drives a pretend MacBook keyboard and trackpad over `usb-redir`
+(`tests/c3test/applefake.py`): attach, pointer, tap, typing, two-finger scroll and the switcher swipe. The
+curves have not been tuned on the machine.
 
 `tools/test-input.sh` runs `tools/test_cursor.c` (nothing changes at rest, the steps and ends of each motion,
 what counts as a shake, a wrap of the clock, scaling) and `tools/test_pointer.c`: without acceleration the defaults change nothing; motion at 25, 150 and 400 percent

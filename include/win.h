@@ -32,7 +32,7 @@ enum win_event_type {
                            MOUSE_MOVE, MOUSE_UP and SCROLL carry mods too: what is held when the event is made,
                            also a key that went down or up while another window had the focus */
     WIN_EV_MOUSE_UP,
-    WIN_EV_SCROLL,      /* y = lines, positive = up */
+    WIN_EV_SCROLL,      /* y = lines, positive = up; x = logical pixels when a trackpad scrolls, else 0 */
     WIN_EV_CLOSE,       /* the window is asked to close (the close button, or the system): call win_close().
                            key = why, WIN_CLOSE_*: only the display server sets it (docs/lifecycle.md) */
     WIN_EV_FOCUS,       /* down = 1 got focus, 0 lost it */
@@ -556,7 +556,11 @@ int win_hide_pointer(int win);
 int win_set_pointer_lock(int win, int on);
 /* What is known about the pointer devices (WIN_PTR_* bits), or -1 if the window is gone. Run-time state, not
  * a setting: it starts at 0 with every boot. Cheap; an app may ask every frame. */
-enum { WIN_PTR_RELATIVE = 1 };      /* a relative pointer (a mouse) has moved, so mouse.speed has an effect */
+enum {
+    WIN_PTR_RELATIVE = 1,           /* a relative pointer (a mouse) has moved, so mouse.speed has an effect */
+    WIN_PTR_TRACKPAD = 2,           /* a multitouch trackpad is attached (trackpad.h) */
+    WIN_PTR_APPLE_KEYBOARD = 4,     /* an Apple keyboard is attached, so keyboard.fn_keys has an effect */
+};
 int  win_pointer_info(int id);
 int  win_launch(const char *command_line);                  /* start an app as a background task, e.g. "editor /notes.txt" */
 /* Files opens at this open folder, or at the folder of this open file with the file selected (C3_show_in_files):

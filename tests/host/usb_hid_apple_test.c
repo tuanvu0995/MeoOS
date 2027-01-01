@@ -91,6 +91,13 @@ static void fn_keys(void)
     CHECK(apple_fn_key(&s, 0x3b, 60, true) == 225);
     CHECK(!(s.other[0x3a / 8] & 1 << 0x3a % 8) && !(s.other[0x2a / 8] & 1 << 0x2a % 8) && !(s.other[0x52 / 8] & 1 << 0x52 % 8));
     CHECK(s.other[0x45 / 8] & 1 << 0x45 % 8);               /* F12 still held as volume up */
+    memset(&s, 0, sizeof(s));
+    s.fkeys = true;                                         /* keyboard.fn_keys: plain F-keys without Fn */
+    CHECK(apple_fn_key(&s, 0x3a, 59, true) == 59);
+    CHECK(apple_fn_key(&s, 0x2a, 14, true) == 14);
+    s.fn = true;
+    CHECK(apple_fn_key(&s, 0x3b, 60, true) == 225);         /* Fn+F2: brightness up */
+    CHECK(apple_fn_key(&s, 0x52, 103, true) == 104);        /* the arrows as before */
 }
 
 /* Linux's struct tp_finger, 14 little-endian 16-bit fields */
@@ -144,73 +151,120 @@ static void fingers(void)
     CHECK(bcm5974_fingers(p, 60, f, 2, &pressed) < 0);
 }
 
+static struct bcm5974_pad s;
+static struct trackpad_touch m;
+
+static void step(const struct bcm5974_finger *f, int n, bool pressed, uint32_t ms) { bcm5974_step(&s, f, n, pressed, ms, &m); }
+
 static void pad(void)
 {
     SECTION("pointer");
-    struct bcm5974_pad s;
-    struct bcm5974_move m;
     memset(&s, 0, sizeof(s));
-    struct bcm5974_finger a[2] = { { 0, 0 }, { 0, 0 } };
-    bcm5974_step(&s, a, 1, false, 0, &m);                   /* touch: nothing yet */
-    CHECK(!m.dx && !m.dy && !m.wheel && !m.buttons && !m.tap);
+    struct bcm5974_finger a[1] = { { 0, 0 } };
+    step(a, 1, false, 0);                                   /* touch: nothing yet */
+    CHECK(m.touch && !m.dx && !m.dy && !m.scroll && !m.buttons && !m.gesture);
     a[0] = (struct bcm5974_finger){ 52, -23 };
-    bcm5974_step(&s, a, 1, false, 10, &m);
-    CHECK(m.dx == 10 && m.dy == -4 && !m.wheel);
-    a[0] = (struct bcm5974_finger){ 55, -25 };              /* the rest carries over */
-    bcm5974_step(&s, a, 1, false, 20, &m);
-    CHECK(m.dx == 1 && m.dy == -1);
-    bcm5974_step(&s, a, 0, false, 300, &m);                 /* long and moved: no tap */
-    CHECK(!m.tap);
+    step(a, 1, false, 10);
+    CHECK(m.dx == 52 && m.dy == -23 && !m.scroll);
+    a[0].x += 400;
+    step(a, 1, false, 20);
+    step(a, 0, false, 300);                                 /* long and moved: no tap */
+    CHECK(!m.touch && !m.gesture);
 
-    SECTION("tap");
+    SECTION("taps");
     a[0] = (struct bcm5974_finger){ 500, 500 };
-    bcm5974_step(&s, a, 1, false, 1000, &m);
+    step(a, 1, false, 1000);
     a[0].x += 20;
-    bcm5974_step(&s, a, 1, false, 1050, &m);
-    bcm5974_step(&s, a, 0, false, 1100, &m);
-    CHECK(m.tap && !m.buttons);
-    bcm5974_step(&s, a, 1, false, 2000, &m);
-    bcm5974_step(&s, a, 0, false, 2500, &m);                /* too long */
-    CHECK(!m.tap);
+    step(a, 1, false, 1050);
+    step(a, 0, false, 1100);
+    CHECK(m.gesture == TRACKPAD_CODE_TAP && !m.buttons);
+    step(a, 1, false, 2000);
+    step(a, 0, false, 2500);                                /* too long */
+    CHECK(!m.gesture);
+    struct bcm5974_finger two[2] = { { 0, 3000 }, { 800, 3000 } };
+    step(two, 1, false, 2600);                              /* one lands and leaves before the other */
+    step(two, 2, false, 2610);
+    step(two, 1, false, 2800);
+    step(two, 0, false, 2810);
+    CHECK(m.gesture == TRACKPAD_CODE_TAP2);
 
     SECTION("click");
-    bcm5974_step(&s, a, 1, false, 3000, &m);
-    bcm5974_step(&s, a, 1, true, 3050, &m);
+    step(a, 1, false, 3000);
+    step(a, 1, true, 3050);
     CHECK(m.buttons == 1);
-    a[0].x += 50;                                           /* drag */
-    bcm5974_step(&s, a, 1, true, 3100, &m);
-    CHECK(m.buttons == 1 && m.dx == 10);
-    bcm5974_step(&s, a, 1, false, 3150, &m);
+    a[0].x += 50;                                           /* the finger rolls as it presses */
+    step(a, 1, true, 3060);
+    CHECK(!m.dx);
+    a[0].x += 50;
+    step(a, 1, true, 3070);
+    a[0].x += 300;                                          /* a drag */
+    step(a, 1, true, 3100);
+    CHECK(m.buttons == 1 && m.dx == 300);
+    step(a, 1, false, 3150);
     CHECK(m.buttons == 0);
-    bcm5974_step(&s, a, 0, false, 3160, &m);
-    CHECK(!m.tap);                                          /* it clicked: no tap */
+    step(a, 0, false, 3160);
+    CHECK(!m.gesture);                                      /* it clicked: no tap */
 
     SECTION("two fingers");
     struct bcm5974_finger b[2] = { { 0, 3000 }, { 800, 3000 } };
-    bcm5974_step(&s, b, 2, false, 4000, &m);
+    step(b, 2, false, 4000);
+    CHECK(m.scrolling && !m.scroll);
     b[0].y -= 250; b[1].y -= 250;                           /* away from the user */
-    bcm5974_step(&s, b, 2, false, 4010, &m);
-    CHECK(m.wheel == 2 && !m.dx && !m.dy);
+    step(b, 2, false, 4010);
+    CHECK(m.scrolling && m.scroll == 250 && !m.dx && !m.dy);
     b[0].y += 130; b[1].y += 130;
-    bcm5974_step(&s, b, 2, false, 4020, &m);
-    CHECK(m.wheel == -1);
-    bcm5974_step(&s, b, 2, true, 4030, &m);                 /* click with two: right */
-    CHECK(m.buttons == 2);
-    bcm5974_step(&s, b, 2, false, 4040, &m);
-    bcm5974_step(&s, b, 0, false, 4050, &m);
-    CHECK(!m.tap && !m.buttons);
+    step(b, 2, false, 4020);
+    CHECK(m.scroll == -130);
+    step(b + 1, 1, false, 4030);                            /* one leaves: the scrolling ends */
+    CHECK(!m.scrolling && m.touch);
+    b[1].x += 100;
+    step(b + 1, 1, false, 4040);                            /* and the one left moves nothing */
+    CHECK(!m.dx && !m.dy);
+    step(b, 2, true, 4050);                                 /* click with two: right */
+    CHECK(m.buttons == 2 && !m.scrolling);
+    step(b, 2, false, 4060);
+    step(b, 0, false, 4070);
+    CHECK(!m.gesture && !m.buttons);
 
-    SECTION("thumb clicks, finger drags");
-    struct bcm5974_finger t[2] = { { 0, 6000 }, { 0, 0 } };
-    bcm5974_step(&s, t, 1, false, 5000, &m);
-    bcm5974_step(&s, t, 1, true, 5010, &m);
+    SECTION("a resting thumb");
+    struct bcm5974_finger t[2] = { { 0, 6000 }, { 1000, 2000 } };
+    step(t, 1, false, 5000);                                /* the thumb */
+    step(t, 2, false, 5010);                                /* a finger comes: no jump from one to the other */
+    CHECK(!m.dx && !m.dy && !m.scroll && !m.scrolling);
+    t[1].x += 100;
+    step(t, 2, false, 5020);
+    CHECK(m.dx == 100 && !m.scroll);
+    step(t, 2, true, 5030);                                 /* the thumb presses: left */
     CHECK(m.buttons == 1);
-    t[1] = (struct bcm5974_finger){ 1000, 2000 };
-    bcm5974_step(&s, t, 2, true, 5020, &m);                 /* a second finger comes */
-    CHECK(m.buttons == 1 && !m.dx);
-    t[1].x += 100; t[0].x += 5;
-    bcm5974_step(&s, t, 2, true, 5030, &m);
-    CHECK(m.buttons == 1 && m.dx == 20 && !m.wheel);
+    step(t, 0, false, 5040);
+    struct bcm5974_finger c[2] = { { 0, 6000 }, { 900, 5800 } };    /* both at the near edge: two fingers */
+    step(c, 2, true, 6000);
+    CHECK(m.buttons == 2);
+    step(c, 0, false, 6010);
+
+    SECTION("swipes");
+    static const struct { int x, y; uint16_t gesture; } way[] = {
+        { -500, 40, TRACKPAD_CODE_SWIPE_LEFT }, { 500, 40, TRACKPAD_CODE_SWIPE_RIGHT },
+        { 40, -500, TRACKPAD_CODE_SWIPE_UP }, { 40, 500, TRACKPAD_CODE_SWIPE_DOWN },
+    };
+    for (unsigned w = 0; w < sizeof(way) / sizeof(way[0]); w++) {
+        struct bcm5974_finger f[3] = { { -900, 3000 }, { 0, 3000 }, { 900, 3000 } };
+        int made = 0;
+        uint16_t got = 0;
+        for (int i = 0; i < 6; i++) {
+            step(f, 3, false, 7000 + 1000 * w + 10 * i);
+            if (m.gesture) { made++; got = m.gesture; }
+            CHECK(!m.dx && !m.dy && !m.scroll && !m.scrolling);
+            for (int k = 0; k < 3; k++) { f[k].x += way[w].x; f[k].y += way[w].y; }
+        }
+        CHECK(made == 1 && got == way[w].gesture);
+        step(f, 2, false, 7070 + 1000 * w);                 /* fingers leaving one by one do nothing */
+        f[0].y -= 300; f[1].y -= 300;
+        step(f, 2, false, 7080 + 1000 * w);
+        CHECK(!m.scroll && !m.scrolling && !m.dx);
+        step(f, 0, false, 7090 + 1000 * w);
+        CHECK(!m.gesture);
+    }
 }
 
 int main(void)
