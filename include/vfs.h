@@ -205,6 +205,8 @@ void vfs_close_owner(int task_id);
 int64_t vfs_seek(int fd, int64_t off, int whence);
 int  vfs_fstat(int fd, struct vstat *st);
 int  vfs_fstat_ino(int fd, struct vstat *st, uint64_t *ino);
+/* The number of a device file (devfile.h) whose 'ino' a stat call of this file system gave; 0: it has none */
+uint32_t vfs_device_number(uint64_t ino);
 /* The folders of installed code, which no sandboxed app can write into: /data/apps, /lib and /usr/lib.
  * vfs_code_path(): does this resolved path (vfs_resolve) lie in one? vfs_code_file(): was this descriptor's file
  * in one when it was opened? */

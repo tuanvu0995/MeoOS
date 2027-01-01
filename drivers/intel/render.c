@@ -431,7 +431,7 @@ const struct gpu_driver *igd_render_driver(const struct igd_mem *m, const struct
         .name = "i915", .major = 1, .features = GPU_FEATURE_SYNCOBJ | GPU_FEATURE_PRIME,
         .max_file_bytes = half > DEFAULT_LIMIT ? half : DEFAULT_LIMIT,
         .ready = ready, .open = render_open, .close = render_close, .get_cap = get_cap, .ioctl = render_ioctl,
-        .bo_free = bo_free, .bo_page = bo_page,
+        .bo_free = bo_free, .bo_page = bo_page, .pci = info->pci,
     };
     return &driver;
 }

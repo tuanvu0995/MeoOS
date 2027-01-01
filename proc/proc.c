@@ -310,7 +310,7 @@ void procs_init(void)
     sysimg_release();                   /* before any process: the disk is there by now */
     syspage_init();
     syscall_init();
-    devfile_register("tty", &devtty_ops, NULL, 0);
+    devfile_register("tty", &devtty_ops, NULL, 0, DEV_NUMBER(5, 0));
     composer_init();
     uint32_t total, free_kb;
     page_stats(&total, &free_kb);

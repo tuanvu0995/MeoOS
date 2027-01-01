@@ -26,8 +26,10 @@
 #include "gpu_abi.h"
 #include "kmod.h"
 #include "c3os_syscall.h"
+#include "pci.h"
 
-#define GPU_FILES           8               /* open files, system-wide */
+#define GPU_FILES           32              /* open files, system-wide */
+#define GPU_FILES_EACH      16              /* of one process: it cannot take them all */
 #define GPU_MAP_DEFAULT     (192u << 20)    /* bytes of mappable buffers per file, unless the driver says */
 #define GPU_PENDING         8               /* submissions per file not yet signalled */
 #define GPU_LINGER          8               /* closed files of one process that still pay for buffers */
@@ -87,9 +89,15 @@ static void uncharge(struct gpu_bo *bo)
 
 static bool holds(const struct gpu_file *f, const struct gpu_bo *bo)
 {
-    for (int i = 0; i < GPU_HANDLES; i++)
+    for (uint32_t i = 0; i < f->handles; i++)
         if (f->handle[i] == bo) return true;
     return false;
+}
+
+static void handle_set(struct gpu_file *f, uint32_t i, struct gpu_bo *bo)
+{
+    f->handle[i] = bo;
+    if (i >= f->handles) f->handles = i + 1;
 }
 
 /* f gave up its handle of bo: an open file that has one pays from now on, over its limit if need be */
@@ -173,13 +181,13 @@ int gpu_bo_add(struct gpu_file *f, struct gpu_bo *bo)
     bo_flush(bo);                           /* not published yet: no mapping can come first */
     gpu_lock();
     if (bo->map_size <= f->mapped_max && f->mapped <= f->mapped_max - bo->map_size)
-        for (int i = 0; i < GPU_HANDLES && r < 0; i++) {
+        for (uint32_t i = 0; i < GPU_HANDLES && r < 0; i++) {
             if (f->handle[i]) continue;
             bo->refs = 1;
             bo->shared = false;
-            f->handle[i] = bo;
+            handle_set(f, i, bo);
             charge(f, bo);
-            r = i + 1;
+            r = (int)i + 1;
         }
     gpu_unlock();
     return r;
@@ -228,6 +236,7 @@ static long gem_close(struct gpu_file *f, uint32_t handle)
     if (handle && handle <= GPU_HANDLES) {
         bo = f->handle[handle - 1];
         f->handle[handle - 1] = NULL;
+        while (f->handles && !f->handle[f->handles - 1]) f->handles--;
         if (bo) pass_on(f, bo);
     }
     gpu_unlock();
@@ -425,10 +434,11 @@ static long fd_to_handle(struct gpu_file *f, struct proc *p, struct drm_prime_ha
     bool imported = false;
     long r = 0;
     gpu_lock();
-    for (int i = 0; i < GPU_HANDLES && found < 0; i++) {
-        if (f->handle[i] == d->bo) found = i;
-        else if (!f->handle[i] && unused < 0) unused = i;
+    for (uint32_t i = 0; i < f->handles && found < 0; i++) {
+        if (f->handle[i] == d->bo) found = (int)i;
+        else if (!f->handle[i] && unused < 0) unused = (int)i;
     }
+    if (unused < 0 && f->handles < GPU_HANDLES) unused = (int)f->handles;
     if (found < 0 && unused >= 0) {
         /* The file pays where nobody with a handle does: it needs the room then */
         struct gpu_bo *bo = d->bo;
@@ -437,7 +447,7 @@ static long fd_to_handle(struct gpu_file *f, struct proc *p, struct drm_prime_ha
             irq_state_t s = arch_irq_save();
             bo->refs++;
             arch_irq_restore(s);
-            f->handle[found = unused] = bo;
+            handle_set(f, (uint32_t)(found = unused), bo);
             imported = true;
             if (!paid) {
                 uncharge(bo);
@@ -593,7 +603,7 @@ static bool retire(struct gpu_file *f)
     if (!f->drained) {
         if (f->pending && platform_time_us() - f->closed_us < DRAIN_US) return false;
         if (f->pending) kprintf("[gpu] a closed file still has %u submissions pending\n", (unsigned)f->pending);
-        for (uint32_t i = 1; i <= GPU_HANDLES; i++) gem_close(f, i);
+        for (uint32_t i = f->handles; i; i--) gem_close(f, i);
         gpu_sync_close_file(f);
         f->drained = true;
     }
@@ -700,9 +710,10 @@ static int gpu_open(void *ctx, const struct proc *p, int flags, void **obj)
     int r = g.driver->open(f, &f->priv);
     if (r) { kfree(f); return r; }
     gpu_lock();
-    int slot = -1, lingering = 0;
+    int slot = -1, lingering = 0, own = 0;
     for (const struct gpu_file *old = g.lingering; old; old = old->lingering_next) lingering += old->pid == p->pid;
-    for (int i = 0; i < GPU_FILES && slot < 0 && lingering < GPU_LINGER; i++)
+    for (int i = 0; i < GPU_FILES; i++) own += g.file[i] && g.file[i]->pid == p->pid;
+    for (int i = 0; i < GPU_FILES && slot < 0 && lingering < GPU_LINGER && own < GPU_FILES_EACH; i++)
         if (!g.file[i]) g.file[slot = i] = f;
     if (slot >= 0 && !g.task) g.task = task_create("gpu", gpu_task, NULL, 8192, 3, NULL) >= 0;
     bool started = g.task;
@@ -740,6 +751,28 @@ static long version(struct drm_version *v, struct proc *p)
     return 0;
 }
 
+/* Where the device is (include/gpu_abi.h) */
+_Static_assert(DRM_IOCTL_MEOOS_DEVICE == 0x801064ff, "libdrm's number of it (tools/libdrm/libdrm.c)");
+static void where(struct drm_meoos_device *d)
+{
+    const struct pci_dev *pci = g.driver->pci;
+    *d = (struct drm_meoos_device){ .bustype = DRM_MEOOS_BUS_PLATFORM };
+    if (!pci) return;
+    *d = (struct drm_meoos_device){
+        .bustype = DRM_MEOOS_BUS_PCI, .bus = pci->bus, .dev = PCI_DEV(pci), .func = PCI_FN(pci),
+        .revision = pci->revision, .vendor = pci->vendor, .device = pci->device,
+        .subvendor = pci_cfg_r16(pci, PCI_SUBSYSTEM_VENDOR), .subdevice = pci_cfg_r16(pci, PCI_SUBSYSTEM_ID),
+    };
+}
+
+/* A call that Linux's primary node answers and its render nodes refuse: drm.h's old ones and being master
+ * (up to 0x3f), and the display modes. libdrm's drmIsMaster() goes by the error. */
+static bool for_a_display(unsigned nr)
+{
+    return nr < DRM_NR_DRIVER_FIRST ? nr != DRM_NR_PRIME_HANDLE_TO_FD && nr != DRM_NR_PRIME_FD_TO_HANDLE
+                                    : (nr >= 0xa0 && nr <= 0xbe) || (nr >= 0xc6 && nr <= 0xc9) || nr == 0xce || nr == 0xd0;
+}
+
 /* The calls every driver has */
 static long core_ioctl(struct gpu_file *f, unsigned nr, void *arg, struct proc *p)
 {
@@ -757,6 +790,10 @@ static long core_ioctl(struct gpu_file *f, unsigned nr, void *arg, struct proc *
             c->value = DRM_PRIME_CAP_IMPORT | DRM_PRIME_CAP_EXPORT;
             return 0;
         }
+        if (c->capability == DRM_CAP_TIMESTAMP_MONOTONIC) {
+            c->value = 1;
+            return 0;
+        }
         return g.driver->get_cap(f->priv, c->capability, &c->value);
     }
     case DRM_NR_PRIME_HANDLE_TO_FD:
@@ -765,6 +802,9 @@ static long core_ioctl(struct gpu_file *f, unsigned nr, void *arg, struct proc *
         return f->features & GPU_FEATURE_PRIME ? fd_to_handle(f, p, arg) : -C3_ENOTTY;
     case DRM_NR_GEM_CLOSE:
         return gem_close(f, ((const struct drm_gem_close *)arg)->handle);
+    case DRM_NR_MEOOS_DEVICE:
+        where(arg);
+        return 0;
 #ifdef C3_TESTS
     case DRM_NR_TEST_FEATURES:
         f->features = (uint32_t)((const struct drm_test_features *)arg)->features;
@@ -784,7 +824,7 @@ static long core_ioctl(struct gpu_file *f, unsigned nr, void *arg, struct proc *
 #endif
     default:
         if (nr >= DRM_NR_SYNCOBJ_CREATE && (f->features & GPU_FEATURE_SYNCOBJ)) return gpu_sync_ioctl(f, nr, arg, p);
-        return -C3_ENOTTY;
+        return for_a_display(nr) ? -C3_EACCES : -C3_ENOTTY;
     }
 }
 
@@ -848,6 +888,6 @@ bool gpu_register(const struct gpu_driver *driver)
     }
 #endif
     sem_init(&g.work, 0);
-    if (devfile_register("gpu0", &gpu_ops, NULL, PERM_GPU)) kprintf("[gpu] cannot make /dev/gpu0\n");
+    if (devfile_register("gpu0", &gpu_ops, NULL, PERM_GPU, DEV_NUMBER(GPU_DEV_MAJOR, GPU_DEV_MINOR))) kprintf("[gpu] cannot make /dev/gpu0\n");
     return true;
 }

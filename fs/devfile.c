@@ -31,8 +31,9 @@ static const struct fdops random_ops = { .read = random_read, .write = null_writ
 static const struct fdops full_ops = { .read = zero_read, .write = full_write };
 
 static struct devfile files[DEVFILE_MAX] = {
-    { "null", &null_ops, NULL, 0 }, { "zero", &zero_ops, NULL, 0 }, { "full", &full_ops, NULL, 0 },
-    { "random", &random_ops, NULL, 0 }, { "urandom", &random_ops, NULL, 0 },
+    { "null", &null_ops, NULL, 0, DEV_NUMBER(1, 3) }, { "zero", &zero_ops, NULL, 0, DEV_NUMBER(1, 5) },
+    { "full", &full_ops, NULL, 0, DEV_NUMBER(1, 7) }, { "random", &random_ops, NULL, 0, DEV_NUMBER(1, 8) },
+    { "urandom", &random_ops, NULL, 0, DEV_NUMBER(1, 9) },
 };
 static volatile int count = 5;
 
@@ -48,7 +49,7 @@ const struct devfile *devfile_find(const char *name)
     return NULL;
 }
 
-int devfile_register(const char *name, const struct fdops *ops, void *ctx, int perm)
+int devfile_register(const char *name, const struct fdops *ops, void *ctx, int perm, uint32_t number)
 {
     if (!name || !name[0] || strchr(name, '/') || strlen(name) >= VNAME_MAX || !ops) return VE_INVAL;
     int r = 0;
@@ -56,7 +57,7 @@ int devfile_register(const char *name, const struct fdops *ops, void *ctx, int p
     if (devfile_find(name)) r = VE_EXIST;
     else if (count == DEVFILE_MAX) r = VE_NOSPC;
     else {
-        files[count] = (struct devfile){ name, ops, ctx, perm };
+        files[count] = (struct devfile){ name, ops, ctx, perm, number };
         smp_mb();                               /* the entry is complete before a reader can reach it */
         count++;
     }

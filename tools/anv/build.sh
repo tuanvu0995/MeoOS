@@ -1,6 +1,6 @@
 #!/bin/sh
 # Lays out what a Vulkan program needs on MeoOS amd64 with the Intel driver (docs/vulkan-package.md): Mesa's ANV,
-# the replacement libdrm, the test programs (tools/venus/vktest.c, tri.c, wsitest.c and compute.c) and the glibc libraries, as files of a
+# libdrm, the test programs (tools/venus/vktest.c, tri.c, wsitest.c and compute.c) and the glibc libraries, as files of a
 # MeoOS disk. tools/venus/package.py --arch x86_64 makes packages of them.
 #
 #   tools/anv/build.sh <mesa install dir> <work dir> [libvk_triangle.a]
@@ -27,8 +27,7 @@ rm -rf "$tree"
 mkdir -p "$tree/lib" "$tree/$lib" "$tree/licenses" "$tree/data/apps/vktest" "$tree/data/apps/tri" \
     "$tree/data/apps/wsitest" "$tree/data/apps/vkcompute"
 cp "$mesa/usr/lib/libvulkan_intel.so" "$tree/$lib/"
-$cc -O2 -Wall -Wextra -Wno-unused-parameter -shared -fPIC -I/usr/include/libdrm -Wl,-soname,libdrm.so.2 \
-    -o "$tree/$lib/libdrm.so.2" "$src/libdrm.c"
+"$src/../libdrm/build.sh" "$tree/$lib/libdrm.so.2" $cc
 # the window-system layer between the loader and ANV, which is built without a window system of its own
 $cc -O2 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -shared -fPIC -fvisibility=hidden \
     -I"$venus" -I"$src/../../include" -Wl,-soname,libVkLayer_meoos_wsi.so \
@@ -40,6 +39,11 @@ for name in vktest tri wsitest vkcompute; do
         -Wl,--dynamic-linker=$installed/ld-linux-x86-64.so.2 -Wl,--disable-new-dtags -Wl,-rpath,$installed \
         -o "$tree/data/apps/$name/app.elf" "$venus/$source.c" -L/$lib -lvulkan -lpthread
 done
+# the test of libdrm, which it is linked to as any program is
+mkdir -p "$tree/data/apps/drmtest"
+$cc -O2 -Wall -Wextra -no-pie -I"$src/../../third_party/libdrm" -I"$src/../../third_party/libdrm/include/drm" \
+    -Wl,--dynamic-linker=$installed/ld-linux-x86-64.so.2 -Wl,--disable-new-dtags -Wl,-rpath,$installed \
+    -o "$tree/data/apps/drmtest/app.elf" "$src/../libdrm/drmtest.c" "$tree/$lib/libdrm.so.2"
 # The GPU composer. tools/venus/package.py puts it in meo-vulkan as libexec/composer, which is what a system starts
 # (docs/gpu-compositor.md); a test image (COMPOSER_ROOT=1) also takes this file, copied by hand to /data/composer/.
 mkdir -p "$tree/data/composer"

@@ -19,7 +19,9 @@ struct gpu_file {
     void *priv;
     uint32_t features;                      /* GPU_FEATURE_* this file has: the driver's */
     struct gpu_bo *handle[GPU_HANDLES];     /* handle n is handle[n - 1] */
+    uint32_t handles;                       /* no handle above this one is in use: where a search ends */
     struct gpu_syncobj **sync;              /* GPU_SYNCOBJS of them, handle n is sync[n - 1]; NULL until used */
+    uint32_t sync_free;                     /* no slot of sync below this one is free: where a search begins */
     struct gpu_bo *charged;                 /* the buffers this file pays for */
     struct gpu_file *lingering_next;        /* closed, its slot given up, still paying for some */
     bool lingering;
@@ -67,6 +69,8 @@ bool gpu_sync_is(const struct fdops *ops);          /* a sync file's or a syncob
 long gpu_sync_ioctl(struct gpu_file *f, unsigned nr, void *arg, struct proc *p);
 void gpu_sync_retire_fence(struct gpu_fence *x);    /* the clean-up task: drop what the fence still refers to */
 void gpu_sync_close_file(struct gpu_file *f);       /* the clean-up task: every syncobj handle goes */
+/* Sleep until every fence of the list, which ends with NULL, has signalled. 0, -EINTR, or -EIO: the GPU was given up. */
+long gpu_sync_wait_all(struct gpu_fence **fences);
 void gpu_sync_signalled(void);                      /* a fence has signalled: from any context */
 /* x waits for 'dep' too, once; 0 or -ENOMEM. With the core's lock held. */
 int  gpu_fence_depend(struct gpu_fence *x, struct gpu_fence *dep);

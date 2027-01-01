@@ -67,6 +67,7 @@ void gpu_sync_signalled(void)
 /* Sleep until ready() says so. 0, -ETIME at 'end' (microseconds of the monotonic clock, 0: at once) or -EINTR. */
 static long sleep_until(bool (*ready)(void *arg), void *arg, uint64_t end)
 {
+    if (ready(arg)) return 0;               /* as most are by then: no need to become a waiter */
     long r = 0;
     poll_begin();
     for (;;) {
@@ -216,10 +217,11 @@ static int handle_add(struct gpu_file *f, struct gpu_syncobj *s)
     gpu_lock();
     if (!f->sync && (f->sync = kmalloc_owner(GPU_SYNCOBJS * sizeof(*f->sync), OWNER_KERNEL)))
         memset(f->sync, 0, GPU_SYNCOBJS * sizeof(*f->sync));
-    for (int i = 0; f->sync && i < GPU_SYNCOBJS; i++)
+    for (uint32_t i = f->sync_free; f->sync && i < GPU_SYNCOBJS; i++)
         if (!f->sync[i]) {
             f->sync[i] = s;
-            r = i + 1;
+            f->sync_free = i + 1;
+            r = (int)i + 1;
             break;
         }
     gpu_unlock();
@@ -227,12 +229,18 @@ static int handle_add(struct gpu_file *f, struct gpu_syncobj *s)
     return r;
 }
 
-/* The syncobj of a handle with a reference for the caller, or NULL */
+/* The syncobj of a handle with a reference for the caller, or NULL (with the core's lock held) */
+static struct gpu_syncobj *handle_look(struct gpu_file *f, uint32_t handle)
+{
+    struct gpu_syncobj *s = f->sync && handle && handle <= GPU_SYNCOBJS ? f->sync[handle - 1] : NULL;
+    if (s) syncobj_ref(s);
+    return s;
+}
+
 static struct gpu_syncobj *handle_get(struct gpu_file *f, uint32_t handle)
 {
-    struct gpu_syncobj *s = NULL;
     gpu_lock();
-    if (f->sync && handle && handle <= GPU_SYNCOBJS && (s = f->sync[handle - 1])) syncobj_ref(s);
+    struct gpu_syncobj *s = handle_look(f, handle);
     gpu_unlock();
     return s;
 }
@@ -244,6 +252,7 @@ static long handle_destroy(struct gpu_file *f, uint32_t handle)
     if (f->sync && handle && handle <= GPU_SYNCOBJS) {
         s = f->sync[handle - 1];
         f->sync[handle - 1] = NULL;
+        if (handle - 1 < f->sync_free) f->sync_free = handle - 1;
     }
     gpu_unlock();
     if (!s) return -C3_EINVAL;
@@ -259,45 +268,51 @@ void gpu_sync_close_file(struct gpu_file *f)
     f->sync = NULL;
 }
 
-/* The syncobjs of a program's array of handles, with references */
-struct set { struct gpu_syncobj **obj; uint32_t n; };
+/* The syncobjs of a program's array of handles, with references, and a number for each: the points of a timeline
+ * call. Nearly every call names a few, and a frame makes several of them: those need no memory of their own. */
+#define SET_FEW     8
+struct set {
+    uint32_t n;
+    struct gpu_syncobj **obj;
+    uint64_t *points;
+    struct gpu_syncobj *few_obj[SET_FEW];
+    uint64_t few_points[SET_FEW];
+};
 
 static void set_put(struct set *set)
 {
     while (set->n) syncobj_unref(set->obj[--set->n]);
-    kfree(set->obj);
-    set->obj = NULL;
+    if (set->obj != set->few_obj) kfree(set->obj);
+    if (set->points != set->few_points) kfree(set->points);
 }
 
-static long set_get(struct gpu_file *f, struct proc *p, uint64_t uhandles, uint32_t count, struct set *set)
+/* 'upoints' 0: every point is 0. On failure nothing is left to put back. */
+static long set_get(struct gpu_file *f, struct proc *p, uint64_t uhandles, uint64_t upoints, uint32_t count,
+                    struct set *set)
 {
-    *set = (struct set){ 0 };
     if (!count || count > GPU_SYNCOBJS) return -C3_EINVAL;
-    uint32_t *handles = kmalloc_owner(count * sizeof(*handles), OWNER_KERNEL);
-    set->obj = kmalloc_owner(count * sizeof(*set->obj), OWNER_KERNEL);
-    long r = !handles || !set->obj ? -C3_ENOMEM
-             : copy_from_user(p, handles, uhandles, count * sizeof(*handles)) ? -C3_EFAULT : 0;
-    while (!r && set->n < count) {
-        if (!(set->obj[set->n] = handle_get(f, handles[set->n]))) r = -C3_ENOENT;
-        else set->n++;
+    uint32_t few[SET_FEW], *handles = few;
+    set->n = 0;
+    set->obj = set->few_obj;
+    set->points = set->few_points;
+    if (count > SET_FEW) {
+        handles = kmalloc_owner(count * sizeof(*handles), OWNER_KERNEL);
+        set->obj = kmalloc_owner(count * sizeof(*set->obj), OWNER_KERNEL);
+        set->points = kmalloc_owner(count * sizeof(*set->points), OWNER_KERNEL);
     }
-    kfree(handles);
+    long r = !handles || !set->obj || !set->points ? -C3_ENOMEM
+             : copy_from_user(p, handles, uhandles, count * sizeof(*handles)) ? -C3_EFAULT : 0;
+    if (!r && !upoints) memset(set->points, 0, count * sizeof(*set->points));
+    else if (!r && copy_from_user(p, set->points, upoints, count * sizeof(*set->points))) r = -C3_EFAULT;
+    if (!r) {
+        gpu_lock();
+        while (set->n < count && (set->obj[set->n] = handle_look(f, handles[set->n]))) set->n++;
+        gpu_unlock();
+        if (set->n < count) r = -C3_ENOENT;
+    }
+    if (handles != few) kfree(handles);
     if (r) set_put(set);
     return r;
-}
-
-/* The points of a timeline call, or all 0 where 'upoints' is 0 */
-static uint64_t *points_get(struct proc *p, uint64_t upoints, uint32_t count, long *error)
-{
-    uint64_t *points = kmalloc_owner(count * sizeof(*points), OWNER_KERNEL);
-    if (!points) { *error = -C3_ENOMEM; return NULL; }
-    memset(points, 0, count * sizeof(*points));
-    if (upoints && copy_from_user(p, points, upoints, count * sizeof(*points))) {
-        kfree(points);
-        *error = -C3_EFAULT;
-        return NULL;
-    }
-    return points;
 }
 
 /* A signalled point, or one with 'fence' */
@@ -510,6 +525,15 @@ static bool deps_done(void *arg)
 
 bool gpu_fence_deps_done(const struct gpu_fence *x) { return deps_done((void *)x); }
 
+static bool all_signalled(void *arg)
+{
+    struct gpu_fence *const *x = arg;
+    while (*x && (*x)->signalled) x++;
+    return !*x;
+}
+
+long gpu_sync_wait_all(struct gpu_fence **fences) { return sleep_until(all_signalled, fences, UINT64_MAX); }
+
 long gpu_fence_wait_deps(struct gpu_fence *fence)
 {
     return sleep_until(deps_done, fence, platform_time_us() + DEPS_TIMEOUT_US);
@@ -579,9 +603,9 @@ void gpu_sync_retire_fence(struct gpu_fence *x)
 /* ---- ioctls ---- */
 
 struct wait {
-    struct set set;
-    uint64_t *points;
-    uint32_t flags, first;
+    struct gpu_syncobj *const *obj;
+    const uint64_t *points;
+    uint32_t n, flags, first;
 };
 
 static bool wait_done(void *arg)
@@ -589,8 +613,8 @@ static bool wait_done(void *arg)
     struct wait *w = arg;
     uint32_t good = 0, first = UINT32_MAX;
     gpu_lock();
-    for (uint32_t i = 0; i < w->set.n; i++) {
-        struct gpu_syncobj *s = w->set.obj[i];
+    for (uint32_t i = 0; i < w->n; i++) {
+        struct gpu_syncobj *s = w->obj[i];
         bool is = (w->flags & DRM_SYNCOBJ_WAIT_FLAGS_WAIT_AVAILABLE) ? (advance(s), available(s, w->points[i]))
                                                                       : signalled(s, w->points[i]);
         if (!is) continue;
@@ -599,7 +623,7 @@ static bool wait_done(void *arg)
     }
     gpu_unlock();
     w->first = first;
-    return (w->flags & DRM_SYNCOBJ_WAIT_FLAGS_WAIT_ALL) ? good == w->set.n : good > 0;
+    return (w->flags & DRM_SYNCOBJ_WAIT_FLAGS_WAIT_ALL) ? good == w->n : good > 0;
 }
 
 static long wait_ioctl(struct gpu_file *f, struct proc *p, uint64_t uhandles, uint64_t upoints, uint32_t count,
@@ -608,21 +632,20 @@ static long wait_ioctl(struct gpu_file *f, struct proc *p, uint64_t uhandles, ui
     if (flags & ~(uint32_t)(DRM_SYNCOBJ_WAIT_FLAGS_WAIT_ALL | DRM_SYNCOBJ_WAIT_FLAGS_WAIT_FOR_SUBMIT |
                             DRM_SYNCOBJ_WAIT_FLAGS_WAIT_AVAILABLE | DRM_SYNCOBJ_WAIT_FLAGS_WAIT_DEADLINE))
         return -C3_EINVAL;
-    struct wait w = { .flags = flags };
-    long r = set_get(f, p, uhandles, count, &w.set);
+    struct set set;
+    long r = set_get(f, p, uhandles, upoints, count, &set);
     if (r) return r;
-    w.points = points_get(p, upoints, count, &r);
-    if (w.points && !(flags & (DRM_SYNCOBJ_WAIT_FLAGS_WAIT_FOR_SUBMIT | DRM_SYNCOBJ_WAIT_FLAGS_WAIT_AVAILABLE))) {
+    struct wait w = { .obj = set.obj, .points = set.points, .n = set.n, .flags = flags };
+    if (!(flags & (DRM_SYNCOBJ_WAIT_FLAGS_WAIT_FOR_SUBMIT | DRM_SYNCOBJ_WAIT_FLAGS_WAIT_AVAILABLE))) {
         gpu_lock();
         for (uint32_t i = 0; i < count; i++)
-            if (!available(w.set.obj[i], w.points[i])) r = -C3_EINVAL;
+            if (!available(set.obj[i], set.points[i])) r = -C3_EINVAL;
         gpu_unlock();
     }
     /* the timeout is a time of the monotonic clock, not a length */
-    if (w.points && !r) r = sleep_until(wait_done, &w, timeout_nsec > 0 ? (uint64_t)timeout_nsec / 1000 : 0);
+    if (!r) r = sleep_until(wait_done, &w, timeout_nsec > 0 ? (uint64_t)timeout_nsec / 1000 : 0);
     if (!r) *first = w.first;
-    kfree(w.points);
-    set_put(&w.set);
+    set_put(&set);
     return r;
 }
 
@@ -631,32 +654,25 @@ static long on_each(struct gpu_file *f, struct proc *p, unsigned nr, uint64_t uh
                     uint32_t count, uint32_t flags)
 {
     struct set set;
-    long r = set_get(f, p, uhandles, count, &set);
+    bool query = nr == DRM_NR_SYNCOBJ_QUERY;
+    long r = set_get(f, p, uhandles, query ? 0 : upoints, count, &set);
     if (r) return r;
-    if (nr == DRM_NR_SYNCOBJ_QUERY) {
-        uint64_t *points = kmalloc_owner(count * sizeof(*points), OWNER_KERNEL);
-        if (points) {
-            gpu_lock();
-            for (uint32_t i = 0; i < count; i++) {
-                advance(set.obj[i]);
-                points[i] = (flags & DRM_SYNCOBJ_QUERY_FLAGS_LAST_SUBMITTED) ? top_point(set.obj[i])
+    if (query) {
+        gpu_lock();
+        for (uint32_t i = 0; i < count; i++) {
+            advance(set.obj[i]);
+            set.points[i] = (flags & DRM_SYNCOBJ_QUERY_FLAGS_LAST_SUBMITTED) ? top_point(set.obj[i])
                                                                              : set.obj[i]->done;
-            }
-            gpu_unlock();
-            if (copy_to_user(p, upoints, points, count * sizeof(*points))) r = -C3_EFAULT;
-            kfree(points);
-        } else {
-            r = -C3_ENOMEM;
         }
+        gpu_unlock();
+        if (copy_to_user(p, upoints, set.points, count * sizeof(*set.points))) r = -C3_EFAULT;
     } else if (nr == DRM_NR_SYNCOBJ_RESET) {
         gpu_lock();
         for (uint32_t i = 0; i < count; i++) reset(set.obj[i]);
         gpu_unlock();
         gpu_sync_signalled();
     } else {
-        uint64_t *points = points_get(p, upoints, count, &r);
-        for (uint32_t i = 0; points && !r && i < count; i++) r = attach(set.obj[i], points[i], NULL, 0);
-        kfree(points);
+        for (uint32_t i = 0; !r && i < count; i++) r = attach(set.obj[i], set.points[i], NULL, 0);
     }
     set_put(&set);
     return r;
@@ -668,9 +684,7 @@ static long transfer(struct gpu_file *f, struct proc *p, const struct drm_syncob
     struct gpu_syncobj *src = handle_get(f, a->src_handle), *dst = handle_get(f, a->dst_handle);
     long r = src && dst ? 0 : -C3_ENOENT;
     if (!r && a->flags) {
-        struct gpu_syncobj *one = src;
-        uint64_t point = a->src_point;
-        struct wait w = { .set = { &one, 1 }, .points = &point, .flags = DRM_SYNCOBJ_WAIT_FLAGS_WAIT_AVAILABLE };
+        struct wait w = { .obj = &src, .points = &a->src_point, .n = 1, .flags = DRM_SYNCOBJ_WAIT_FLAGS_WAIT_AVAILABLE };
         r = sleep_until(wait_done, &w, UINT64_MAX);
     }
     if (!r) {

@@ -31,7 +31,7 @@ Intel UHD 730 ([amd64: ANV](#amd64-anv), [intel-render-design.md](intel-render-d
 | the program loader with `PT_INTERP`, installed code under `/data/apps/` included | the Khronos loader `libvulkan.so.1` |
 | windows | our window-system layer, `libVkLayer_meoos_wsi.so` ([section 6](#6-window-output)) |
 | the package installer's library support, read access for dependents | Venus (`libvulkan_virtio.so`), its ICD file |
-| `/dev/compose` and the CPU path | our replacement `libdrm.so.2`, `libz`, `libzstd` |
+| `/dev/compose` and the CPU path | [libdrm](libdrm.md) (`libdrm.so.2`), `libz`, `libzstd` |
 | **missing:** starting a composer from a package | the composer, `libexec/composer` (later step) |
 | | the licence texts and a notice file |
 
@@ -150,8 +150,8 @@ The **same package id, one build per processor**: the package header already nam
 Venus; amd64 holds ANV, and Venus too once it is built for amd64. Each driver has its ICD file, and
 `VK_DRIVER_FILES` names them all; a driver without its device lists no GPU.
 
-- ANV needs a different replacement libdrm (`tools/anv/libdrm.c`); the two have to become one before both drivers
-  share a folder (**Planned**: each package holds one driver today).
+- Both drivers use the same [libdrm](libdrm.md), so they can share a folder (**Planned**: each package holds one
+  driver today).
 - A second package (`meo-vulkan-intel`) is not possible today without a chain of libraries, which the format
   refuses. It would only save disk space in virtual machines.
 - The kernel part of the Intel GPU stays in the system, behind the same `/dev/gpu0`.
@@ -179,7 +179,7 @@ the package `meo-vulkan` installed; and programs without root let in, which is o
 
 Mesa is built apart: 26.3.2, unpatched, `-Dvulkan-drivers=intel -Dgallium-drivers= -Dopengl=false -Dplatforms=
 -Dllvm=disabled -Dmesa-clc=system -Dvideo-codecs= -Dintel-rt=disabled -Dexpat=disabled -Dxmlconfig=disabled`
-(with `mesa_clc` built for the build machine first). `build.sh` compiles the replacement libdrm, the window layer and
+(with `mesa_clc` built for the build machine first). `build.sh` compiles [libdrm](libdrm.md), the window layer and
 the C programs and collects Debian's libraries: glibc 2.41, `libstdc++`, `libgcc_s`, zlib, Zstandard and the Vulkan
 loader 1.4.309, with their versions and copyright files. `meo-vulkan` is 34 MB. Window output and
 What was seen in QEMU:
@@ -240,7 +240,7 @@ tools/venus/package.py --tree <tree> --sysroot <sysroot> --keys <build>/keys --o
 
 | File | What |
 |---|---|
-| `tools/venus/package.py` | the library package from the tree (with `libdrm.so.2` built from source, the ICD file, the licences and a notice with the SHA-256 of every library), and `vktest`, `tri`, `wsitest` and `vk-triangle` built from source as app packages that depend on it; for tests also the library signed by a third party, as version 1.1.0 and with another ABI. The same inputs and tools give the same files. clang compiles the C, `rust-lld` links |
+| `tools/venus/package.py` | the library package from the tree (with `libdrm.so.2` built from source, the ICD file, the licences and a notice with the SHA-256 of every library), and `vktest`, `tri`, `wsitest`, `drmtest` and `vk-triangle` built from source as app packages that depend on it; for tests also the library signed by a third party, as version 1.1.0 and with another ABI. The same inputs and tools give the same files. clang compiles the C, `rust-lld` links |
 | `tools/venus/licenses/` | the licence texts that go into the package (the LGPL text is `senfs/LICENSE`) |
 | `tools/venus/pkg-test.py` | install, update, refusals, the error without a GPU and without the permission, removal, the programs on Venus, window output (`wsitest`), `vk-triangle` as a user handles it, and the measurements (`--fps` for frames a second) |
 
@@ -453,8 +453,7 @@ read the window's memory).
 | zlib | zlib | keep the notice in source; a credit is welcome |
 | zstd | BSD-3-Clause or GPL-2.0, we take BSD | licence text |
 | `libstdc++`, `libgcc_s` (amd64) | GPL-3.0 with the GCC Runtime Library Exception | notice; the exception lets programs link them |
-| our `libdrm.so.2` | AGPL-3.0-or-later | the licence text and the source |
-| `xf86drm.h` (from libdrm, used to build it) | MIT | notice |
+| libdrm (`libdrm.so.2`), with our device discovery | MIT | keep the copyright and licence texts |
 
 The binaries come from Debian packages, so the sources to offer are Debian's source packages of the same
 versions. The package's notice names them and the SHA-256 of every library; the script checks the glibc version

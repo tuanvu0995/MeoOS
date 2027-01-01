@@ -471,7 +471,7 @@ bool intel_render_init(void)
 {
     const struct pci_dev *d = pci_at(0, 2, 0);
     if (!d || d->class != 0x03 || !igd_match(d->vendor, d->device)) return false;
-    info = (struct igd_gpu_info){ .device_id = d->device, .revision = d->revision };
+    info = (struct igd_gpu_info){ .pci = d, .device_id = d->device, .revision = d->revision };
     if (!igd_chip_from_table(&info)) {
         kprintf("[igd-render] %04x: the figures of this chip are not known: not started\n", d->device);
         return false;

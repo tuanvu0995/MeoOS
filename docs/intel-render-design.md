@@ -388,7 +388,7 @@ Everything the driver had from the page allocator at the moment of the loss, als
 buffers and page tables (`render.c` counts them; the log says how much), and the engines' own pages (at most 32
 context images and rings, the status and scratch pages and the default images: about 3 MB). Kernel heap the GPU
 never sees is freed as usual. Nothing new is allocated, so it cannot grow. It can be large: it is what the programs
-held, at most 8 open files and a quarter of the RAM for each program.
+held, at most 32 open files and a quarter of the RAM for each program.
 
 **Page tables are never mapped in a GPU address space**, so a batch still running cannot write one. A leaf entry is
 written by `ppgtt_bind()` only, with the pages of buffers (`render.c`), of the kernel's test batch and of the test
@@ -660,12 +660,11 @@ the parameter is one of the `GETPARAM` answers above.
 
 ## Device discovery
 
-ANV finds its device through libdrm, and the real library reads `/sys`, which MeoOS does not have. `tools/anv/libdrm.c`
-replaces it (`libdrm.so.2`): one device, `/dev/gpu0`, reported as a PCI device of vendor `0x8086` at
-`0000:00:02.0`, where an integrated Intel GPU always is. The driver name `i915` comes from `VERSION`. It also
-passes on the syncobj and PRIME calls. It builds for amd64 and defines every `drm` symbol ANV imports.
+ANV finds its device through [libdrm](libdrm.md), which reports one device, `/dev/gpu0`, on PCI: its address and ids
+are those of the function this driver names (`struct gpu_driver.pci`, asked with `DRM_IOCTL_MEOOS_DEVICE`). The
+driver name `i915` comes from `VERSION`.
 
-**Tried in QEMU (amd64, 2026-12-26)** with the packages of [vulkan-package.md](vulkan-package.md#amd64-anv): the
+**Tried in QEMU (amd64, 2026-12-26, with an earlier libdrm of our own)** with the packages of [vulkan-package.md](vulkan-package.md#amd64-anv): the
 driver of this tree behind `/dev/gpu0`, made-up chip figures and, in a throwaway file that is not in the
 repository, an engine that runs nothing and reports every job done at once.
 

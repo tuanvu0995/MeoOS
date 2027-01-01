@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds what a Vulkan program needs on MeoOS (docs/gpu-device.md) for ARM64 glibc: Mesa's Venus driver without
-# LLVM, the replacement libdrm and the test programs (vktest, tri), laid out as files of a MeoOS disk.
+# LLVM, libdrm and the test programs (vktest, tri), laid out as files of a MeoOS disk.
 # Usage: tools/venus/build.sh <toolchain dir> <sysroot dir> <mesa orig tarball> <work dir>
 # The toolchain and sysroot are those of lara/tools/lara-engine.py. Mesa's build downloads venus-protocol.
 # Result: <work dir>/tree
@@ -53,8 +53,7 @@ DESTDIR="$work/out" python3 "$tools/usr/bin/meson" install -C "$work/build" --st
 
 tree=$work/tree
 mkdir -p "$tree/lib" "$tree/$lib" "$tree/data/apps/vktest" "$tree/data/apps/tri" "$tree/data/apps/composer"
-"$gcc" --sysroot="$sys" -O2 -Wall -Wextra -Wno-unused-parameter -shared -fPIC -I"$sys/usr/include/libdrm" \
-    -Wl,-soname,libdrm.so.2 -o "$tree/$lib/libdrm.so.2" "$src/libdrm.c"
+"$src/../libdrm/build.sh" "$tree/$lib/libdrm.so.2" "$gcc" --sysroot="$sys"
 "$gcc" --sysroot="$sys" -O2 -Wall -Wextra -Wno-missing-field-initializers -o "$tree/data/apps/vktest/app.elf" "$src/vktest.c" -lvulkan \
     -Wl,-rpath-link,"$sys/$lib"
 "$gcc" --sysroot="$sys" -O2 -Wall -Wextra -Wno-missing-field-initializers -I"$src" -o "$tree/data/apps/tri/app.elf" \

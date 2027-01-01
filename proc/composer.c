@@ -1223,7 +1223,7 @@ void composer_init(void)
 {
     sem_init(&g.work, 0);
     g.watchdog = (struct ktimer){ .fn = late };
-    if (devfile_register("compose", &compose_ops, NULL, PERM_NONE)) kprintf("[compose] cannot make /dev/compose\n");
+    if (devfile_register("compose", &compose_ops, NULL, PERM_NONE, 0)) kprintf("[compose] cannot make /dev/compose\n");
 #ifdef COMPOSER_ROOT
     kprintf("[compose] COMPOSER_ROOT: a test image, a program of root on the disk may compose\n");
 #endif

@@ -16,7 +16,7 @@ The calls were read from `src/virtio/vulkan/vn_renderer_virtgpu.c` and its neigh
 | Question | Choice | Why |
 |---|---|---|
 | Interface | DRM ioctl numbers, structures and error codes | Mesa needs no new back end |
-| libdrm | a small replacement `libdrm.so.2` of our own (`tools/venus/libdrm.c`) | the real one finds devices through `/sys` and symbolic links, which MeoOS does not have |
+| libdrm | upstream's, with its device discovery replaced ([libdrm.md](libdrm.md)) | every call Mesa, EGL, GBM and a browser make is there; upstream finds devices through `/sys`, which MeoOS does not have |
 | Syncobjs | **not in the first version**; fences are sync files | `GET_CAP(SYNCOBJ_TIMELINE)` returns 0, and Venus then simulates syncobjs in user space over sync files (`vn_renderer_sim_syncobj.c`) |
 | Who may open it | a permission of its own, `gpu`; an app that declares it has it without a prompt | the command stream is run by host code that the kernel does not check, so the user can see and switch off who uses it |
 | Buffers | host-visible blobs only (`VIRTGPU_BLOB_MEM_HOST3D`) | what Venus uses; no guest memory has to be given to the device |
@@ -26,7 +26,7 @@ The calls were read from `src/virtio/vulkan/vn_renderer_virtgpu.c` and its neigh
 ```mermaid
 flowchart TD
     app["Vulkan program"] --> venus["libvulkan_virtio.so (Mesa)"]
-    venus --> shim["libdrm.so.2 (ours)"]
+    venus --> shim["libdrm.so.2"]
     shim -- "open, ioctl, mmap, poll" --> core["GPU core (proc/gpu.c)<br/>handles, buffers, fences, mmap, limits, clean-up"]
     core -- "struct gpu_driver" --> virtio["virtio part (proc/gpu_virtio.c)<br/>the virtgpu ioctls"]
     core -. "later" .-> intel["native driver"]
@@ -44,7 +44,8 @@ The structures and numbers are in `include/gpu_abi.h`.
 |---|---|
 | `open("/dev/gpu0", O_RDWR \| O_CLOEXEC)` | a new file with its own handles and, after `CONTEXT_INIT`, its own context |
 | `DRM_IOCTL_VERSION` | name `virtio_gpu`, major version 0 |
-| `DRM_IOCTL_GET_CAP` | asked of the core for what the driver's features offer, else of the driver. virtio: `PRIME` is 3 (import and export), `SYNCOBJ` and `SYNCOBJ_TIMELINE` are 0, others `-EINVAL` |
+| `DRM_IOCTL_GET_CAP` | asked of the core for what the driver's features offer, else of the driver. virtio: `PRIME` is 3 (import and export), `SYNCOBJ` and `SYNCOBJ_TIMELINE` are 0, others `-EINVAL`. `TIMESTAMP_MONOTONIC` is 1 for all |
+| `DRM_IOCTL_MEOOS_DEVICE` | MeoOS's own, for libdrm: the PCI address and ids of the device (`struct gpu_driver.pci`), or that it is a platform device, as virtio-gpu says |
 | `VIRTGPU_GETPARAM` | `3D_FEATURES`, `CAPSET_QUERY_FIX`, `RESOURCE_BLOB`, `HOST_VISIBLE`, `CONTEXT_INIT`: 1; `CROSS_DEVICE`: 0; `SUPPORTED_CAPSET_IDs`: Venus; `BLOB_ALIGNMENT` (9): the device's, at least 16 KB |
 | `VIRTGPU_GET_CAPS` | the Venus capability set |
 | `VIRTGPU_CONTEXT_INIT` | capset 4 (Venus), up to 64 rings, poll mask 0; once per file |
@@ -56,12 +57,13 @@ The structures and numbers are in `include/gpu_abi.h`.
 | `DRM_IOCTL_GEM_CLOSE` | the handle goes; the buffer goes with its last handle and mapping |
 | `poll`, `dup`, `close` on the sync file | `POLLIN` once the fence has signalled |
 
-Everything else is `-ENOTTY` (or `-EINVAL` for a flag or value not listed). `VIRTGPU_WAIT` is not called by
+A call for display modes or for being the display's master is `-EACCES`, as on a render node of Linux; everything else
+is `-ENOTTY` (or `-EINVAL` for a flag or value not listed). `VIRTGPU_WAIT` is not called by
 Venus. `DMA_BUF_IOCTL_EXPORT_SYNC_FILE` may answer `-ENOTTY`: Venus then does without.
 
-The replacement libdrm provides `drmIoctl`, `drmGetVersion`, `drmGetCap`, `drmGetDevices2` and their free
-functions. `drmGetDevices2` reports one device of the platform bus type with the render node `/dev/gpu0`
-(Venus accepts that bus without PCI ids). The other functions that Mesa links against (`drmSyncobj*`, `drmMode*`) return errors.
+`stat()` gives `/dev/gpu0` the device number of Linux's first render node, 226:128 (`include/devfile.h`); programs
+compare it. libdrm reports one device with that node, on the platform bus for virtio-gpu (Venus accepts that bus
+without PCI ids) and on PCI for Intel's GPUs.
 
 ## Objects and isolation
 
@@ -294,6 +296,7 @@ A buffer's descriptor ([PRIME](#buffers-as-descriptors-prime)) gives a program t
 
 | `ioctl` on it | `flags` | What it does |
 |---|---|---|
+| `DMA_BUF_IOCTL_SYNC` | `DMA_BUF_SYNC_READ`, `_WRITE` | waits until the processor may read, or write, the buffer in a mapping; with `DMA_BUF_SYNC_END` nothing is left to do |
 | `DMA_BUF_IOCTL_EXPORT_SYNC_FILE` | `DMA_BUF_SYNC_READ` | a sync file of the writes: what a reader has to wait for |
 | | with `DMA_BUF_SYNC_WRITE` | a sync file of every fence: what a writer has to wait for |
 | `DMA_BUF_IOCTL_IMPORT_SYNC_FILE` | `DMA_BUF_SYNC_READ` | the sync file's fences become reads of the buffer |
@@ -306,7 +309,7 @@ buffer with nothing pending is a sync file that has signalled. Both work on a de
 **What is kept.** A buffer has a list of the fences that have not signalled, one entry for each submission. A
 signalled entry is taken out when the submission's buffers are given back, or when the buffer is looked at again.
 Nothing else is taken out: a write that did not wait, or gave up waiting, does not hide the fences before it. The
-list holds at most 64, which is every submission there can be pending at once (8 files of 8); beyond that the call
+list holds at most 64, which is eight files with all their submissions pending on it; beyond that the call
 would answer `-ENOMEM` and change nothing.
 
 **References.** An entry keeps its fence, a pending fence keeps its buffers, and the clean-up task gives the buffers
@@ -321,7 +324,7 @@ on the same buffers are ordered in one step under the core's lock, the same way 
 
 | What | Limit |
 |---|---|
-| files open on the device | 8 system-wide |
+| files open on the device | 32 system-wide, 16 of one process |
 | buffers per file | 1024 handles |
 | mappable buffer memory per file | 192 MB, or the driver's `max_file_bytes` (read at `open`); virtio-gpu keeps 192 MB, and its window of all is 256 MB |
 | submissions pending per file | 8 of the queue's 12 fenced slots |
@@ -347,7 +350,7 @@ which
    mapped, or held by a descriptor, live on; virtio-gpu keeps their context until the last one is released.
 
 A buffer held by a submission that has not signalled stays, with its context. **A submission that never signals
-keeps them, and one of the 8 files, for good.** Resetting the context or the device for that case is
+keeps them, and one of the 32 files, for good.** Resetting the context or the device for that case is
 **Planned**; what the host does with a context destroyed under a pending fence has not been looked at.
 
 ## Permission
@@ -454,13 +457,13 @@ no dynamic loader and too small a C library for Mesa.
 flowchart LR
     p["program"] --> l["libvulkan.so.1<br/>Khronos loader"]
     l -- "virtio_icd.json" --> v["libvulkan_virtio.so<br/>Mesa 26.3.2"]
-    v --> d["libdrm.so.2<br/>tools/venus/libdrm.c"]
+    v --> d["libdrm.so.2<br/>tools/libdrm"]
     d --> g["/dev/gpu0"]
 ```
 
 `tools/venus/build.sh` builds, on a Linux host with the ARM64 toolchain and sysroot of `tools/lara-engine.py`,
 a folder with the files of a disk: the glibc loader and libraries of the sysroot, the Vulkan loader, Venus
-(built with `-Dvulkan-drivers=virtio`, without LLVM; its build downloads `venus-protocol`), our `libdrm.so.2`, the
+(built with `-Dvulkan-drivers=virtio`, without LLVM; its build downloads `venus-protocol`), `libdrm.so.2`, the
 ICD file and two test programs. Venus is 1.8 MB, the whole folder 6 MB. Nothing of it is in the system image.
 
 The ICD file is where the Vulkan loader looks by itself, `/usr/share/vulkan/icd.d`: a program with the `gpu`

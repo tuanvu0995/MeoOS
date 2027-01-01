@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 struct proc;
+struct pci_dev;
 struct gpu_file;                        /* one open() of the device */
 struct gpu_fence;                       /* one submission's end */
 struct gpu_sync;                        /* a sync file: a set of fences */
@@ -69,6 +70,9 @@ struct gpu_driver {
      * handle for it was closed, whoever made the buffer. May sleep. */
     int  (*bo_import)(void *priv, struct gpu_bo *bo);
     void (*bo_close)(void *priv, struct gpu_bo *bo);
+    /* The PCI function that programs know the device by (DRM_IOCTL_MEOOS_DEVICE: Mesa picks the chip's figures by
+     * its ids). NULL: nothing depends on it, and it is a platform device to them. */
+    const struct pci_dev *pci;
 };
 
 /* Register the driver behind /dev/gpu0 and the device file itself; once, at boot. False: there is a driver already,

@@ -65,6 +65,7 @@ That history is not part of the public repository.
 | [wifi.md](wifi.md) | you touch the Wi-Fi core or write a Wi-Fi driver (not in the image yet) |
 | [wireless-design.md](wireless-design.md) | you plan or add Wi-Fi or Bluetooth support |
 | [virtio-gpu.md](virtio-gpu.md) | you work on the virtio-gpu driver or want Vulkan in a QEMU guest on a Mac |
+| [libdrm.md](libdrm.md) | you work on the library between Mesa and `/dev/gpu0`, or port a program that uses it |
 | [gpu-device.md](gpu-device.md) | you work on the GPU device for programs (`/dev/gpu0`, Vulkan through Mesa) |
 | [gpu-compositor.md](gpu-compositor.md) | you work on composing the windows on the GPU |
 | [gpu-window-buffers.md](gpu-window-buffers.md) | a program draws with the GPU and its window should show the buffer without a copy |

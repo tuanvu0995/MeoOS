@@ -15,7 +15,7 @@
 #include "gpu_abi.h"
 #include "c3os_syscall.h"
 
-#define BO_FENCES_MAX       64          /* fences not yet signalled on one buffer: all there can be at once */
+#define BO_FENCES_MAX       64          /* fences not yet signalled on one buffer */
 
 struct gpu_bo_fence {
     struct gpu_bo_fence *next;
@@ -164,16 +164,36 @@ void gpu_resv_release(struct gpu_fence *x)
 
 /* ---- the descriptor of a buffer ---- */
 
-/* A sync file of what the caller would have to wait for: to read ('write' false) the writes, to write all */
-static long export_sync_file(struct gpu_bo *bo, struct proc *p, bool write)
+/* What the caller would have to wait for, each with a reference: to read ('write' false) the writes, to write all */
+static uint32_t fences_of(struct gpu_bo *bo, bool write, struct gpu_fence *fences[BO_FENCES_MAX])
 {
-    struct gpu_fence *fences[BO_FENCES_MAX];
     uint32_t n = 0;
     gpu_lock();
     prune(bo, false);
     for (const struct gpu_bo_fence *e = bo->fences; e && n < BO_FENCES_MAX; e = e->next)
         if (write || e->write) gpu_fence_ref(fences[n++] = e->fence);
     gpu_unlock();
+    return n;
+}
+
+/* Before the processor reads or writes the buffer in a mapping: the GPU is done with it. Afterwards there is nothing
+ * to do: every mapping has the caching the device can live with (gpu_bo.cache). */
+static long cpu_access(struct gpu_bo *bo, uint64_t flags)
+{
+    if (!(flags & DMA_BUF_SYNC_RW) || (flags & ~(uint64_t)(DMA_BUF_SYNC_RW | DMA_BUF_SYNC_END))) return -C3_EINVAL;
+    if (flags & DMA_BUF_SYNC_END) return 0;
+    struct gpu_fence *fences[BO_FENCES_MAX + 1];
+    uint32_t n = fences_of(bo, flags & DMA_BUF_SYNC_WRITE, fences);
+    fences[n] = NULL;
+    long r = n ? gpu_sync_wait_all(fences) : 0;
+    while (n) gpu_fence_unref(fences[--n]);
+    return r;
+}
+
+static long export_sync_file(struct gpu_bo *bo, struct proc *p, bool write)
+{
+    struct gpu_fence *fences[BO_FENCES_MAX];
+    uint32_t n = fences_of(bo, write, fences);
     long fd = gpu_sync_file_new(p, fences, n);          /* of none: signalled already */
     while (n) gpu_fence_unref(fences[--n]);
     return fd;
@@ -203,6 +223,14 @@ static long import_sync_file(struct gpu_bo *bo, struct proc *p, int fd, bool wri
 
 long gpu_resv_ioctl(struct gpu_bo *bo, struct proc *p, unsigned long req, uint64_t uarg)
 {
+    if ((uint32_t)req == DMA_BUF_IOCTL_SYNC) {
+        struct dma_buf_sync s;
+        if (copy_from_user(p, &s, uarg, sizeof(s))) return -C3_EFAULT;
+        task_nokill_enter();
+        long r = cpu_access(bo, s.flags);
+        task_nokill_leave();
+        return r;
+    }
     bool out = (uint32_t)req == DMA_BUF_IOCTL_EXPORT_SYNC_FILE;
     if (!out && (uint32_t)req != DMA_BUF_IOCTL_IMPORT_SYNC_FILE) return -C3_ENOTTY;
     struct dma_buf_sync_file a;

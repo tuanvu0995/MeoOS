@@ -5,16 +5,16 @@
     tools/venus/package.py --arch x86_64 --tree <tree> --keys <build>/keys --out <dir>
 
 For amd64 the tree is the one tools/anv/build.sh made: it holds the libraries and the programs, built already, and
-the package gets meo-vulkan.c3pkg, vktest.c3pkg, tri.c3pkg, wsitest.c3pkg and vkcompute.c3pkg.
+the package gets meo-vulkan.c3pkg, vktest.c3pkg, tri.c3pkg, wsitest.c3pkg, vkcompute.c3pkg and drmtest.c3pkg.
 
 --tree     the files of a disk that tools/venus/build.sh made (Mesa's Venus driver and the libraries): read only
 --sysroot  the ARM64 glibc sysroot that tree was built with, the folder that holds usr/ and lib/: read only
 --keys     the TEST keys of a build: meo-vulkan is signed with pkg-test-vendor.key, the programs with pkg-test.key
---out      gets meo-vulkan.c3pkg, vktest.c3pkg, tri.c3pkg, wsitest.c3pkg, vk-triangle.c3pkg and, to test the refusal,
+--out      gets meo-vulkan.c3pkg, vktest.c3pkg, tri.c3pkg, wsitest.c3pkg, drmtest.c3pkg, vk-triangle.c3pkg and, to test the refusal,
            third-party/meo-vulkan.c3pkg (the same library signed with pkg-test.key), newer/meo-vulkan.c3pkg
            (version 1.2.0) and abi2/meo-vulkan.c3pkg (another ABI), to test updates
 
-Mesa is not built here. The replacement libdrm and the programs are built from this source tree with clang,
+Mesa is not built here. libdrm (tools/libdrm) and the programs are built from this source tree with clang,
 rust-lld and cargo (target aarch64-unknown-none), which run on macOS and on Linux. The same inputs and tools
 give the same files, byte for byte."""
 import argparse, hashlib, io, json, os, shutil, subprocess, sys, contextlib
@@ -45,6 +45,11 @@ WSI_MANIFEST = {"file_format_version": "1.2.0", "layer": {
     "disable_environment": {"MEOOS_DISABLE_WSI": "1"}}}
 # The exact versions of what is shipped. The first is checked against the library itself.
 GLIBC = "Debian GLIBC 2.44-6"
+LIBDRM = os.path.join(ROOT, "third_party/libdrm")
+LIBDRM_NOTICE = """libdrm 2.4.125 (libdrm.so.2), built for MeoOS
+    Upstream's files are unmodified; how it finds the device is replaced (tools/libdrm/libdrm.c of MeoOS, MIT).
+    The notices of its authors, and the licence (MIT): libdrm.txt
+"""
 NOTICE = """meo-vulkan: what this package ships
 
 glibc 2.44, Debian package version 2.44-6 (%(glibc)s), unmodified
@@ -65,12 +70,12 @@ Zstandard 1.6.0, unmodified
 libVkLayer_meoos_wsi.so
     The window-system layer of MeoOS (tools/venus/wsi.c), MIT: MIT.txt. It is built with the Vulkan headers
     (Apache-2.0 OR MIT).
-libdrm.so.2
-    A replacement written for MeoOS (tools/venus/libdrm.c), GNU AGPL version 3 or later: AGPL-3.0.txt. It is built
-    with the headers of libdrm (MIT).
-
+%(libdrm)s
 Files of this build (SHA-256):
 """
+
+
+LIBDRM_INCLUDES = ("-I" + LIBDRM, "-I" + os.path.join(LIBDRM, "include/drm"))
 
 
 def run(*args, **kw):
@@ -117,8 +122,8 @@ class Cross:
                   os.path.join(self.lib, "crt1.o"), os.path.join(self.lib, "crti.o"), *objects,
                   "-lvulkan", *libs, "-lc", os.path.join(self.lib, "crtn.o"))
 
-    def shared(self, out, soname, objects):
-        self.link(out, "-shared", "-soname", soname, *objects, "-lc")
+    def shared(self, out, soname, objects, *flags):
+        self.link(out, "-shared", "-soname", soname, *flags, *objects, "-lc")
 
 
 def package(out, key, conf, elf=None, files=None, arch="aarch64"):
@@ -154,9 +159,11 @@ def library_files(tree, cross, stage):
     with open(os.path.join(lib, "libc.so.6"), "rb") as f:
         if GLIBC.encode() not in f.read():
             sys.exit("package.py: the tree's glibc is not %s: correct GLIBC and NOTICE" % GLIBC)
-    drm = cross.compile(os.path.join(HERE, "libdrm.c"), "libdrm", "-fPIC",
-                        "-I" + os.path.join(cross.sys, "usr/include/libdrm"))
-    cross.shared(os.path.join(lib, "libdrm.so.2"), "libdrm.so.2", [drm])
+    source = os.path.join(ROOT, "tools/libdrm")         # as tools/libdrm/build.sh does it with gcc
+    drm = cross.compile(os.path.join(source, "libdrm.c"), "libdrm", "-fPIC", *LIBDRM_INCLUDES,
+                        "-fno-semantic-interposition", "-Wno-unused-function", "-Wno-unused-but-set-variable")
+    cross.shared(os.path.join(lib, "libdrm.so.2"), "libdrm.so.2", [drm], "-Bsymbolic", "-z", "now",
+                 "--version-script=" + os.path.join(source, "libdrm.map"))
     wsi = cross.compile(os.path.join(HERE, "wsi.c"), "wsi", "-fPIC", "-fvisibility=hidden",
                         "-I" + os.path.join(ROOT, "include"), "-I" + HERE)
     cross.shared(os.path.join(lib, WSI), WSI, [wsi])
@@ -170,8 +177,9 @@ def library_files(tree, cross, stage):
         shutil.copyfile(os.path.join(HERE, "licenses", name), os.path.join(licences, name))
     shutil.copyfile(os.path.join(ROOT, "LICENSE"), os.path.join(licences, "AGPL-3.0.txt"))
     shutil.copyfile(os.path.join(ROOT, "senfs/LICENSE"), os.path.join(licences, "LGPL-2.1.txt"))
+    shutil.copyfile(os.path.join(LIBDRM, "LICENSE"), os.path.join(licences, "libdrm.txt"))
     names = sorted(os.listdir(lib))
-    write(os.path.join(licences, "NOTICE.txt"), NOTICE % {"glibc": GLIBC} +
+    write(os.path.join(licences, "NOTICE.txt"), NOTICE % {"glibc": GLIBC, "libdrm": LIBDRM_NOTICE} +
           "".join("    %s  lib/%s\n" % (sha256(os.path.join(lib, n)), n) for n in names))
 
 
@@ -203,9 +211,7 @@ AMD64_NOTICE = """meo-vulkan for amd64: what this package ships
 
 Mesa 26.3.2 (ANV, the Vulkan driver for Intel GPUs), unmodified
     Copyright (C) the Mesa authors. MIT, with some files under other permissive licences: MIT.txt
-libdrm.so.2
-    A replacement written for MeoOS (tools/anv/libdrm.c), MIT: MIT.txt
-libVkLayer_meoos_wsi.so
+%(libdrm)slibVkLayer_meoos_wsi.so
     The window-system layer of MeoOS (tools/venus/wsi.c), MIT: MIT.txt
 glibc, libstdc++, libgcc, zlib, Zstandard and the Khronos Vulkan-Loader, unmodified, from Debian
     The versions are in VERSIONS.txt and each one's copyright and licence in the file of its package's name. The
@@ -235,7 +241,8 @@ def amd64(tree, keys, out):
     licences = os.path.join(stage, "share/licenses")
     shutil.copytree(os.path.join(tree, "licenses"), licences)
     shutil.copyfile(os.path.join(HERE, "licenses", "MIT.txt"), os.path.join(licences, "MIT.txt"))
-    write(os.path.join(licences, "NOTICE.txt"), AMD64_NOTICE +
+    shutil.copyfile(os.path.join(LIBDRM, "LICENSE"), os.path.join(licences, "libdrm.txt"))
+    write(os.path.join(licences, "NOTICE.txt"), AMD64_NOTICE % {"libdrm": LIBDRM_NOTICE} +
           "".join("    %s  lib/%s\n" % (sha256(os.path.join(lib, n)), n) for n in sorted(AMD64_LIBRARIES)))
     conf = write(os.path.join(work, "meo-vulkan.conf"),
                  "id = meo-vulkan\nname = Intel graphics\nversion = 1.1.1\nshared-library = yes\nabi = 1\n")
@@ -244,7 +251,7 @@ def amd64(tree, keys, out):
     shutil.copy2(os.path.join(tree, "data/composer/composer"), os.path.join(stage, "libexec/composer"))
     package(os.path.join(out, "meo-vulkan.c3pkg"), vendor, conf, files=stage, arch="x86_64")
     for name, title in (("vktest", "Vulkan Test"), ("tri", "Vulkan C Triangle"), ("wsitest", "Vulkan Window Test"),
-                        ("vkcompute", "Vulkan Compute Test")):
+                        ("vkcompute", "Vulkan Compute Test"), ("drmtest", "DRM Test")):
         conf = write(os.path.join(work, name + ".conf"), "id = %s\nname = %s\nversion = 1.0.0\n"
                      "permissions = gpu\ndepends = meo-vulkan:1\ncommand-line = yes\n" % (name, title))
         package(os.path.join(out, name + ".c3pkg"), third, conf,
@@ -300,6 +307,13 @@ def main():
         conf = write(os.path.join(work, name + ".conf"), "id = %s\nname = %s\nversion = 1.0.0\n"
                      "permissions = gpu\ndepends = meo-vulkan:1\ncommand-line = yes\n" % (name, title))
         package(os.path.join(out, name + ".c3pkg"), third, conf, elf=elf)
+
+    elf = os.path.join(work, "drmtest.elf")
+    cross.program(elf, [cross.compile(os.path.join(ROOT, "tools/libdrm/drmtest.c"), "drmtest", *LIBDRM_INCLUDES),
+                        os.path.join(stage, "lib/libdrm.so.2")])
+    conf = write(os.path.join(work, "drmtest.conf"), "id = drmtest\nname = DRM Test\nversion = 1.0.0\n"
+                 "permissions = gpu\ndepends = meo-vulkan:1\ncommand-line = yes\n")
+    package(os.path.join(out, "drmtest.c3pkg"), third, conf, elf=elf)
 
     elf, licences = os.path.join(work, "vk-triangle.elf"), os.path.join(work, "vk-triangle")
     rust_triangle(cross, elf, licences)
