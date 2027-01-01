@@ -18,7 +18,7 @@ screen; the use of the swap partition, which is other work.
 
 ```mermaid
 flowchart TD
-    W["Introduction: a hobby system, no warranty"] --> L["License: Apache 2.0 in short, Agree"]
+    W["Introduction: a hobby system, no warranty"] --> L["License: the AGPL in short, Agree"]
     L --> C["Select a disk: name with the end of the serial, size, state.<br/>Nothing is chosen beforehand"]
     C --> S["Confirm: what is on it and what follows.<br/>Go back, or Erase and install"]
     S --> P["Administrator window: the last four characters of the serial (live: no password)"]

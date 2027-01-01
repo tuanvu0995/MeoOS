@@ -453,7 +453,7 @@ read the window's memory).
 | zlib | zlib | keep the notice in source; a credit is welcome |
 | zstd | BSD-3-Clause or GPL-2.0, we take BSD | licence text |
 | `libstdc++`, `libgcc_s` (amd64) | GPL-3.0 with the GCC Runtime Library Exception | notice; the exception lets programs link them |
-| our `libdrm.so.2` | Apache-2.0 | the licence text and a notice |
+| our `libdrm.so.2` | AGPL-3.0-or-later | the licence text and the source |
 | `xf86drm.h` (from libdrm, used to build it) | MIT | notice |
 
 The binaries come from Debian packages, so the sources to offer are Debian's source packages of the same

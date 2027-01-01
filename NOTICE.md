@@ -1,6 +1,7 @@
 # Notices
 
-Copyright (C) 2026 Pixalab Team. MeoOS is free software under the Apache License, Version 2.0 (`LICENSE`), and SenFS (`senfs/`) is under the GNU Lesser General Public License, version 2.1 or later
+Copyright (C) 2026 Pixalab Team. MeoOS is free software under the GNU Affero General Public License, version 3 or
+later (`LICENSE`), and SenFS (`senfs/`) is under the GNU Lesser General Public License, version 2.1 or later
 (`senfs/LICENSE`). The App SDK for apps of your own has its own repository and licence,
 <https://github.com/tuanvu0995/meoos-sdk>.
 
@@ -8,7 +9,7 @@ SenFS is a git submodule with its own repository, <https://github.com/tuanvu0995
 
 ## The MeoOS name and logo
 
-The logo artwork is **Copyright (C) 2026 Pixalab Team**. It is **not** licensed under the Apache License, the LGPL or
+The logo artwork is **Copyright (C) 2026 Pixalab Team**. It is **not** licensed under the GNU AGPL, the LGPL or
 any other licence of the project. You may:
 
 - copy and distribute it unchanged as part of an unmodified MeoOS, and of programs built with MeoOS's app library,
@@ -18,8 +19,10 @@ any other licence of the project. You may:
 A changed version of MeoOS uses a name and a logo of its own. No trademark right is granted by any of the
 project's licences. None of this restricts what you may do with the code.
 
-**The logo in a copy of MeoOS.** The files that contain the artwork are part of this repository, but the Apache
-License does not cover the artwork in them. The permissions above are the ones you have for it.
+**Additional permission under section 7 of the GNU AGPL version 3.** If you modify this program, or any work
+covered by it, by linking or combining it with the unchanged MeoOS logo artwork, the licensors of this program
+give you the additional permission to convey the resulting work. The logo artwork itself does not become covered
+by the AGPL, and its source is not part of the Corresponding Source that you have to license under it.
 
 The artwork is in these places, and nowhere else:
 

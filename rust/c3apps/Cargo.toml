@@ -2,7 +2,7 @@
 name = "c3apps"
 version = "0.1.0"
 edition = "2021"
-license = "Apache-2.0"
+license = "AGPL-3.0-or-later"
 description = "The system apps of MeoOS (no_std; every app is a program of its own, see src/bin)"
 
 [dependencies]

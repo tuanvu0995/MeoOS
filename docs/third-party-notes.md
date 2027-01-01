@@ -1,7 +1,7 @@
 # Third-party components: notes for publishing
 
 Notes collected while preparing the repository for publication. This is an engineering inventory, **not legal
-advice**. The system is under the Apache License 2.0; SenFS is under LGPL-2.1-or-later ([licensing.md](licensing.md)). See also `NOTICE.md`.
+advice**. The system is under the GNU AGPL version 3 or later; SenFS is under LGPL-2.1-or-later ([licensing.md](licensing.md)). See also `NOTICE.md`.
 
 ## Inventory
 
@@ -22,8 +22,7 @@ advice**. The system is under the Apache License 2.0; SenFS is under LGPL-2.1-or
 | dav1d 1.5.4 (AV1 decoder in C with ARM64 assembly; subset, unmodified; `config/` is our own) | `third_party/dav1d` | BSD-2-Clause | `COPYING`, `README.c3os` |
 | MT7601U Wi-Fi firmware `mt7601u.bin` (binary, unmodified, from linux-firmware), carried by the driver module (`drivers/usb/usb_mt7601u_fw.c`) | `third_party/firmware` | Ralink (a MediaTek company) firmware licence: redistribution in binary form, no reverse engineering | `LICENCE.ralink_a_mediatek_company_firmware`, `README.c3os` (source and SHA-256) |
 | Linux mt7601u driver: register numbers, the order of the start-up steps and the tables of register values the chip needs, restated in our own code (no code copied) | `drivers/usb/usb_mt7601u.h`, `usb_mt7601u_phy.c` | the Linux files are GPL-2.0-only; register numbers and values are facts of the hardware, restated in our own code, so no GPL notice is needed (decided 30/12) | the SPDX lines of `drivers/net/wireless/mediatek/mt7601u/` |
-| Linux HDA Cirrus Logic driver: the CS4208's processing coefficients and the MacBook's speaker amplifier on GPIO 0, restated in our own code (no code copied) | `drivers/hda_out.c` | the Linux file is GPL-2.0-or-later (Copyright (c) 2009 Takashi Iwai), register values are facts of the hardware, restated in our own code, so no GPL notice is needed. The GPIO 0 amplifier is also in the quirk tables of FreeBSD `hdaa_patches.c` (BSD-2-Clause) and OpenBSD `azalia_codec.c` (ISC); no permissively licensed source of the two coefficient values is known | the SPDX line and header of `sound/pci/hda/patch_cirrus.c` (v6.12) |
-| Linux e1000e driver: the order of the start-up steps and register values of the chipset MAC (I219), restated in our own code (no code copied) | `drivers/e1000e*.c`, `e1000e_hw.h` | the Linux driver is GPL-2.0-only; hardware facts, restated, so no GPL notice is needed. Intel's own BSD-3-Clause code in FreeBSD (`sys/dev/e1000/e1000_ich8lan.c`) has most of the same functions | [e1000e.md](e1000e.md) |
+| Linux HDA Cirrus Logic driver: the CS4208's processing coefficients and the MacBook's speaker amplifier on GPIO 0, restated in our own code (no code copied) | `drivers/hda_out.c` | the Linux file is GPL-2.0-or-later (Copyright (c) 2009 Takashi Iwai), which AGPL-3.0-or-later can be combined with; register values are facts of the hardware | the SPDX line and header of `sound/pci/hda/patch_cirrus.c` (v6.12) |
 | OpenBSD bwfm(4): the BCM43602's registers, the start-up order, the msgbuf message layouts, firmware variables, scan results and events, restated in our own code (no code copied); Linux brcmfmac (GPL) not used | `drivers/wifi/bwfm.h`, `bwfm.c`, `bwfm_chip.c`, `bwfm_msg.c` | ISC (Copyright 2010-2016 Broadcom Corporation; 2016, 2017 Patrick Wildt) | `third_party/licenses/bwfm-ISC.txt`; the headers of `sys/dev/ic/bwfm.c` 1.118 and `sys/dev/pci/if_bwfm_pci.c` 1.79 |
 | BCM43602 firmware `brcmfmac43602-pcie.bin` (linux-firmware): **not** in the repository or the image; the user puts it in `/data/firmware/brcm/` | — | Broadcom's firmware licence | linux-firmware `LICENCE.broadcom_bcm43xx` |
 | libvpx 1.15.2 (VP8 and VP9 decoders, VP8 encoder; subset, unmodified; `config/` is written by its configure script) | `third_party/libvpx` | BSD-3-Clause, with a patent licence from Google (`PATENTS`) | `LICENSE`, `PATENTS`, `README.c3os` |
@@ -112,7 +111,7 @@ pictures drawn by `make.py` there and encoded with Pillow (libjpeg); they contai
 The project licence is chosen ([licensing.md](licensing.md)). What still has to be watched or done:
 
 * **Permissive libraries** (littlefs, lwIP, Monocypher, dav1d, libvpx, JetBrains Mono, Rust runtime): all allow
-  redistribution with their notices kept. They are compatible with Apache-2.0 for combined distribution; their own
+  redistribution with their notices kept. They are compatible with AGPL-3.0-or-later for combined distribution; their own
   license texts must stay with the files (`NOTICE.md` lists them).
 * **Notices in a binary release:** the system image does not contain any of these license texts yet. A release of
   an image has to ship them beside it, or the image has to carry them (**Planned**).
@@ -121,7 +120,7 @@ The project licence is chosen ([licensing.md](licensing.md)). What still has to 
 * **JetBrains Mono (OFL)**: the glyph bitmaps in `gfx_fontdata.c` are derived from JetBrains Mono,
   so that file stays under the OFL (do not sell it by itself, keep the license text with it). Bundling them with
   software under another license is permitted.
-* **Symphonia (MPL-2.0)**: copyleft per file. It may be combined with code under another license, Apache-2.0 included, but
+* **Symphonia (MPL-2.0)**: copyleft per file. It may be combined with code under another license, AGPL-3.0-or-later included, but
   its files and our changes to them stay MPL-2.0 and their source must be available to whoever gets a binary.
 * **Audio patents**: MP3's patents have expired; FLAC, Vorbis and Opus are free to use. There is no AAC decoder in
   the tree. See [audio-decoding.md](audio-decoding.md#patents).

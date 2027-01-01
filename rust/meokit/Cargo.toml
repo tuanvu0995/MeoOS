@@ -2,7 +2,7 @@
 name = "meokit"
 version = "0.1.0"
 edition = "2021"
-license = "Apache-2.0"
+license = "AGPL-3.0-or-later"
 description = "Kernel bindings and the c3ui toolkit for MeoOS apps (no_std)"
 
 [dependencies]

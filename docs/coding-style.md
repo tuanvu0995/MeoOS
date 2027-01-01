@@ -14,7 +14,7 @@ feature, they win. Prefer the smaller design, fixed limits over unbounded growth
    (that directory holds examples from before this rule).
 3. Portable code never touches hardware directly: only through `include/hal.h` or a driver interface.
 4. No new third-party code without a note in `docs/third-party-notes.md` and `NOTICE.md`.
-5. Licences ([licensing.md](licensing.md)): the system is under the Apache License 2.0, SenFS is
+5. Licences ([licensing.md](licensing.md)): the system is under the GNU AGPL version 3 or later, SenFS is
    LGPL-2.1-or-later. A file that the App SDK also publishes never depends on a file that it does not. No licence
    headers in source files until one-line SPDX identifiers are added in one announced commit; no change to the
    licence files.
