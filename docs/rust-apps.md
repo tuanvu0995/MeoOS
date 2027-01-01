@@ -50,7 +50,7 @@ by `user/lib` on top of system calls, with the kernel's names and prototypes.
 | `editor.rs` | text editing logic shared by `text_input` and `text_area`, soft wrap; `Editor.wrap` and `Editor.paper` | none |
 | `sandbox.rs` | permission status and requests, the app manifest macro | `sandbox.h` ([sandbox-design.md](sandbox-design.md)) |
 | `audio` (the crate `rust/c3audio`) | sound: `Player` and the never-waiting `output::Output` over `/dev/dsp`, master volume and mute over `/dev/mixer`; tested on the host | `sdk/user/lib/audio.c` ([audio-design.md](audio-design.md#device-files)) |
-| `recorder.rs` | the Voice Recorder's logic without a window; tested on the host | none |
+| `recorder.rs` | Voice Recorder's names and rules without a window; tested on the host | none |
 | `wav.rs` | WAV files with 16-bit PCM: header, parser, book-keeping of a recording; tested on the host (`tools/audio-test.sh`) | none ([audio-design.md](audio-design.md)) |
 | `notestore/` | the note store for Notes and Sticky Notes: Markdown files, folders, trash, safe save, search ([notes.md](notes.md)) | through `fs.rs` |
 | `notestate/` | what Notes and Sticky Notes decide without drawing: save timing, `windows.conf` ([notes.md](notes.md)) | through `notestore` |
@@ -108,6 +108,7 @@ exit code writes its own `main` (see `bin/nettest.rs`).
 | `photos` | `apps/photos/` | Photos ([images.md](images.md)) |
 | `terminal` | `apps/terminal.rs`, `terminal_vt.rs` | Terminal ([terminal.md](terminal.md)); draws its own cell grid instead of using c3ui widgets |
 | `taskmgr` | `apps/taskmgr.rs` | Task Manager |
+| `recorder` | `bin/recorder/` (an app folder), `recorder.rs`, `wav.rs` | Voice Recorder ([audio-design.md](audio-design.md#voice-recorder)) |
 | `prefs` | `apps/prefs.rs` | System Settings; `prefs <page>` opens a page, `prefs privacy <app id>` with that app chosen |
 | `archiver` | `apps/archiver/` | Archiver ([archiver.md](archiver.md)) |
 | `archive-tool` | `apps/arctool/` | `tar`, `gzip`, `zip` and the like ([archive-commands.md](archive-commands.md)) |

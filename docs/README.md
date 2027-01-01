@@ -80,7 +80,7 @@ That history is not part of the public repository.
 | [stick-layout.md](stick-layout.md) | you change the partitions of the boot stick, what an update writes, or how the data partition is found and formatted (**Planned**) |
 | [arch-porting.md](arch-porting.md) | you write code that must work on both architectures, a PCI or virtio driver, or merge a branch into the two-architecture layout |
 | [porting.md](porting.md) | you add an architecture or a machine (the HAL contract) |
-| [audio-design.md](audio-design.md) | you touch sound: the mixer, a sound driver, volume, alert tones, WAV files, the recorder (a design: most of it is **Planned**, the state table says what exists) |
+| [audio-design.md](audio-design.md) | you touch sound: the mixer, a sound driver, volume, alert tones, WAV files, Voice Recorder (parts of the design are **Planned**; the state table says what exists) |
 | [reliability.md](reliability.md) | you touch the watchdog, crash record, reset reason or persistent log, or need to know which of them work on QEMU |
 | [immutable.md](immutable.md) | you need to know what is writable at run time and how the system image is protected |
 | [demand-loaded-system.md](demand-loaded-system.md) | you work on the memory the system image takes, or on how system programs are loaded on A/B systems |
