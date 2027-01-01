@@ -78,6 +78,21 @@ static int gen_meminfo(char *b, int max)
 /* User processes (proc/proc.c); kernels without them list none */
 __attribute__((weak)) int proc_gen_procs(char *b, int max) { if (max > 0) b[0] = 0; return 0; }
 
+/* Battery, charger and lid (soc/qemu-pc/acpi_battery.c); a machine without them has none */
+__attribute__((weak)) int platform_power_status(char *b, int max)
+{
+    return ksnprintf(b, (size_t)max, "battery=none\nac=unknown\nlid=unknown\nchanges=0\n");
+}
+
+__attribute__((weak)) bool platform_power_info(struct power_info *out) { return false; }
+
+/* Temperatures and fans (soc/qemu-pc/sensors.c); a machine without a known sensor chip lists none */
+__attribute__((weak)) int platform_sensors_status(char *b, int max)
+{
+    if (max > 0) b[0] = 0;
+    return 0;
+}
+
 static int gen_cpuinfo(char *b, int max)
 {
     int n = 0;
@@ -170,7 +185,7 @@ static const struct { const char *name; int (*gen)(char *b, int max); int size; 
 #ifdef CONFIG_LOCKSTAT
     { "lockstat", lockstat_proc, LOCKSTAT_PROC_SIZE },
 #endif
-    { "mounts", gen_mounts }, { "power", cpu_power_text },
+    { "mounts", gen_mounts }, { "power", platform_power_status }, { "sensors", platform_sensors_status }, { "power", cpu_power_text },
     { "procs", proc_gen_procs, 160 + MAX_TASKS * (176 + VPATH_MAX) },
     { "reset", reliab_proc_reset }, { "schedlat", schedlat_proc, SCHEDLAT_PROC_SIZE },
     { "services", init_proc_services, SVC_PROC_SIZE }, { "syslog", reliab_proc_syslog },

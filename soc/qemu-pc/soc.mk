@@ -8,6 +8,8 @@ LDSCRIPT := soc/qemu-pc/link.ld
 SOC_CFLAGS += -DMAX_CPUS=32
 SOC_SRCS := drivers/bus/virtio_pci.c drivers/video/bootfb.c
 # The internal disks, read only (docs/internal-disks.md)
+# A MacBook's sensor chip, read only (docs/pc-boot.md, "Temperatures and fans"); silent on other machines
+SOC_SRCS += drivers/apple/smc.c
 SOC_SRCS += drivers/storage/report.c drivers/storage/nvme.c drivers/storage/ahci.c
 # The native Intel display driver writes to the graphics hardware and is not cleared for a real PC yet
 # (docs/pc-boot.md): it is linked only when asked for. tools/pc-boot-test.py checks that it is not.

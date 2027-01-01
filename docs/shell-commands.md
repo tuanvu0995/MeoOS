@@ -122,6 +122,8 @@ These are programs, not kernel commands; options and limits are in [archive-comm
 | `ps` | tasks: PID, UID, priority, state, stack used/size, CPU time, name |
 | `top [-n count]` | CPU share per task, refreshed every second; any key ends it |
 | `free [-b]` | kernel heap: total, used, free, largest free block, in KiB (`-b` bytes) |
+| `battery` | battery, charger and lid, as `/proc/power` shows them ([pc-boot.md](pc-boot.md#battery-charger-and-lid)) |
+| `sensors` | temperatures and fan speeds, as `/proc/sensors` shows them ([pc-boot.md](pc-boot.md#temperatures-and-fans)) |
 | `uptime` | time of day (once known), time since boot, number of tasks |
 | `uname [-a\|-s\|-n\|-r\|-v\|-m]` | system name, node, release, build date, machine |
 | `hostname` | the name in `/etc/hostname`, or `meoos` |

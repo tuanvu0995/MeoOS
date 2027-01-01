@@ -51,6 +51,10 @@ void acpi_power_init(void);                 /* acpi_power.c */
 const char *acpi_power_off(void);
 void acpi_reset(void);
 uint8_t acpi_century_register(void);        /* for cmos_rtc.c; 0: none */
+void acpi_battery_init(const uint8_t *dsdt, uint32_t len);    /* acpi_battery.c */
+void acpi_battery_start(void);              /* once tasks run: the polling task */
+void sensors_init(const uint8_t *dsdt, uint32_t len);         /* sensors.c */
+void sensors_start(void);                   /* once tasks run: the polling task */
 void bootcon_last_words(void);
 void bootcon_take(void);                /* the log takes the screen back from the desktop */
 void lapic_stop(void);

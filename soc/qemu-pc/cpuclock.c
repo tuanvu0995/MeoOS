@@ -111,4 +111,6 @@ void platform_cpus_started(void)
 {
     uint32_t r[4];
     if (cpu_leaf6(r) && (r[2] & CPUID6_ECX_APERF)) task_create("clock", report_task, NULL, 4096, 3, NULL);
+    acpi_battery_start();
+    sensors_start();
 }
