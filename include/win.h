@@ -158,6 +158,7 @@ enum win_key {
     WK_BACKSPACE = 0x100, WK_TAB, WK_ENTER, WK_ESC, WK_DELETE, WK_LEFT, WK_RIGHT, WK_UP, WK_DOWN,
     WK_HOME, WK_END, WK_PGUP, WK_PGDN, WK_INSERT,
     WK_F1 = 0x120,      /* WK_F1 + n - 1 is Fn, up to F12 */
+    WK_CODE = 0x200,    /* WIN_TEXT_SHORTCUT: WK_CODE + evdev code */
     WK_PASTE = 0x130,   /* no key of a keyboard: the display server sends it to paste the clipboard into the window
                          * (a pick from the clipboard history) */
 };
@@ -574,7 +575,11 @@ bool win_available(void);                                   /* is there a displa
 bool win_server_task(int *id, uint32_t *serial);
 /* Tell the display server what has the keyboard focus inside the window, so that input methods only
  * work on text. The default is WIN_TEXT_NONE: keys arrive raw. The c3ui text widgets call this themselves. */
-enum { WIN_TEXT_NONE = 0, WIN_TEXT_NORMAL = 1, WIN_TEXT_PASSWORD = 2 };
+enum { WIN_TEXT_NONE = 0, WIN_TEXT_NORMAL = 1, WIN_TEXT_PASSWORD = 2,
+       /* A system program is asking for a new shortcut: the next keys are the window's and no shortcut of the
+        * system but lock and log out acts. A key is told as WIN_EV_KEY with key = WK_CODE + its evdev code and
+        * mods as held. Refused for other programs. */
+       WIN_TEXT_SHORTCUT = 3 };
 void win_text_input(int id, int mode);
 /* System clipboard (include/clipboard.h), UTF-8 text up to CLIP_MAX bytes. Only the app that owns the
  * focused window may use it: from any other task (so also from every task when there is no display) set

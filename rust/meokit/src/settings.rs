@@ -57,7 +57,7 @@ pub fn get_bool(key: &str, default: bool) -> bool {
 
 /// The text of a setting; `None` if it is not set.
 pub fn get_string(key: &str) -> Option<String> {
-    let mut buf = [0u8; 64];
+    let mut buf = [0u8; 256];
     let n = unsafe { setting_get_str(z(key).as_ptr() as *const c_char, buf.as_mut_ptr(), buf.len() as c_int) };
     if n < 0 {
         None
