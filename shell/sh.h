@@ -12,7 +12,7 @@
 #define MAX_FRAMES    6         /* nesting depth of if/while/for */
 #define MAX_VARS      24
 #define PATH_DEFAULT  "/system/apps"    /* $PATH until it is set: what the program loader gives (proc/exec.c) */
-#define VAR_NAME_MAX  16
+#define VAR_NAME_MAX  64         /* tools take settings in long names (CLAUDE_CODE_...) */
 #define VAR_VAL_MAX   256       /* any file name fits */
 #define MAX_PARAMS    9         /* $1..$9 */
 #define PARAM_BUF     (VPATH_MAX + 160)

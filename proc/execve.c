@@ -53,8 +53,8 @@ void proc_vfork_forget(struct uthread *u)
 }
 
 /* ---- vfork() ---- */
-/* The child's copy of the descriptor table. An object that cannot have a second holder (a folder, a timer, some
- * sockets) is left out, as for C3_spawn. */
+/* The child's copy of the descriptor table. An object that cannot have a second holder (a timer, some sockets) is
+ * left out. */
 static bool copy_descriptors(struct proc *p, struct proc *c)
 {
     c->fd_limit = p->fd_limit;
@@ -68,7 +68,8 @@ static bool copy_descriptors(struct proc *p, struct proc *c)
             const struct pfd *o = proc_slot(c, i);
             seen = o->kind != PFD_FREE && o->ops == f->ops && o->obj == f->obj;
         }
-        if (!seen && f->kind != PFD_TTY && !(f->ops && f->ops->ref && f->ops->ref(f->obj))) continue;
+        if (!seen && f->kind != PFD_TTY && !(f->ops && f->ops->ref && f->ops->ref(f->obj)) && !proc_folder_share(f))
+            continue;
         *proc_slot(c, fd) = *f;
     }
     proc_fd_release(p, uthread_current());          /* held over the sleep, a close() would wait for it */
@@ -406,6 +407,7 @@ static long sys_execve(struct proc *p, const uint64_t *a)
     long r = strncpy_from_user(p, given, a[0], VPATH_MAX);
     if (r < 0) return r;
     if (!given[0]) return -C3_ENOENT;
+    if (!strcmp(given, "/proc/self/exe")) strlcpy(given, p->exe, VPATH_MAX);    /* the program again */
     long bad = proc_realpath(p, current_task->cwd, given, VFS_FOLLOW_LAST, path);
     if (bad && !path[0]) return bad;
     struct proc_start st = { .mem_max = p->mem->mem_max };

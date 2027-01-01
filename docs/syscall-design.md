@@ -254,11 +254,19 @@ with their dynamic linker and libraries in files on the disk. The loader:
 * maps the segments of a file on the disk privately from the page cache
   ([kernel/memory-and-exec.md](kernel/memory-and-exec.md#mapped-files-and-the-page-cache)), so that a start reads
   only what it touches;
+* loads an `ET_EXEC` program that is linked below `USER_BASE` where it says, if it lies in the low window
+  (`USER_LOW_BASE` to `USER_LOW_END`, `arch.h`: 2 MB to 1 GB on ARM64, 2 MB to `USER_BASE` + 896 MB on amd64); its
+  `brk` heap may grow up to the end of that window;
 * refuses, with a line on the console that says why: an `ET_EXEC` program linked anywhere else below `USER_BASE`, and
   a program whose dynamic linker is not there;
 * refuses segments that overlap or are not in address order, that would make a page writable and executable,
   that do not fit below the `mmap` area, or (for position-independent files) that ask for an alignment above 64 KB
   which no place in the program area has (more than 256 MB, or not a power of two).
+
+`/proc/self/fd/<n>`, alone or with more names after it, stands for the file or folder that descriptor `<n>` has open
+(`readlink` gives its path, `pipe:[n]` or `anon_inode:[n]`; the caller's rights to that path are checked as for any
+other), and `execve("/proc/self/exe")` runs the program again. These two links themselves cannot be removed or renamed
+(`EPERM`); what lies below `/proc/self/fd/<n>/` can.
 
 `readlink` answers the target of a symbolic link, and the program's path for `/proc/self/exe`; an open of
 `/proc/self/exe` opens the program's file for reading, which its sandbox may otherwise refuse (a backtrace reads
@@ -776,7 +784,11 @@ duplicates of a descriptor, `F_GETFL` reports it, and an object with a `nonblock
 also for `SOCK_NONBLOCK`); files and terminals ignore the flag (ask `ppoll` first); `kill` answers `-EBUSY` for an essential system task and `-EPERM` for another user's
 task (`task_kill()` decides); a sleep lasts at least the requested time; `ioctl(fd, TIOCGWINSZ)` on a terminal descriptor gives the size of
 the pty the process runs on (Terminal), and 80x24 when there is none (serial console, SSH); a size change is
-not announced (no `SIGWINCH`); `mmap` of `/dev/gpu0` is the GPU core's ([gpu-device.md](gpu-device.md)); `kill` of an essential system task is refused.
+not announced (no `SIGWINCH`); `TCGETS` and `TCSETS`, `TCSETSW`, `TCSETSF` work on the terminal of a command with
+Linux's `struct termios`, of which `ICANON`, `ECHO`, `ISIG`, `ICRNL` and `VMIN` (0 or more) have an effect: without
+`ICANON` a `read` returns the keys as they arrive (`-EAGAIN` with `O_NONBLOCK` and none waiting), `VTIME` is ignored, and
+the settings end with the command, so the shell never inherits them; `getrusage` reports the CPU time of the calling
+thread or process as user time and zero for children, and `wait4` fills its `rusage` with zeros; `mmap` of `/dev/gpu0` is the GPU core's ([gpu-device.md](gpu-device.md)); `kill` of an essential system task is refused.
 
 Planned, in this order:
 

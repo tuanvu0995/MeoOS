@@ -85,6 +85,13 @@ void tputs(struct tty *t, const char *s);
 /* The tty of the shell that runs a foreground command on t (kernel/app.c puts a tty of its own in front of
  * every such command), or NULL if t is not such a tty. Lets code find the real terminal behind a command. */
 struct tty *app_tty_under(struct tty *t);
+/* What a Linux program set on the terminal of a command (proc/proc.c). It lasts as long as the command, so the
+ * next one finds the terminal as usual, also after a program that crashed. */
+struct app_termios {
+    uint8_t linux_termios[36];      /* Linux's struct termios; holds nothing until `set` */
+    bool set, nonblock;
+};
+struct app_termios *app_termios(struct tty *t);    /* NULL if t is not the tty of a command */
 
 /* ---- heap ---- */
 #define OWNER_KERNEL (-1)
