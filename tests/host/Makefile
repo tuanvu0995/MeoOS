@@ -183,39 +183,41 @@ $(OUT)/privacy_test: privacy_test.c test.h privstub/kernel.h $(ROOT)/kernel/priv
 	@mkdir -p $(OUT)
 	$(HOSTCC) -Iprivstub -I. $(HOSTCFLAGS) privacy_test.c $(ROOT)/kernel/privacy.c -pthread -o $@
 
+FAT_SRCS := $(ROOT)/fs/fatvol.c $(ROOT)/lib/fatread.c       # the driver's FAT32 volumes
+
 # The SenFS driver and library on a disk in memory. vfs.h is copied so that its "kernel.h" is the stand-in.
 $(OUT)/fsd_create_test: test_fsd_create.c test.h $(wildcard fsstub/*.h) $(ROOT)/fs/senfs_drv.c $(ROOT)/fs/fsdrv.h \
                         $(ROOT)/include/vfs.h $(wildcard $(ROOT)/senfs/src/*.c $(ROOT)/senfs/include/*.h)
 	@mkdir -p $(OUT)/fsinc
 	cp $(ROOT)/include/vfs.h $(OUT)/fsinc/vfs.h
 	$(HOSTCC) -Ifsstub -I$(OUT)/fsinc -I. -I$(ROOT)/fs -I$(ROOT)/senfs/include -I$(ROOT)/senfs/src $(HOSTCFLAGS) \
-	    test_fsd_create.c $(ROOT)/fs/senfs_drv.c $(ROOT)/senfs/src/*.c -o $@
+	    test_fsd_create.c $(ROOT)/fs/senfs_drv.c $(ROOT)/senfs/src/*.c $(FAT_SRCS) -o $@
 
 $(OUT)/senfs_times_test: test_senfs_times.c test.h $(wildcard fsstub/*.h) $(ROOT)/fs/senfs_drv.c $(ROOT)/fs/fsdrv.h \
                          $(ROOT)/include/vfs.h $(wildcard $(ROOT)/senfs/src/*.c $(ROOT)/senfs/include/*.h)
 	@mkdir -p $(OUT)/fsinc
 	cp $(ROOT)/include/vfs.h $(OUT)/fsinc/vfs.h
 	$(HOSTCC) -Ifsstub -I$(OUT)/fsinc -I. -I$(ROOT)/fs -I$(ROOT)/senfs/include -I$(ROOT)/senfs/src $(HOSTCFLAGS) \
-	    test_senfs_times.c $(ROOT)/fs/senfs_drv.c $(ROOT)/senfs/src/*.c -o $@
+	    test_senfs_times.c $(ROOT)/fs/senfs_drv.c $(ROOT)/senfs/src/*.c $(FAT_SRCS) -o $@
 
 # The VFS and the SenFS driver with the kernel's own headers; vfsstub/ stands in for the CPU and the rest
 $(OUT)/fsync_dir_test: test_fsync_dir.c test.h vfsstub/arch.h vfsstub/stubs.c $(ROOT)/fs/vfs.c $(ROOT)/fs/senfs_drv.c \
                        $(ROOT)/fs/fsdrv.h $(ROOT)/include/vfs.h $(wildcard $(ROOT)/senfs/src/*.c $(ROOT)/senfs/include/*.h)
 	@mkdir -p $(OUT)
 	$(HOSTCC) -Ivfsstub -I$(ROOT)/fs -I$(ROOT)/senfs/include -I$(ROOT)/senfs/src $(HOSTCFLAGS) \
-	    test_fsync_dir.c vfsstub/stubs.c $(ROOT)/fs/vfs.c $(ROOT)/fs/senfs_drv.c $(ROOT)/senfs/src/*.c -o $@
+	    test_fsync_dir.c vfsstub/stubs.c $(ROOT)/fs/vfs.c $(ROOT)/fs/senfs_drv.c $(ROOT)/senfs/src/*.c $(FAT_SRCS) -o $@
 
 $(OUT)/fifo_test: test_fifo.c test.h vfsstub/arch.h vfsstub/stubs.c $(ROOT)/fs/vfs.c $(ROOT)/fs/senfs_drv.c \
                   $(ROOT)/fs/fsdrv.h $(ROOT)/include/vfs.h $(wildcard $(ROOT)/senfs/src/*.c $(ROOT)/senfs/include/*.h)
 	@mkdir -p $(OUT)
 	$(HOSTCC) -Ivfsstub -I$(ROOT)/fs -I$(ROOT)/senfs/include -I$(ROOT)/senfs/src $(HOSTCFLAGS) \
-	    test_fifo.c vfsstub/stubs.c $(ROOT)/fs/vfs.c $(ROOT)/fs/senfs_drv.c $(ROOT)/senfs/src/*.c -o $@
+	    test_fifo.c vfsstub/stubs.c $(ROOT)/fs/vfs.c $(ROOT)/fs/senfs_drv.c $(ROOT)/senfs/src/*.c $(FAT_SRCS) -o $@
 
 $(OUT)/usb_stall_test: test_usb_stall.c test.h vfsstub/arch.h vfsstub/stubs.c $(ROOT)/fs/vfs.c $(ROOT)/fs/senfs_drv.c \
                        $(ROOT)/fs/fsdrv.h $(ROOT)/include/vfs.h $(wildcard $(ROOT)/senfs/src/*.c $(ROOT)/senfs/include/*.h)
 	@mkdir -p $(OUT)
 	$(HOSTCC) -Ivfsstub -I$(ROOT)/fs -I$(ROOT)/senfs/include -I$(ROOT)/senfs/src $(HOSTCFLAGS) \
-	    test_usb_stall.c vfsstub/stubs.c $(ROOT)/fs/vfs.c $(ROOT)/fs/senfs_drv.c $(ROOT)/senfs/src/*.c -o $@
+	    test_usb_stall.c vfsstub/stubs.c $(ROOT)/fs/vfs.c $(ROOT)/fs/senfs_drv.c $(ROOT)/senfs/src/*.c $(FAT_SRCS) -o $@
 
 # Delayed writes of the same driver (fs/fsd_wb.h), with a cache that stands in for the page cache.
 $(OUT)/fsd_wb_test: test_fsd_wb.c test.h $(wildcard fsstub/*.h) $(ROOT)/fs/senfs_drv.c $(ROOT)/fs/fsdrv.h \
@@ -224,7 +226,7 @@ $(OUT)/fsd_wb_test: test_fsd_wb.c test.h $(wildcard fsstub/*.h) $(ROOT)/fs/senfs
 	@mkdir -p $(OUT)/fsinc
 	cp $(ROOT)/include/vfs.h $(OUT)/fsinc/vfs.h
 	$(HOSTCC) -Ifsstub -I$(OUT)/fsinc -I. -I$(ROOT)/fs -I$(ROOT)/senfs/include -I$(ROOT)/senfs/src $(HOSTCFLAGS) \
-	    test_fsd_wb.c $(ROOT)/fs/senfs_drv.c $(ROOT)/senfs/src/*.c -o $@
+	    test_fsd_wb.c $(ROOT)/fs/senfs_drv.c $(ROOT)/senfs/src/*.c $(FAT_SRCS) -o $@
 
 # Write-back of the page cache, against a driver and a page pool of the test's own. The headers that include
 # "kernel.h" are copied, so that it is the stand-in.
@@ -246,7 +248,7 @@ $(OUT)/utimens_test: test_utimens.c test.h vfsstub/arch.h vfsstub/stubs.c $(ROOT
 	$(HOSTCC) -Ivfsstub -I$(ROOT)/fs -I$(ROOT)/senfs/include -I$(ROOT)/senfs/src $(HOSTCFLAGS) \
 	    -Dfsn_event=unused_fsn_event -c vfsstub/stubs.c -o $(OUT)/utimens_stubs.o
 	$(HOSTCC) -Ivfsstub -I$(ROOT)/fs -I$(ROOT)/senfs/include -I$(ROOT)/senfs/src $(HOSTCFLAGS) \
-	    test_utimens.c $(OUT)/utimens_stubs.o $(OUT)/utimens_drv.o $(ROOT)/fs/vfs.c $(ROOT)/senfs/src/*.c -o $@
+	    test_utimens.c $(OUT)/utimens_stubs.o $(OUT)/utimens_drv.o $(ROOT)/fs/vfs.c $(ROOT)/senfs/src/*.c $(FAT_SRCS) -o $@
 
 $(OUT)/igd_test: igd_test.c test.h $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/intel/ggtt.c $(ROOT)/drivers/display_core.c \
                  $(wildcard $(ROOT)/drivers/intel/*.h) $(ROOT)/include/display.h
@@ -341,6 +343,10 @@ $(OUT)/volname_test: volname_test.c test.h $(ROOT)/lib/volname.c $(ROOT)/lib/utf
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) volname_test.c $(ROOT)/lib/volname.c $(ROOT)/lib/utf8.c -o $@
 
+$(OUT)/fatread_test: fatread_test.c test.h $(ROOT)/lib/fatread.c $(ROOT)/include/fatread.h
+	@mkdir -p $(OUT)
+	$(HOSTCC) $(HOSTCFLAGS) fatread_test.c $(ROOT)/lib/fatread.c -o $@
+
 $(OUT)/espfs_test: espfs_test.c test.h $(ROOT)/lib/espfs.c $(ROOT)/include/espfs.h $(ROOT)/lib/diskscan.c $(ROOT)/lib/gpt.c
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) espfs_test.c $(ROOT)/lib/espfs.c $(ROOT)/lib/diskscan.c $(ROOT)/lib/gpt.c $(ROOT)/lib/utf8.c -o $@
@@ -398,7 +404,7 @@ $(OUT)/diskmount_test: diskmount_test.c test.h $(wildcard diskstub/*.h) $(ROOT)/
 	cp $(ROOT)/include/vfs.h $(OUT)/mountinc/vfs.h
 	$(HOSTCC) -Idiskstub -I$(OUT)/mountinc -Ishim/arch -I. $(HOSTCFLAGS) -DCONFIG_SENFS diskmount_test.c -o $@
 
-TESTS := dmar_test volname_test diskscan_test diskguard_test gpt_test rootdisk_test render_test ramrange_test bootpath_test gopmode_test cmos_time_test page_test splash_test display_test igd_test glue_test glue_test_full glue_test_nohook dump_test notify_test restrict_test devmark_test fullscreen_test rowspan_test pointer_accel_test helper_test privacy_test fsd_create_test fsync_dir_test usb_stall_test senfs_times_test utimens_test realpath_test sshd_keys_test firewall_test hwp_test usb_retry_test usb_ring_test hdmi_audio_test execlists_test render_guard_test render_guard_test_restart espfs_test installwrite_test installkeep_test diskreport_test diskseen_test diskmount_test bt_crypto_test bt_test usb_bt_test wifi_test mt7601u_test frameshown_test screencopy_test turns_test compose_gate_test compose_gate_root_test test_handoff fifo_test gpu_desktop_test kmod_test driver_match_test driver_missing_test fsd_wb_test writeback_test
+TESTS := dmar_test volname_test diskscan_test diskguard_test gpt_test rootdisk_test render_test ramrange_test bootpath_test gopmode_test cmos_time_test page_test splash_test display_test igd_test glue_test glue_test_full glue_test_nohook dump_test notify_test restrict_test devmark_test fullscreen_test rowspan_test pointer_accel_test helper_test privacy_test fsd_create_test fsync_dir_test usb_stall_test senfs_times_test utimens_test realpath_test sshd_keys_test firewall_test hwp_test usb_retry_test usb_ring_test hdmi_audio_test execlists_test render_guard_test render_guard_test_restart espfs_test fatread_test installwrite_test installkeep_test diskreport_test diskseen_test diskmount_test bt_crypto_test bt_test usb_bt_test wifi_test mt7601u_test frameshown_test screencopy_test turns_test compose_gate_test compose_gate_root_test test_handoff fifo_test gpu_desktop_test kmod_test driver_match_test driver_missing_test fsd_wb_test writeback_test
 run: $(TESTS:%=$(OUT)/%) check-dump
 	for t in $(TESTS); do $(OUT)/$$t || exit 1; done
 

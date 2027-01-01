@@ -24,14 +24,23 @@ int disk_inspect(uint32_t id, struct disk_scan *s, struct gpt_table *t)
     s->table = SCAN_NO_TABLE;
     return 0;
 }
+static bool fat_stick;
 int senfs_probe(const struct senfs_bdev *dev, const struct senfs_mem *mem, struct senfs_probe_info *out)
 {
-    *out = (struct senfs_probe_info){ .kind = SENFS_PROBE_SENFS, .label = "stick" };
+    *out = (struct senfs_probe_info){ .kind = fat_stick ? 0 : SENFS_PROBE_SENFS, .label = "stick" };
+    return 0;
+}
+int fatvol_label(const struct blockdev *dev, char *out)
+{
+    if (!fat_stick) return -22;
+    strcpy(out, "FAT");
     return 0;
 }
 static int mounts_made;
+static uint32_t mounted_flags;
 int vfs_mount_volume(const struct blockdev *d, const char *name, char *at)
 {
+    mounted_flags = d->flags;
     snprintf(at, VPATH_MAX, "/volumes/%s %d", name, ++mounts_made);
     return 0;
 }
@@ -127,6 +136,15 @@ int main(void)
     CHECK(disk[2].unmounted == 1 && disk[2].closed == 1);
     CHECK(!disk_volume_at(0, &v));
     CHECK(ejected[1] == -1 && ejected[2] == -1);                /* pulled is not ejected */
+
+    SECTION("a FAT32 volume is read-only, whatever the drive allows");
+    memset(disk, 0, sizeof(disk));
+    mounts_made = 0;
+    fat_stick = true;
+    CHECK(disk_mount(1, 0) == 0 && (mounted_flags & BLK_READONLY));
+    CHECK(disk_volume_at(0, &v) && (v.flags & C3_VOLUME_READONLY) && !strcmp(v.at, "/volumes/FAT 1"));
+    CHECK(disk_unmount(1, 0) == 0);
+    fat_stick = false;
 
     SECTION("eject tells the disk list, a busy one does not");
     memset(disk, 0, sizeof(disk));

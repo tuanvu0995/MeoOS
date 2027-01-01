@@ -233,7 +233,7 @@ pub struct Part {
     pub windows: bool,
     /// The folder it is mounted on.
     pub mounted: Option<String>,
-    /// A SenFS volume, or contents the scanner does not know, which the system may try to mount.
+    /// A SenFS or FAT volume, or contents the scanner does not know, which the system may try to mount.
     pub mountable: bool,
     type_guid: [u8; 16],
 }
@@ -337,7 +337,7 @@ pub fn parts(id: u32) -> Option<Vec<Part>> {
                     blank: p.fs == 1,
                     windows: p.flags & WINDOWS != 0,
                     mounted: (p.flags & MOUNTED != 0).then(|| text(&p.at)),
-                    mountable: p.fs == 12 || (p.part == 0 && p.fs == 0),
+                    mountable: p.fs == 12 || p.fs == 2 || (p.part == 0 && p.fs == 0),
                     type_guid: p.kind,
                 }
             })

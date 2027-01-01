@@ -19,9 +19,13 @@
  * library commits nothing there and answers SENFS_ERR_AGAIN where it would have to; every such answer is met
  * here by having the cache write out, committing, and doing the call again (RETRY).
  *
+ * A further volume can also be a FAT32 one that another system wrote, a USB stick above all. It is read-only and
+ * goes through fs/fatvol.h: `v->fat` is set instead of `v->fs`.
+ *
  * Not supported yet: hard links, creating and following symbolic links, extended attributes. */
 #include "fsdrv.h"
 #include "fsd_wb.h"
+#include "fatvol.h"
 #include "clock.h"
 #include "hal.h"
 #include "page.h"
@@ -40,10 +44,13 @@ struct handle {
     uint64_t pos;                           /* files */
     int flags;                              /* files: VO_* */
     struct senfs_dir_cursor cur;            /* directories */
+    struct fatread_node node;               /* the FAT32 volumes: what was opened */
+    union { struct fatread_file file; struct fatread_dir dir; } fat;
 };
 
 struct volume {
-    struct senfs *fs;                       /* NULL: not mounted */
+    struct senfs *fs;                       /* NULL: not mounted, or not a SenFS one */
+    struct fatvol *fat;                     /* a FAT32 volume */
     const struct blockdev *dev;
     struct senfs_bdev bdev;
     uint32_t spb;                           /* sectors per block; max_count is never below this */
@@ -63,13 +70,15 @@ static struct volume vol[1 + VFS_VOLUMES_MAX];
 static struct volume *v = &vol[0];          /* the volume of the call that runs */
 static struct handle *handles;
 
+static bool in_use(const struct volume *m) { return m->fs || m->fat; }
+
 /* ---- which volume ---- */
 /* Chooses the volume that holds an absolute, normalised path; returns the path inside it, "/" for its top */
 static const char *route_path(const char *path)
 {
     for (unsigned i = 1; i <= VFS_VOLUMES_MAX; i++) {
         const struct volume *m = &vol[i];
-        if (m->fs && !strncmp(path, m->at, m->at_len) && (!path[m->at_len] || path[m->at_len] == '/')) {
+        if (in_use(m) && !strncmp(path, m->at, m->at_len) && (!path[m->at_len] || path[m->at_len] == '/')) {
             v = &vol[i];
             return path[m->at_len] ? path + m->at_len : "/";
         }
@@ -83,7 +92,7 @@ static bool holds_mount(const char *path)
 {
     size_t n = strlen(path);
     for (unsigned i = 1; i <= VFS_VOLUMES_MAX; i++)
-        if (vol[i].fs && !strncmp(vol[i].at, path, n) && (!vol[i].at[n] || vol[i].at[n] == '/')) return true;
+        if (in_use(&vol[i]) && !strncmp(vol[i].at, path, n) && (!vol[i].at[n] || vol[i].at[n] == '/')) return true;
     return false;
 }
 
@@ -314,6 +323,7 @@ static int64_t now_ns(void *ctx)
 /* May the volume be changed at all? */
 static int writable(void)
 {
+    if (v->fat) return VE_ROFS;
     if (v->shut) return v->shut;
     int e = senfs_error(v->fs);
     return e ? e : v->read_only ? VE_ROFS : 0;
@@ -571,6 +581,7 @@ int fsd_unmount(void)
     int r = 0;
     for (unsigned i = 0; i <= VFS_VOLUMES_MAX; i++) {      /* the root first: another drive may hang */
         v = &vol[i];
+        if (v->fat) { fatvol_unmount(v->fat); v->fat = NULL; }
         if (!v->fs) continue;
         int e = detach();
         if (e && !r) r = e;
@@ -582,7 +593,7 @@ int fsd_unmount(void)
 int fsd_volume_mount(const struct blockdev *d, const char *at)
 {
     unsigned i = 1;
-    while (i <= VFS_VOLUMES_MAX && vol[i].fs) i++;
+    while (i <= VFS_VOLUMES_MAX && in_use(&vol[i])) i++;
     if (i > VFS_VOLUMES_MAX || strlen(at) >= sizeof(vol[i].at)) return VE_NOMEM;
     v = &vol[i];
     *v = (struct volume){ 0 };
@@ -592,7 +603,13 @@ int fsd_volume_mount(const struct blockdev *d, const char *at)
     r = senfs_probe(&v->bdev, &mem, &p);
     mem_release();
     if (r) return r;
-    if (p.kind != SENFS_PROBE_SENFS) return VE_INVAL;
+    if (p.kind != SENFS_PROBE_SENFS) {
+        struct fatvol *fat = fatvol_mount(d, &r);
+        if (!fat) return r;
+        v->at_len = strlcpy(v->at, at, sizeof(v->at));
+        v->fat = fat;
+        return 0;
+    }
     v->at_len = strlcpy(v->at, at, sizeof(v->at));
     return attach_volume();
 }
@@ -600,10 +617,15 @@ int fsd_volume_mount(const struct blockdev *d, const char *at)
 int fsd_volume_unmount(const char *at)
 {
     for (unsigned i = 1; i <= VFS_VOLUMES_MAX; i++) {
-        if (!vol[i].fs || strcmp(vol[i].at, at)) continue;
+        if (!in_use(&vol[i]) || strcmp(vol[i].at, at)) continue;
         for (const struct handle *h = handles; h; h = h->next)
             if (h->vol == &vol[i]) return VE_BUSY;
         v = &vol[i];
+        if (v->fat) {
+            fatvol_unmount(v->fat);
+            v->fat = NULL;
+            return 0;
+        }
         int r = detach();
         if (r) kprintf("[fs] senfs: %s: the last changes could not be written (%d)\n", at, r);
         return r;
@@ -650,6 +672,10 @@ void fsd_periodic(unsigned volume)
 /* The space of the chosen volume `v` */
 static int volume_space(uint32_t *block_size, uint64_t *blocks, uint64_t *used)
 {
+    if (v->fat) {
+        fatvol_statfs(v->fat, block_size, blocks, used);
+        return 0;
+    }
     struct senfs_info in;
     senfs_stat(v->fs, &in);
     *block_size = SECTOR_BLOCK;
@@ -729,9 +755,21 @@ static void fill_info(const struct senfs_attr *from, struct fsd_info *info)
     info->nlink = info->dir ? 0 : a->nlink;   /* a folder says 1: unknown to a program that counts subfolders */
 }
 
+static void fat_fill(const struct fatread_node *n, struct fsd_info *info)
+{
+    fatvol_info(n, info);
+    info->ino = number_of(info->ino);
+}
+
 int fsd_stat(const char *path, struct fsd_info *info)
 {
     path = route_path(path);
+    if (v->fat) {
+        struct fatread_node n;
+        int r = fatread_lookup(&v->fat->f, path, &n);
+        if (!r) fat_fill(&n, info);
+        return r;
+    }
     struct senfs_attr a;
     int r = lookup_attr(path, &a);
     if (!r) fill_info(&a, info);
@@ -743,6 +781,7 @@ int fsd_readlink(const char *path, char *buf, size_t cap)
     path = route_path(path);
     struct senfs_attr a;
     size_t len = 0;
+    if (v->fat) return VE_INVAL;
     int r = lookup_attr(path, &a);
     if (r) return r;
     if ((a.mode & SENFS_S_IFMT) != SENFS_S_IFLNK) return VE_INVAL;
@@ -773,6 +812,7 @@ int fsd_setmeta(const char *path, uint16_t uid, uint16_t gid, uint16_t mode)
 /* atime and mtime in nanoseconds since 1970; NULL keeps a time. The library moves ctime. */
 static int set_times(uint64_t ino, const int64_t *atime_ns, const int64_t *mtime_ns)
 {
+    if (v->fat) return VE_ROFS;
     if (senfs_error(v->fs)) return VE_IO;
     if (v->read_only) return VE_ROFS;
     struct senfs_attr a = { .atime = atime_ns ? *atime_ns : 0, .mtime = mtime_ns ? *mtime_ns : 0 };
@@ -785,6 +825,7 @@ int fsd_set_times(const char *path, const int64_t *atime_ns, const int64_t *mtim
 {
     if (!atime_ns && !mtime_ns) return 0;       /* the library would still move ctime */
     path = route_path(path);
+    if (v->fat) return VE_ROFS;
     uint64_t ino;
     int r = walk(path, strlen(path), &ino);     /* a symbolic link's own times: the VFS has followed the path */
     return r ? r : set_times(ino, atime_ns, mtime_ns);
@@ -954,9 +995,25 @@ int fsd_link(const char *from, const char *to)
 }
 
 /* ---- files ---- */
+static int fat_open(void **file, const char *path, int flags)
+{
+    struct fatread_node n;
+    int r = fatread_lookup(&v->fat->f, path, &n);
+    if (flags & (VO_WRITE | VO_TRUNC) || (r == VE_NOENT && (flags & VO_CREAT))) return VE_ROFS;
+    if (r) return r;
+    if (n.dir) return VE_ISDIR;
+    struct handle *h = handle_new(n.id, flags);
+    if (!h) return VE_NOMEM;
+    h->node = n;
+    fatread_start(&h->fat.file, &n);
+    *file = h;
+    return 0;
+}
+
 int fsd_open(void **file, const char *path, int flags, const struct fsd_new *as)
 {
     path = route_path(path);
+    if (v->fat) return fat_open(file, path, flags);
     struct senfs_attr a;
     uint64_t ino;
     if ((flags & (VO_WRITE | VO_TRUNC)) && writable()) return writable();
@@ -991,6 +1048,11 @@ int fsd_read(void *file, void *buf, uint32_t n)
     struct handle *h = route_handle(file);
     if (!(h->flags & VO_READ)) return VE_BADF;
     if (n > INT32_MAX) n = INT32_MAX;
+    if (v->fat) {
+        int r = fatread_read(&v->fat->f, &h->fat.file, h->pos, buf, n);
+        if (r > 0) h->pos += (unsigned)r;
+        return r;
+    }
     size_t got = 0;
     int r = senfs_read(v->fs, h->ino, h->pos, buf, n, &got);
     if (r) return r;
@@ -1029,6 +1091,8 @@ int fsd_seek(void *file, int64_t off, int whence, uint64_t *pos)
     int64_t from = 0;
     if (whence == VS_CUR) {
         from = (int64_t)h->pos;
+    } else if (whence == VS_END && v->fat) {
+        from = (int64_t)h->node.size;
     } else if (whence == VS_END) {
         struct senfs_attr a;
         int r = senfs_getattr(v->fs, h->ino, &a);
@@ -1048,6 +1112,10 @@ int fsd_fstat(void *file, struct fsd_info *info)
 {
     struct senfs_attr a;
     struct handle *h = route_handle(file);                 /* sets v: before the call that reads it */
+    if (v->fat) {
+        fat_fill(&h->node, info);
+        return 0;
+    }
     int r = senfs_getattr(v->fs, h->ino, &a);
     if (!r) fill_info(&a, info);
     return r;
@@ -1090,12 +1158,14 @@ int fsd_truncate(void *file, uint64_t size)
 int fsd_fsync(void *file)
 {
     route_handle(file);
+    if (v->fat) return 0;                   /* nothing was ever written */
     return commit();                        /* a commit makes everything durable, this file included */
 }
 
 int fsd_fsyncdir(void *dir)
 {
     route_handle(dir);
+    if (v->fat) return 0;
     return commit();                        /* as fsd_fsync(): there is no smaller commit than the volume's */
 }
 
@@ -1103,12 +1173,14 @@ int fsd_fsyncdir(void *dir)
 uint64_t fsd_file_id(void *file)
 {
     struct handle *h = route_handle(file);
-    return number_of(h->ino);
+    return v->fat ? 0 : number_of(h->ino);  /* 0: not mapped and not cached */
 }
 
 int fsd_map_open(void **map, void *file)
 {
-    struct handle *h = handle_new(route_handle(file)->ino, VO_READ);
+    uint64_t ino = route_handle(file)->ino;
+    if (v->fat) return VE_NODEV;
+    struct handle *h = handle_new(ino, VO_READ);
     if (!h) return VE_NOMEM;
     *map = h;
     return 0;
@@ -1213,6 +1285,18 @@ void fsd_wb_speed(unsigned volume, uint32_t *kb_per_s, uint32_t *flush_us)
 int fsd_opendir(void **dir, const char *path)
 {
     path = route_path(path);
+    if (v->fat) {
+        struct fatread_node n;
+        int r = fatread_lookup(&v->fat->f, path, &n);
+        if (r) return r;
+        if (!n.dir) return VE_NOTDIR;
+        struct handle *h = handle_new(n.id, 0);
+        if (!h) return VE_NOMEM;
+        h->node = n;
+        fatread_rewind(&h->fat.dir, &n);
+        *dir = h;
+        return 0;
+    }
     struct senfs_attr a;
     int r = lookup_attr(path, &a);
     if (r) return r;
@@ -1226,6 +1310,12 @@ int fsd_opendir(void **dir, const char *path)
 int fsd_readdir(void *dir, char *name, struct fsd_info *info)
 {
     struct handle *h = route_handle(dir);
+    if (v->fat) {
+        struct fatread_node n;
+        int r = fatread_next(&v->fat->f, &h->fat.dir, name, &n);     /* FATREAD_NAME_CAP is VNAME_MAX */
+        if (r == 1) fat_fill(&n, info);
+        return r;
+    }
     struct senfs_dirent e;                  /* about 270 bytes of stack */
     for (;;) {
         int r = senfs_readdir(v->fs, h->ino, &h->cur, &e);

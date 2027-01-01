@@ -25,7 +25,7 @@ Version 2, not designed here: creating, deleting, resizing and renaming partitio
 
 Files lists the drives in its sidebar, mounts and ejects them ([ui-guide.md](ui-guide.md), "Files").
 
-Later: a drive icon in the status bar, repair in the app, SMART, FAT and exFAT. SenFS cannot shrink.
+Later: a drive icon in the status bar, repair in the app, SMART, writing FAT, exFAT. SenFS cannot shrink.
 
 ## 2. Where the parts are
 
@@ -166,6 +166,8 @@ flowchart LR
   disk call does the same.
 - An internal volume is mounted read-only, and nothing is mounted unless asked for.
 - The volumes beyond the root have 256 KiB of cache, 64 KiB of dirty nodes and a 64 KiB write buffer each.
+- A FAT32 volume takes one of the three places and is read-only: [filesystem.md](filesystem.md#fat32-volumes). It has
+  nothing to check.
 - littlefs has one volume; mounting fails with `ENOTSUP`.
 
 **A slow drive and the one lock.** While a call waits for a drive, every other file call waits too. So that the
@@ -277,7 +279,7 @@ their layouts. All are for system programs.
 | 0x10A4 | `C3_volumes` | the mounted volumes of other disks: disk, partition, mount point, read-only; for every program |
 | 0x10A5 | `C3_disks` | the disks, each with its bus and why it cannot be erased |
 | 0x10A6 | `C3_disk_parts` | its partitions, or one entry for a disk without a table: file system, mount point |
-| 0x10A7 | `C3_disk_mount` | mount the SenFS volume of a partition |
+| 0x10A7 | `C3_disk_mount` | mount the SenFS or FAT32 volume of a partition |
 | 0x10A8 | `C3_disk_unmount` | eject it |
 | 0x10A9 | `C3_disk_erase` | start erasing a disk, for the Disks app only; needs the consent "disk-erase", for an internal disk "disk-erase-internal" |
 | 0x10AA | `C3_disk_check` | start, follow or stop the check of a mounted volume |

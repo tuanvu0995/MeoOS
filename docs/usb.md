@@ -57,6 +57,10 @@ missing interrupt therefore costs latency, never the keyboard or the disk. The `
 hot plug (port change events, and a look at every root port once a second as a safety net), restarts a
 keyboard or mouse endpoint that reported an error, and writes the log file.
 
+**Reading the event ring.** The controller may be writing an entry while it is looked at, so `xhci_events()` reads
+the word with the cycle bit first, and the rest of the entry only once that bit says the entry is new. An entry
+copied in one go can pair the new bit with the old entry's length.
+
 **Other disks.** Every disk is in the list of disks ([disks-design.md](disks-design.md)) with a read, a write
 and a sync function. Only that list calls the write function, inside an erase job or a mounted volume, never for
 the disk the system or its log is on, and on virtual machines only.
