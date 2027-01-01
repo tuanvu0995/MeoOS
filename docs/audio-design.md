@@ -17,11 +17,11 @@ it exists. Code: `sdk/include/audio.h`, `include/snddev.h`, `audio/`, `drivers/v
 | Microphone permission through the sandbox: refused without a grant and without a prompt for a windowless process, allowed with a grant, withdrawn while recording; the monitor for system apps only; who records in `/proc/audio` | **Tested in QEMU.** The first-use prompt for an app with a window: never run (the test has no display). |
 | A device that stops taking samples, and a machine without one: streams go on by the clock (`audio/watch.c`), state in `/proc/audio`, `/dev/mixer`, `/dev/dsp` | **Tested** on the host and **in QEMU** (`tools/audio-stall-test.py`), with a switch standing in for a stopped device. A host loudspeaker that really stops: seen once, before this existed; not re-run against it |
 | Test in QEMU (`tools/audio-qemu-test.py`) | **Exists and passes**: 130 checks, two runs in a row. |
-| Reporting to the [privacy indicator](privacy-indicator.md) (`include/privacy.h`): the device's input lights the microphone sign; the monitor lights none | Built; not tested with a recording app |
+| Reporting to the [privacy indicator](privacy-indicator.md) (`include/privacy.h`): the device's input lights the microphone sign; the monitor lights none | **Tested in QEMU** with Voice Recorder (the kernel's test tone) |
 | Alert tones: a posted notification plays the notification sound (`gui/notify.c` calls `audio_notify_sound()`) | **Tested in QEMU** (the sound, a burst, Do Not Disturb, the setting, a muted app, the alert volume); the one-per-second limit also on the host. Alarms from the service manager: **Planned** (the calls exist; the looping alarm is tested from the shell) |
 | The sound control on the bar and the Sound page in System Settings ([The sound control](#the-sound-control)) | **Tested in QEMU** (`tools/sound-ui-test.py`); not on a real PC |
-| Rust for apps: `rust/c3audio` (player, output with its clock, recorder, master volume), `recorder.rs` (the Voice Recorder's logic) | **Tested on the host**; built into the crate with cargo; no program uses them, so never run on MeoOS |
-| Voice Recorder app (window, files, sound) | **Planned** |
+| Rust for apps: `rust/c3audio` (player, output with its clock, recorder, master volume), `recorder.rs` (the Voice Recorder's logic) | **Tested on the host**; run on MeoOS by Voice Recorder |
+| [Voice Recorder](#voice-recorder) app (window, files, sound) | **Tested in QEMU** (`tools/recorder-test.py`); not on real hardware |
 | Intel HDA driver, playback through the analog jacks (`drivers/hda*.c`, [Intel HDA](#intel-hda-drivershdac)) | **Tested on the host** and **in QEMU** (amd64, `ich9-intel-hda` with `hda-duplex`). **On real hardware** it has played music through the speakers of a MacBook Pro 13" Early 2015; on the PC only an earlier development build has played (over HDMI too, 2026-12-26), not this code. |
 | HDMI sound: the display codec's side (`drivers/hda_hdmi.c`, [HDMI and DisplayPort](#hdmi-and-displayport)) and the graphics side on Intel Rocket Lake ([graphics side](intel-gpu-design.md#11-hdmi-sound)) | **Heard on the tried PC** through an HDMI monitor. DisplayPort: **Planned** on the graphics side |
 | Intel HDA capture and jack detection, USB audio | **Planned** |
@@ -723,16 +723,44 @@ prompt for an app with a window (the test has no display).
   `AUDIO=1`, for the kernel and for the copy in the apps' C library, so Settings shows the switch exactly
   when something checks it.
 
-## Voice Recorder (Planned; its logic exists)
+## Voice Recorder
 
-A Rust system app: id `recorder`, name "Voice Recorder". Record, pause, stop, play with seek, rename, delete,
-list. Files are in `<home>/Recordings`, named `Recording YYYY-MM-DD HH.MM.wav`.
+A Rust system app: id `recorder`, name "Voice Recorder", in "All apps". Record, pause, stop, play with seek,
+rename, delete, list. Files are in `<home>/Recordings`, named `Recording YYYY-MM-DD HH.MM.wav`.
 
 **WAV is the only format** (a decision of the owner, to keep the app light): mono, 48 kHz, 16-bit PCM,
 5.76 MB per minute. The app stops recording when the disk has less than 10 MB free.
 
-**Exists, tested on the host:** `rust/c3apps/src/recorder.rs`, the app's logic without a window, file access,
-sound or clock (the app passes in what it read and does what it is told):
+### The window
+
+The list at the left (name and length, newest first), and at the right one of three things: the recording in
+progress (time, size, level history, Pause or Resume, Stop), the chosen recording (name, date and size, its
+picture, the position, Play or Pause, Record), or only the Record button when there is nothing yet. A click
+in the picture seeks. The status bar counts the recordings and shows the free space.
+
+| Key or click | Does |
+|---|---|
+| Space | record; pause or go on while recording |
+| Enter | play or pause |
+| Esc | stop |
+| F2, double-click | rename, in place |
+| Delete, Backspace | delete, after a question that defaults to Cancel; the file goes to the Trash |
+| Right-click on a recording | Rename, Show in Files, Delete |
+
+Recording goes on while the window is minimised or covered and while the screen is locked; the microphone
+sign of the top bar stays on ([privacy-indicator.md](privacy-indicator.md)). Closing the window ends the
+recording and keeps the file. A second `recorder` started from a shell is a second process; from the dock or
+the Start menu the open window comes back.
+
+### Parts
+
+| File | Does |
+|---|---|
+| `rust/c3apps/src/bin/recorder/window.rs` | the window, the list of the folder, rename, delete |
+| `rust/c3apps/src/bin/recorder/engine.rs` | a thread that owns `/dev/dsp`: microphone to file, file to speaker; the window sends commands and reads a status |
+| `rust/c3apps/src/recorder.rs` | the rules below, without files, sound or a clock; tested on the host (`tools/audio-test.sh`) |
+
+`tools/recorder-test.py` drives the window in QEMU (virtio-sound, the kernel's test tone).
 
 - **Names:** `Recording 2026-12-24 16.05.wav` from the local date and time; a second recording in the same
   minute gets ` (2)`, then ` (3)`.
@@ -745,9 +773,6 @@ sound or clock (the app passes in what it read and does what it is told):
   than 10 MB are free (checked before appending) or at the WAV size limit; while paused nothing is appended.
 - **Playing:** where to read next, how much, the progress bar (0 to 1000), seek by time or by the bar, skip
   5 s forward or back (never outside the recording), the position the listener hears, times as `m:ss`.
-
-**Planned:** the window (the new toolkit is not on this base), the file and sound calls around this logic,
-registration as a system app.
 
 ### WAV layout (`rust/c3apps/src/wav.rs`, exists)
 
@@ -980,12 +1005,11 @@ The host tests judge with floating point; the code under test has none.
    file from the disk, which has not been tried.
 2. Settings keys, the `volume` command, `/proc/audio` (streams, underruns, device counters). **Done**; the
    device key is still planned.
-3. `/dev/dsp`, the Rust module, alerts for notifications. **Done** in QEMU, except that no program uses the
-   Rust module yet.
+3. `/dev/dsp`, the Rust module, alerts for notifications. **Done** in QEMU.
 4. Capture, the microphone permission, the bar cell. Capture and the permission are **done** in QEMU, except
    the device's own input; the bar cell belongs to the shared privacy indicator.
 5. Volume slider on the bar, Sound page in System Settings. **Done.**
-6. Voice Recorder.
+6. Voice Recorder. **Done** in QEMU.
 7. Intel HDA for QEMU amd64 (`ich9-intel-hda` with `hda-duplex`) and a real PC. **Done** for playback in QEMU and on the
    MacBook Pro's speakers; the real PC has not run this code.
 
