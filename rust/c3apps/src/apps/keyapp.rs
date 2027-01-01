@@ -10,6 +10,7 @@ use meokit::settings;
 use meokit::sys;
 use meokit::theme_tokens as tokens;
 use meokit::ui::{self, fit_text, theme, wrap_text, Icon, TableEvent, TableOpts, Ui, FILL};
+use super::keyapp_store::*;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -17,9 +18,6 @@ use core::ffi::{c_char, c_int};
 use keyvault::{generate_password, Charset, Error, ItemData, KdfParams, Kind, Secret, Vault, MAX_SECRET};
 
 extern "C" {
-    fn keyapp_account(name: *mut u8, max: usize) -> c_int;
-    fn keyapp_verify_password(password: *const c_char, wait_s: *mut c_int) -> c_int;
-    fn keyapp_vault_dir(dir: *mut u8, max: usize, create: c_int) -> c_int;
     fn time_now() -> u32;
     fn time_format(buf: *mut c_char, max: usize, t: u32, utc: bool) -> c_int;
 }
@@ -29,7 +27,6 @@ const REVEAL_MS: u32 = 30_000; // a shown secret hides itself again
 // for "the next run": the frame with "Working..." is shown first.
 const WORK_DELAY_MS: u32 = 100;
 const CLIPBOARD_MS: u32 = 30_000; // the system removes a copied secret from the clipboard
-const VAULT_MAX: usize = 4 * 1024 * 1024; // what `fs::read` takes: a larger file could not be opened again
 const AUTOLOCK_KEY: &str = "keyapp.autolock_min"; // system setting: idle minutes before the vault locks
 const DEFAULT_AUTOLOCK_MIN: i32 = 5;
 const AUTOLOCK_MAX_MIN: i32 = 240;
@@ -45,90 +42,6 @@ const CATEGORIES: [Option<Kind>; 4] = [None, Some(Kind::Login), Some(Kind::Key),
 const ACCOUNT_COL_W: i32 = 128; // the second column of the item table
 const ITEM_ROW_H: i32 = 24; // a row of it
 
-// ---------------------------------------------------------------------- seams
-
-/// SEAM (network thread): the secure random source, the kernel generator behind `random::fill`.
-/// false = it has no hardware entropy: the buffer must not be used and nothing falls back to a weaker source.
-fn secure_random(buf: &mut [u8]) -> bool {
-    meokit::random::fill(buf)
-}
-
-fn random_available() -> bool {
-    let mut probe = [0u8; 1];
-    secure_random(&mut probe)
-}
-
-#[derive(PartialEq, Clone, Copy)]
-enum Verdict {
-    Current,
-    NotCurrent,
-    NoPassword,
-    /// Too many wrong passwords: the system did not check this one; seconds until it will.
-    Wait(u32),
-    Unknown,
-}
-
-fn wait_text(secs: u32) -> String {
-    format!("Too many wrong passwords. Wait {} s.", secs.max(1))
-}
-
-/// Name of the account KeyApp runs for (empty = the system cannot tell), and whether it has no login password.
-fn account() -> (String, bool) {
-    let mut name = [0u8; 32];
-    let r = unsafe { keyapp_account(name.as_mut_ptr(), name.len()) };
-    let n = name.iter().position(|&c| c == 0).unwrap_or(0);
-    (String::from_utf8_lossy(&name[..n]).into_owned(), r == 2)
-}
-
-/// Is this the current login password of the user who runs KeyApp? The system counts wrong attempts per
-/// account and makes each next one wait longer (`session_verify`, through lib/keyapp_sys.c).
-fn verify_login_password(password: &str) -> Verdict {
-    let mut z = Secret::with_capacity(password.len() + 1);
-    z.push(password.as_bytes());
-    z.push(&[0]);
-    let mut wait: c_int = 0;
-    match unsafe { keyapp_verify_password(z.as_bytes().as_ptr() as *const c_char, &mut wait) } {
-        0 => Verdict::Current,
-        1 => Verdict::NotCurrent,
-        2 => Verdict::NoPassword,
-        3 => Verdict::Wait(wait.max(0) as u32),
-        _ => Verdict::Unknown,
-    }
-}
-
-/// Was the screen locked, or did the session end, since `locks` was read? The lock count cannot be missed; the
-/// `WIN_EV_SESSION` event only wakes the app so that it is looked at.
-fn session_locked_since(locks: u32) -> bool {
-    sys::lock_count() != locks || sys::session_status() != sys::Session::Active
-}
-
-/// What `keyapp_vault_dir` found (include/keyapp.h).
-#[derive(PartialEq, Clone, Copy)]
-enum Storage {
-    Ready,
-    Missing,
-    UnsafeDir,
-    UnsafeFile,
-    Failed(i32),
-}
-
-/// The folder of this user's vault, checked and, with `create`, made by the system.
-/// It is the one place that decides where a vault lives and the only step that needs more rights than the
-/// user has. Existing folders and files are only checked, never changed.
-fn vault_dir(create: bool) -> (String, Storage) {
-    let mut dir = [0u8; 64];
-    let r = unsafe { keyapp_vault_dir(dir.as_mut_ptr(), dir.len(), create as c_int) };
-    let n = dir.iter().position(|&c| c == 0).unwrap_or(0);
-    let state = match r {
-        0 => Storage::Ready,
-        1 => Storage::Missing,
-        2 => Storage::UnsafeDir,
-        3 => Storage::UnsafeFile,
-        e => Storage::Failed(e),
-    };
-    (String::from_utf8_lossy(&dir[..n]).into_owned(), state)
-}
-
 // ---------------------------------------------------------------------- small helpers
 
 /// An input buffer that does not reallocate while a text of ordinary length is typed.
@@ -141,20 +54,6 @@ fn set_password(field: &mut String, value: &str) {
     wipe_password(field);
     password_prepare(field);
     field.push_str(value);
-}
-
-/// Write a new file that only its owner can read: the mode is set on the open file, before any content goes in.
-/// The file is made anew, so nothing put under its name is written through. Any failure removes the file and is
-/// returned as a message.
-fn write_private(path: &str, data: &[u8]) -> Result<(), String> {
-    let _ = fs::remove(path); // never reuse a file somebody else may have prepared
-    let mut file = fs::File::create_new(path).map_err(|e| e.message())?;
-    let written = file.set_mode(0o600).and_then(|()| file.write_all(data));
-    drop(file);
-    written.map_err(|e| {
-        let _ = fs::remove(path);
-        e.message()
-    })
 }
 
 /// The idle time before the vault locks, in minutes; 0 = never. Read from the system setting every time, so
@@ -186,19 +85,6 @@ fn date_text(secs: u64) -> String {
 
 fn lower(s: &str) -> String {
     s.chars().flat_map(|c| c.to_lowercase()).collect()
-}
-
-fn explain(e: Error) -> &'static str {
-    match e {
-        Error::Format => "Damaged or not a KeyApp vault; not changed",
-        Error::Version => "Written by a newer KeyApp; not changed",
-        Error::WrongPassword => "Wrong password",
-        Error::Corrupt => "Vault content is damaged; not changed",
-        Error::Rng => "No secure random source; nothing changed",
-        Error::NoMemory => "Not enough memory to derive the key.",
-        Error::TooLarge => "A field is too long.",
-        Error::NotFound => "The item no longer exists.",
-    }
 }
 
 // ---------------------------------------------------------------------- state
@@ -328,11 +214,11 @@ struct App {
 
 impl App {
     fn new() -> App {
-        let (dir, _) = vault_dir(false);
+        let (path, tmp) = vault_paths();
         let mut app = App {
             user: account().0,
-            path: fs::join(&dir, "vault.kv"),
-            tmp: fs::join(&dir, "vault.tmp"),
+            path,
+            tmp,
             screen: Screen::Blocked,
             blocked: String::new(),
             vault: None,
@@ -378,7 +264,7 @@ impl App {
             self.blocked = why;
             return Screen::Blocked;
         }
-        let _ = fs::remove(&self.tmp); // left over from an interrupted save; vault.kv is complete without it
+        remove_leftover(&self.tmp); // vault.kv is complete without it
         match fs::read(&self.path) {
             Ok(file) => match Vault::check_header(&file) {
                 Ok(()) => Screen::Unlock,
@@ -398,17 +284,8 @@ impl App {
         }
     }
 
-    /// Refuse to use a vault folder or file that is not this user's alone (or that cannot be made).
     fn check_storage(&self, create: bool) -> Result<(), String> {
-        let dir = fs::parent(&self.path);
-        match vault_dir(create).1 {
-            Storage::Ready => Ok(()),
-            Storage::Missing if !create => Ok(()),
-            Storage::Missing => Err(format!("Cannot create {}.", dir)),
-            Storage::UnsafeDir => Err(format!("Wrong owner or permissions on {} or above it (expected: owner {}, mode 0700, under folders of root)", dir, self.user)),
-            Storage::UnsafeFile => Err(format!("Wrong owner or permissions on {} (expected: owner {}, mode 0600)", self.path, self.user)),
-            Storage::Failed(e) => Err(format!("Cannot prepare the vault folder {}: {}", dir, fs::Error(e).message())),
-        }
+        check_storage(&self.path, &self.user, create)
     }
 
     /// The single lock entry point: drop every key and every decrypted value, and take a copied secret back
@@ -437,19 +314,10 @@ impl App {
         self.focus_next = true;
     }
 
-    /// Write the vault: a complete new file, then an atomic rename over the old one.
-    fn save(&mut self) -> Result<(), String> {
+    /// Change the vault and write it (`keyapp_store::commit`).
+    fn commit<T>(&mut self, change: impl FnOnce(&mut Vault) -> Result<T, Error>) -> Result<T, String> {
         let v = self.vault.as_mut().ok_or_else(|| String::from("locked"))?;
-        let bytes = v.to_bytes(&mut secure_random).map_err(|e| String::from(explain(e)))?;
-        if bytes.len() > VAULT_MAX {
-            return Err(String::from("The vault is full (4 MB)"));
-        }
-        self.check_storage(true)?;
-        write_private(&self.tmp, &bytes).map_err(|e| format!("Cannot write the vault: {}", e))?;
-        fs::rename(&self.tmp, &self.path).map_err(|e| {
-            let _ = fs::remove(&self.tmp);
-            format!("Cannot replace the vault: {}", e.message())
-        })
+        commit(v, &self.path, &self.tmp, &self.user, change)
     }
 
     fn enter_main(&mut self, vault: Vault, note: &str) {
@@ -497,7 +365,7 @@ impl App {
         match Vault::create(pw.as_bytes(), KdfParams::DEFAULT, &mut secure_random) {
             Ok(v) => {
                 self.vault = Some(v);
-                match self.save() {
+                match self.commit(|_| Ok(())) {
                     Ok(()) => {
                         let v = self.vault.take().unwrap();
                         self.enter_main(v, "Vault created");
@@ -578,16 +446,19 @@ impl App {
         }
     }
 
-    fn rewrap_and_enter(&mut self, mut v: Vault, new_password: &[u8]) {
-        if let Err(e) = v.rewrap(new_password, KdfParams::DEFAULT, &mut secure_random) {
-            // still the user's vault and still open: only the update has to wait
-            return self.enter_main(v, &format!("Vault still uses the previous password: {}", explain(e)));
-        }
+    fn rewrap_and_enter(&mut self, v: Vault, new_password: &[u8]) {
         self.vault = Some(v);
-        let r = self.save();
-        let v = self.vault.take().unwrap();
+        let mut rewrapped = false;
+        let r = self.commit(|v| {
+            v.rewrap(new_password, KdfParams::DEFAULT, &mut secure_random)?;
+            rewrapped = true;
+            Ok(())
+        });
+        // still the user's vault and still open: only the update has to wait
+        let Some(v) = self.vault.take() else { return };
         match r {
             Ok(()) => self.enter_main(v, "Vault now uses the new password"),
+            Err(e) if !rewrapped => self.enter_main(v, &format!("Vault still uses the previous password: {}", e)),
             Err(e) => self.enter_main(v, &format!("Vault on disk still uses the previous password: {}", e)),
         }
     }
@@ -688,26 +559,27 @@ impl App {
             return;
         }
         let secret: &str = if kind == Kind::Login { &self.form.secret.text } else { &self.form.body.text };
+        // an app's item stays its own when it is edited here; one typed here never becomes an app's
+        let owner = self.form.id.and_then(|id| self.vault.as_ref()?.get(id)).map(|i| i.owner.clone()).unwrap_or_default();
         let d = ItemData {
             kind,
-            owner: "",
+            owner: &owner,
             title: self.form.title.trim(),
             account: if kind == Kind::Note { "" } else { self.form.account.trim() },
             url: if kind == Kind::Login { self.form.url.trim() } else { "" },
             secret: secret.as_bytes(),
             note: if kind == Kind::Note { b"" } else { self.form.note.as_bytes() },
         };
+        let id = self.form.id;
+        // `d` borrows the form, so the vault is reached through its own fields
         let Some(v) = self.vault.as_mut() else { return };
-        let r = match self.form.id {
+        let r = commit(v, &self.path, &self.tmp, &self.user, |v| match id {
             Some(id) => v.update(id, &d, now_secs(), &mut secure_random).map(|_| id),
             None => v.add(&d, now_secs(), &mut secure_random),
-        };
+        });
         match r {
             Ok(id) => {
-                self.status = match self.save() {
-                    Ok(()) => String::from("Saved"),
-                    Err(e) => format!("NOT saved to disk: {}", e),
-                };
+                self.status = String::from("Saved");
                 self.form.wipe();
                 self.mode = Mode::View;
                 wipe_password(&mut self.query);
@@ -717,16 +589,19 @@ impl App {
                 self.refresh();
                 self.select_id(id);
             }
-            Err(e) => self.status = String::from(explain(e)),
+            Err(e) => self.status = format!("NOT saved: {}", e), // the form stays, to try again
         }
     }
 
     fn delete_selected(&mut self) {
-        if let (Some(id), Some(v)) = (self.selected_id(), self.vault.as_mut()) {
-            v.remove(id);
-            self.status = match self.save() {
+        if let Some(id) = self.selected_id() {
+            let r = self.commit(|v| {
+                v.remove(id);
+                Ok(())
+            });
+            self.status = match r {
                 Ok(()) => String::from("Deleted"),
-                Err(e) => format!("NOT saved to disk: {}", e),
+                Err(e) => format!("NOT deleted: {}", e),
             };
             self.revealed = None;
             self.refresh();
@@ -1001,7 +876,7 @@ fn item_view(ui: &mut Ui, app: &mut App, id: u64) {
     };
     // the rows of the design: the user above the secret; the website and the date of the last change below it
     let above = [("User", account.as_str())];
-    let below = [("Website", url.as_str()), ("Changed", changed.as_str()), ("Stored by", owner.as_str())];
+    let below = [("Website", url.as_str()), ("Changed", changed.as_str()), ("Stored by", owner.split('@').next().unwrap_or(""))];
     let rows = above.iter().chain(&below).filter(|(_, v)| !v.is_empty()).count() as i32 + if kind == Kind::Note { 0 } else { 1 };
     // a secure note has no secret row: its buttons get a row of their own
     let note_rows = if kind != Kind::Note { 0 } else if shown { theme::ROW_H } else { 2 * theme::ROW_H };
@@ -1413,6 +1288,7 @@ fn main_screen(ui: &mut Ui, app: &mut App) {
     }
     context_menu(ui, app);
     if clicked_lock {
+        forget_held_key();
         app.lock();
     }
 }
@@ -1437,7 +1313,11 @@ fn schedule(ui: &mut Ui, app: &App) {
     }
 }
 
-pub fn main(_args: Vec<String>) {
+pub fn main(args: Vec<String>) {
+    // "keyapp ask": the system started this to save or fill a password for another app
+    if args.iter().any(|a| a == "ask") {
+        return super::keyask::run();
+    }
     let mut app = App::new();
     ui::run("KeyApp", WINDOW_W, WINDOW_H, |ui| {
         ui.menubar("KeyApp", &[]); // no menus: the toolbar and the context menus hold the actions
@@ -1458,6 +1338,9 @@ pub fn main(_args: Vec<String>) {
         let holds_input = app.busy.is_some() || !app.pw.is_empty();
         let locked = session_locked_since(app.locks);
         if ((holds_keys || holds_input) && locked) || (holds_keys && (idle || lock_key)) {
+            if lock_key {
+                forget_held_key(); // the user said lock: also what "keyapp ask" holds
+            }
             app.lock();
         } else if locked {
             app.locks = sys::lock_count(); // nothing to wipe; what is typed from now on is kept

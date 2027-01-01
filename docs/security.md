@@ -84,6 +84,7 @@ These are decided directions. None is merged; the design docs on each branch are
 | Signed app packages installed onto the data partition, keys compiled into the system image | In progress on branch `packages` ([packages.md](packages.md)) |
 | Private data per app and per user in `<home>/.appdata/<id>/` (handed to the app as `C3_APPDATA`), the one place a sandboxed app may always write | In progress on branches `packages` and `sandbox` |
 | A system vault for secrets, encrypted on the data partition and opened with the login password | KeyApp, a process of its own on ARM64; built and tested in QEMU ([keyapp-design.md](keyapp-design.md)) |
+| Web passwords of a browser: saved and filled one at a time, after the user agrees in a KeyApp window; the app gets only what it saved, and only vendor-signed packages may ask | Built; tested in QEMU ([keyapp-design.md](keyapp-design.md#65-web-passwords)) |
 | Graphical login, lock and logout | In progress on branch `login` |
 | HTTPS (TLS client) | Built as a library for programs (`rust/c3https`) on rustls and `ring`; used by `wget` ([https.md](https.md)) |
 

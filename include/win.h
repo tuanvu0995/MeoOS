@@ -96,6 +96,8 @@ enum win_event_type {
                            as in QEMU: in pixels). Moves that wait in the queue are added up */
     WIN_EV_POINTER_LOCK,/* = 27. down 0: the system ended the lock (focus loss, Esc, the Super key, a prompt, the
                            lock screen); the pointer shows again where it stayed */
+    WIN_EV_KEYAPP,      /* = 28. A request of keyapp_ask() on this window ended (include/keyapp.h): button: KEYAPP_*,
+                           key: the request number. Fetch a saved or filled answer with keyapp_take() */
 };
 
 /* What the answer to a frame request says (WIN_EV_FRAME, `down`) */

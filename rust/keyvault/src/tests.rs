@@ -74,7 +74,8 @@ fn golden_vault() -> Vec<u8> {
     let mut rng = counter_rng();
     let mut v = Vault::create(b"golden-password", FAST, &mut rng).unwrap();
     v.add(&login("Golden", "user@example.test", b"golden-secret"), 1_800_000_000, &mut rng).unwrap();
-    v.put_app_secret("org.example.app", "api", "token", b"golden-token", 1_800_000_001, &mut rng).unwrap();
+    let app = ItemData { kind: Kind::Key, owner: "org.example.app", title: "api", account: "token", url: "", secret: b"golden-token", note: &[] };
+    v.add(&app, 1_800_000_001, &mut rng).unwrap();
     v.to_bytes(&mut rng).unwrap()
 }
 
@@ -94,7 +95,7 @@ fn golden_image_is_stable() {
     assert_eq!(v.items()[0].title, "Golden");
     assert_eq!(v.secret(v.items()[0].id).unwrap().as_bytes(), b"golden-secret");
     assert_eq!(v.note(v.items()[0].id).unwrap().as_bytes(), b"made-up note");
-    let app = v.find("org.example.app", "api", "token").unwrap();
+    let app = v.items().iter().find(|i| i.owner == "org.example.app" && i.title == "api" && i.account == "token").unwrap();
     assert_eq!(v.secret(app.id).unwrap().as_bytes(), b"golden-token");
 }
 
@@ -276,23 +277,53 @@ fn saving_twice_never_repeats_a_nonce() {
 }
 
 #[test]
-fn app_items_have_owners() {
+fn an_app_sees_only_its_own_logins() {
     let (mut v, _) = sample();
-    let a = v.put_app_secret("org.example.one", "api", "main", b"token-1", 5, &mut os_rng).unwrap();
-    let b = v.put_app_secret("org.example.two", "api", "main", b"token-2", 5, &mut os_rng).unwrap();
+    let site = "https://shop.example";
+    let a = v.put_login("one@vendor", site, "sam", b"pw-1", 5, &mut os_rng).unwrap();
+    let b = v.put_login("two@vendor", site, "sam", b"pw-2", 5, &mut os_rng).unwrap();
     assert_ne!(a, b);
-    // same (owner, service, account) replaces
-    assert_eq!(v.put_app_secret("org.example.one", "api", "main", b"token-1b", 6, &mut os_rng).unwrap(), a);
-    assert_eq!(v.secret(v.find("org.example.one", "api", "main").unwrap().id).unwrap().as_bytes(), b"token-1b");
-    assert_eq!(v.secret(v.find("org.example.two", "api", "main").unwrap().id).unwrap().as_bytes(), b"token-2");
-    assert!(v.find("org.example.three", "api", "main").is_none());
-    assert!(v.find("", "api", "main").is_none());
+    // the same (owner, origin, account) replaces the password
+    assert_eq!(v.put_login("one@vendor", site, "sam", b"pw-1b", 6, &mut os_rng).unwrap(), a);
+    assert_eq!(v.secret(a).unwrap().as_bytes(), b"pw-1b");
+    assert_eq!(v.get(a).unwrap().title, "shop.example");
+    assert_eq!(v.logins("one@vendor", site).count(), 1);
+    assert_eq!(v.logins("one@vendor", "http://shop.example").count(), 0);
+    assert_eq!(v.logins("one@vendor", "https://shop.example:8443").count(), 0);
+    assert_eq!(v.logins("three@vendor", site).count(), 0);
+    // a login the user typed, with the same address, is nobody else's
+    let mine = ItemData { kind: Kind::Login, owner: "", title: "Shop", account: "sam", url: site, secret: b"typed", note: &[] };
+    v.add(&mine, 7, &mut os_rng).unwrap();
+    assert_eq!(v.logins("", site).count(), 0);
+    assert_eq!(v.logins("one@vendor", site).count(), 1);
+    assert!(v.put_login("", site, "sam", b"x", 8, &mut os_rng).is_err());
     // uninstall of "two": only its items go; user items stay even if `exists` says no to everything
-    assert_eq!(v.purge_owners(|o| o == "org.example.one"), 1);
-    assert_eq!(v.items().len(), 3);
+    let users = v.items().iter().filter(|i| i.owner.is_empty()).count();
+    assert_eq!(v.purge_owners(|o| o == "one@vendor"), 1);
     assert_eq!(v.purge_owners(|_| false), 1);
-    assert_eq!(v.items().len(), 2);
-    assert!(v.items().iter().all(|i| i.owner.is_empty()));
+    assert_eq!(v.items().len(), users);
+}
+
+#[test]
+fn reload_takes_over_another_writers_save() {
+    let (mut held, bytes) = sample();
+    let mut other = Vault::open(&bytes, b"correct horse").unwrap();
+    other.put_login("one@vendor", "https://shop.example", "sam", b"pw", 5, &mut os_rng).unwrap();
+    let newer = other.to_bytes(&mut os_rng).unwrap();
+    held.reload(&newer).unwrap();
+    assert_eq!(held.items().len(), other.items().len());
+    assert_eq!(held.generation(), other.generation());
+
+    // another password, or another vault: the key held is not to be used any more
+    other.rewrap(b"new password", FAST, &mut os_rng).unwrap();
+    let rewrapped = other.to_bytes(&mut os_rng).unwrap();
+    assert_eq!(held.reload(&rewrapped), Err(Error::WrongPassword));
+    let (_, stranger) = sample();
+    assert_eq!(held.reload(&stranger), Err(Error::WrongPassword));
+    let mut damaged = newer.clone();
+    *damaged.last_mut().unwrap() ^= 1;
+    assert_eq!(held.reload(&damaged), Err(Error::Corrupt));
+    assert_eq!(held.items().len(), other.items().len());
 }
 
 #[test]
