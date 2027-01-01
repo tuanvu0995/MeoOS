@@ -5,6 +5,7 @@
 mod about;
 mod about_rules;
 mod appearance;
+mod battery;
 mod bluetooth;
 mod display;
 mod display_rules;
@@ -37,6 +38,7 @@ enum Page {
     Appearance,
     Display,
     Sound,
+    Battery,
     Keyboard,
     Mouse,
     Network,
@@ -55,11 +57,12 @@ enum Page {
 }
 
 /// The pages in the order of the sidebar: name, icon on the tile, group (a line separates two groups).
-const PAGES: [(Page, &str, &str, u8); 19] = [
+const PAGES: [(Page, &str, &str, u8); 20] = [
     (Page::General, "General", "gear", 0),
     (Page::Appearance, "Appearance", "edit", 0),
     (Page::Display, "Display", "screen", 0),
     (Page::Sound, "Sound", "spk2", 0),
+    (Page::Battery, "Battery", "power", 0),
     (Page::Network, "Network", "net", 1),
     (Page::Wifi, "Wi-Fi", "wifi", 1),
     (Page::Bluetooth, "Bluetooth", "bt", 1),
@@ -91,6 +94,7 @@ fn tile_color(page: Page) -> Color {
         Page::Appearance | Page::Users => theme::pink(),
         Page::Network | Page::Privacy | Page::Updates => theme::green(),
         Page::Notifications => theme::red(),
+        Page::Battery => theme::green(),
         Page::Sound | Page::Keyboard | Page::Mouse | Page::Storage | Page::Firewall => theme::yellow(),
         Page::About | Page::Services | Page::Sharing | Page::Display | Page::Bluetooth => theme::teal(),
     }
@@ -139,7 +143,8 @@ fn sidebar(ui: &mut Ui, search: &mut String, page: &mut Page) {
     let mut shown: Vec<Option<Page>> = Vec::new();
     let mut group = None;
     for (p, name, icon, g) in PAGES {
-        if !name.to_ascii_lowercase().contains(wanted.as_str()) || p == Page::Bluetooth && !bluetooth::present() {
+        if !name.to_ascii_lowercase().contains(wanted.as_str()) || p == Page::Bluetooth && !bluetooth::present()
+            || p == Page::Battery && !battery::present() {
             continue;
         }
         if group.is_some_and(|last| last != g) {
@@ -164,7 +169,7 @@ fn sidebar(ui: &mut Ui, search: &mut String, page: &mut Page) {
 
 fn draw_page(ui: &mut Ui, page: Page, st: &mut State) {
     // pages that show what changes without input: clock, up time, interfaces, apps, disk, an installation
-    if matches!(page, Page::Network | Page::Wifi | Page::Sharing | Page::Firewall | Page::Notifications | Page::DateTime | Page::Privacy | Page::Services | Page::Storage | Page::Updates | Page::About) {
+    if matches!(page, Page::Battery | Page::Network | Page::Wifi | Page::Sharing | Page::Firewall | Page::Notifications | Page::DateTime | Page::Privacy | Page::Services | Page::Storage | Page::Updates | Page::About) {
         ui.request_frame_in(500);
     }
     if !matches!(page, Page::Appearance) {
@@ -184,6 +189,7 @@ fn draw_page(ui: &mut Ui, page: Page, st: &mut State) {
         Page::Appearance => appearance::page(ui, &mut st.appearance),
         Page::Display => display::page(ui),
         Page::Sound => sound::page(ui, &mut st.sound),
+        Page::Battery => battery::page(ui),
         Page::Keyboard => keyboard::page(ui),
         Page::Mouse => mouse::page(ui),
         Page::Network => network::page(ui),

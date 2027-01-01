@@ -86,6 +86,7 @@ stay at the bottom of the window while there is room, and follow the content whe
 | Appearance | light or dark, accent color (six swatches; the graphite accent can only be set from the shell) |
 | Display | the interface size and the screen's resolution (below; [ui-scale.md](ui-scale.md)) |
 | Keyboard | panel Shortcuts: which key is Leader (Cmd / Win or Alt, at once) and the system's shortcuts ([text-input.md](text-input.md#global-shortcuts)) |
+| Battery | only on a machine with a battery or sensors: charge, state, health and cycles, temperatures and fans; read only ([pc-boot.md](pc-boot.md#temperatures-and-fans)) |
 | Mouse | pointer speed and acceleration (for a mouse, not for a tablet), scroll speed and direction, primary button, double-click time; provisional look ([pointer.md](pointer.md#the-mouse-page)) |
 | Network | one read-only panel per interface: status, addresses, DNS, hardware address |
 | Firewall | the switch, the rules and the open ports: see [firewall.md](firewall.md#system-settings); Apply asks an administrator |
