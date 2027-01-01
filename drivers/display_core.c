@@ -205,7 +205,9 @@ void display_module_lost(const void *start, size_t size)
 
 void display_restore_firmware(bool final)
 {
-    if (native.driver && !native.lost && native.driver->restore) native.driver->restore(final);
+    if (!native.driver || native.lost || !native.driver->restore) return;
+    native.driver->restore(final);
+    if (native.disp) n_refresh();           /* with page flips ended there is a visible buffer to draw in again */
 }
 
 const struct display *display_open(int want_w, int want_h)

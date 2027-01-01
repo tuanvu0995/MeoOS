@@ -18,6 +18,7 @@ int main(void)
     const struct igd_gen *g = igd_gen_for(IGD_PCI_VENDOR, 0x4C8B);
     CHECK(g && !strcmp(g->name, "Gen12"));
     CHECK(g->planes == IGD_NUM_PLANES && g->stride_unit == 64 && g->stride_mask == IGD_PLANE_STRIDE_MASK);
+    CHECK(!g->flips_at_start);
     CHECK(g->tile_mask == IGD_PLANE_TILE_MASK && g->pipe_flip_done == IGD_PIPE_IRQ_FLIP_DONE);
     CHECK(g->irq_outer == IGD_GFX_MSTR_IRQ && g->irq_outer_display == IGD_MSTR_DISPLAY);
     CHECK(g->well_reg[0] == IGD_PWR_WELL_CTL1 && g->well_reg[1] == IGD_PWR_WELL_CTL2);

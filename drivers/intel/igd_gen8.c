@@ -74,6 +74,7 @@ static const struct ggtt_layout layout = IGD8_GGTT_LAYOUT;
 static const struct igd_gen gen8 = {
     .name = "Gen8",
     .planes = IGD8_PLANES,
+    .flips_at_start = true,
     .well_reg = { IGD8_PWR_WELL_BIOS, IGD8_PWR_WELL_DRIVER },
     .well_state = { 0, IGD8_PWR_WELL_STATE, IGD8_PWR_WELL_STATE },
     .inspect = inspect,

@@ -35,6 +35,8 @@ void     igd_mock_wr64(uint32_t reg, uint64_t v);
 struct igd_gen {
     const char *name;                       /* "Gen12", "Gen8": in log lines */
     uint8_t planes;                         /* planes per pipe besides the cursor */
+    bool flips_at_start;                    /* page flips from the start: the system draws this screen, and they
+                                             * have run on a real machine of the generation */
 
     /* Pipe p's interrupt and plane registers may be read when (well_reg[0] | well_reg[1]) & well_state[p];
      * 0: always powered */

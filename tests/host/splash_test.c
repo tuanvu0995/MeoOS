@@ -41,6 +41,14 @@ static bool have_native;
 const struct display *display_open_early(int w, int h) { return &early_d; }
 const struct display *display_open(int w, int h) { return &early_d; }
 const struct display *display_open_native(const struct display *early) { return have_native ? &native_d : early; }
+static int restores;
+static bool restore_gives_front;             /* the driver ends its page flips and has a visible buffer again */
+void display_restore_firmware(bool final)
+{
+    CHECK(!final);
+    restores++;
+    if (restore_gives_front) native_d.mode.front = native_px;
+}
 
 static void boot(bool early_direct, bool native_direct, bool native)
 {
@@ -72,6 +80,11 @@ int main(void)
     CHECK(sp.buf && sp.s.px == sp.buf && sp.s.stride == W);
     CHECK(native_presents == 2 && early_presents == 0);
     splash_finish();
+
+    /* page flips, no visible buffer: a crash ends them first and draws the panic screen in the one it gets back */
+    boot(false, false, true);
+    restores = 0, restore_gives_front = true;
+    CHECK(splash_panic("fault", "task", true) && restores == 1 && sp.s.px == native_px);
 
     /* both buffered */
     boot(false, false, true);

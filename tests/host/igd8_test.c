@@ -143,6 +143,7 @@ static void test_dispatch(void)
     const struct igd_gen *g8 = igd_gen_for(0x8086, 0x162B);
     CHECK(g8 && !strcmp(g8->name, "Gen8") && g8->irq_outer == 0 && g8->stride_unit == 1);
     CHECK(!g8->render_stop && !g8->render_lock && g8->layout->engines == 5 && !g8->layout->fw_fallback);
+    CHECK(g8->flips_at_start);
     CHECK(!igd_gen_for(0x8086, 0x4C8B));                /* Rocket Lake: the intel_gpu module's */
     CHECK(!igd_gen_for(0x8086, 0x1616) && !igd_gen_for(0x8086, 0x161E) && !igd_gen_for(0x8086, 0x1626));
     CHECK(!igd_gen_for(0x10DE, 0x162B));

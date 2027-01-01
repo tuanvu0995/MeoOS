@@ -338,8 +338,10 @@ void splash_shutdown(void)
 bool splash_panic(const char *reason, const char *task, bool restarts)
 {
     static bool entered;
-    if (entered || !sp.disp || !sp.disp->mode.front) return false;      /* a fault while drawing must not loop */
+    if (entered || !sp.disp) return false;                  /* a fault while drawing must not loop */
     entered = true;
+    if (!sp.disp->mode.front) display_restore_firmware(false);  /* page flips: back to one visible buffer */
+    if (!sp.disp->mode.front) return false;
     sp.phase = TAKEN;
     sp.buf = NULL;
     surface_get();

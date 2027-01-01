@@ -41,7 +41,7 @@ static uint32_t nat_mark(void) { return 7; }
 static void *nat_draw_begin(uint32_t *age, void (*wake)(void)) { return dst; }
 static void nat_draw_end(void) { }
 static const struct display *nat_open(void) { return &nat; }
-static void nat_restore(bool final) { restores++; }
+static void nat_restore(bool final) { restores++; nat.mode.front = dst; }
 static bool nat_flips(bool set, bool on, uint32_t *frames, uint32_t *lost)
 {
     if (set) nat.caps = on ? DISPLAY_CAP_VSYNC : 0;
@@ -70,8 +70,9 @@ static void native_test(void)
     CHECK(presents == 1 && d->draw_begin(&age, woken) == dst);
     CHECK(display_native_flips(true, true, &frames, NULL) && frames == 5 && d->caps == DISPLAY_CAP_VSYNC);
     CHECK(d->presented(1, &when, woken) && when == 1234 && !d->presented(2, &when, woken));
+    CHECK(!d->mode.front);
     display_restore_firmware(false);
-    CHECK(restores == 1);
+    CHECK(restores == 1 && d->mode.front == (void *)dst);     /* seen through the wrapper */
 
     display_module_lost(&nat, sizeof(nat));                             /* some other module */
     CHECK(!display_native_is_lost() && wakes == 0);

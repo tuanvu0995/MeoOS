@@ -53,13 +53,15 @@ set up, on whichever pipe it chose. Nothing is reprogrammed: no clock, no port, 
 - **Vertical blank**: by polling the hardware frame counter (`PIPE_FRMCNT`) once per millisecond, or by
   interrupt (`IGD_USE_IRQ`, see "Interrupts" below).
 - **Page flips** ([Page flips](#page-flips)): two buffers of the driver's own; a finished frame is shown by
-  writing `PLANE_SURF`, which takes effect at the next vertical blank. No tearing. **Off after a boot**, until
-  the `screenflip` command (or a build with `IGD_USE_FLIP=1`) turns them on.
+  writing `PLANE_SURF`, which takes effect at the next vertical blank. No tearing. **Gen8 turns them on by itself**
+  when the display starts (`flips_at_start` in its table). On Gen12 they are **off after a boot**, until the
+  `screenflip` command (or a build with `IGD_USE_FLIP=1`) turns them on. `screenflip off` works on both. A crash
+  screen ends the flips first, so that it has a visible buffer to draw in.
 - **Hardware cursor** (`IGD_USE_CURSOR`): the pipe's cursor plane, 64 x 64 ARGB.
 
 The three switches (`IGD_USE_IRQ`, `IGD_USE_FLIP`, `IGD_USE_CURSOR`) are compile-time and **default to 0**:
-with the defaults the driver attaches, reports the mode, gives the vertical blank by polling and copies
-rectangles into the firmware's single buffer.
+with the defaults the driver attaches, reports the mode, gives the vertical blank by polling and, on a generation
+without `flips_at_start`, copies rectangles into the firmware's single buffer.
 
 **Take-over rules** (the code reads only, until every check has passed):
 
