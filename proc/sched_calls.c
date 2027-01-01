@@ -210,6 +210,25 @@ static long sys_sched_getaffinity(struct proc *p, const uint64_t *a)
 }
 SYSCALL(SYS_sched_getaffinity, PERM_NONE, sys_sched_getaffinity);
 
+/* getrusage(who, usage): the CPU time of the process, of the calling thread, or of the children (not kept: 0). The
+ * kernel does not split it, so all of it is user time, and the other fields of the record are 0. */
+static long sys_getrusage(struct proc *p, const uint64_t *a)
+{
+    enum { L_RUSAGE_CHILDREN = -1, L_RUSAGE_SELF = 0, L_RUSAGE_THREAD = 1 };
+    int who = (int)a[0];
+    if (who < L_RUSAGE_CHILDREN || who > L_RUSAGE_THREAD) return -C3_EINVAL;
+    irq_state_t f = arch_irq_save();
+    uint64_t us = who == L_RUSAGE_SELF ? task_runtime_all(task_home(current_task))
+                : who == L_RUSAGE_THREAD ? current_task->runtime : 0;
+    arch_irq_restore(f);
+    struct { int64_t user_sec, user_usec, system_sec, system_usec, rest[14]; } r;
+    memset(&r, 0, sizeof(r));
+    r.user_sec = (int64_t)(us / 1000000);
+    r.user_usec = (int64_t)(us % 1000000);
+    return copy_to_user(p, a[1], &r, sizeof(r)) ? -C3_EFAULT : 0;
+}
+SYSCALL(165, PERM_NONE, sys_getrusage);
+
 /* ---- nice ---- */
 enum { L_PRIO_PROCESS = 0, L_PRIO_PGRP = 1 };
 

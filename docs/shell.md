@@ -257,7 +257,7 @@ user (and root).
 | arguments of an app or a program | no limit of its own below the 128 words and 4096 characters of a command line; a program checks what it accepts when it starts |
 | nesting of if/while/for in one script | 6 |
 | nesting of scripts (`sh` in `sh`, `.` in `.`, `$(...)` in `$(...)`) | 6 levels counting the typed line, so 5 inside each other |
-| variables | 24 per shell, names up to 15 characters, values up to 95 |
+| variables | 24 per shell, names up to 63 characters, values up to 95 |
 | positional arguments | 9 (`$1`..`$9`), 160 characters together |
 | words of a `for` list | 120 characters together |
 | script file | 8192 bytes |

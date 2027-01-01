@@ -88,9 +88,8 @@ reason `EXIT_NOSTART`, and `wait4` shows exit status 127.
 a copy of the descriptors, working directory, user, signal handlers and mask, and the registers of the caller. It
 runs on the **parent's memory** (one more reference on its `struct pmem`), and only the thread that called sleeps,
 until the child calls `execve` or ends. The sleep ends early only if that thread is killed. A child in borrowed
-memory cannot make threads or call `vfork` again. A descriptor whose object cannot have a second holder (a folder,
-a timer, an `epoll` set,
-some sockets) is not copied. `clone3` is not there (`-ENOSYS`), so glibc falls back to `clone`.
+memory cannot make threads or call `vfork` again. A folder descriptor is copied. One whose object cannot have a second holder (a
+timer, an `epoll` set, some sockets) is not. `clone3` is not there (`-ENOSYS`), so glibc falls back to `clone`.
 
 **`execve(path, argv, envp)`** runs another program in the same process.
 
@@ -131,7 +130,7 @@ acts when the child ends, and is dropped by `execve`. A stack of 0 means the cal
 |---|---|
 | memory | a copy made on write: [memory-and-exec.md](memory-and-exec.md#fork-and-copy-on-write) |
 | threads | only the one that called |
-| descriptors | a copy of the table on the same open objects, `FD_CLOEXEC` kept. As for `vfork`, an object that cannot have a second holder (a folder, a timer, an `epoll` set, some sockets) is **not** there |
+| descriptors | a copy of the table on the same open objects, `FD_CLOEXEC` kept. As for `vfork`, folders included; an object that cannot have a second holder (a timer, an `epoll` set, some sockets) is **not** there |
 | signals | the handlers, the calling thread's mask and alternate stack. No pending signal |
 | registers | the caller's, with 0 as the result; FP and vector state and the thread pointer |
 | the rest | working directory, user, scheduling, descriptor limit, `mem_max` |

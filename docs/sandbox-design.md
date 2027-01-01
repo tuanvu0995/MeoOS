@@ -236,6 +236,7 @@ the app table and not one per program. The id cannot be a package (`dev-` is res
 |---|---|
 | `<home>/Developer` | reads, writes, renames, deletes; hard links inside it. A file of another user than the user or root is refused |
 | `/usr`, `/opt`, `/lib`, and what every app may read of libraries | reads, if the file and every folder above it are root's alone |
+| `/etc/claude-code` | reads, never writes: a folder that is not there then answers `ENOENT`, which [Claude Code](claude-code.md) accepts, and not `EACCES` |
 | `/proc`, `/dev` | `/proc` read (its own kind only); devices, but one with a permission of its own is refused |
 | `/etc/gitconfig`, and in the home folder `.gitconfig` and `config`, `ignore`, `attributes` of `.config/git` | reads, never writes: `git` and `cargo new` stop when they get no answer about them. The files that hold git's passwords (`.git-credentials`, `.config/git/credentials`) stay closed. A marked program also has the network: a token or password written into one of the readable files (in the address of a remote, or as an `http.extraHeader`) can be read and sent away, so keep none there |
 | everything else, `/tmp`, the rest of the home folder, the rest of `/etc` | refused; the folders above `Developer` are passed through, see below |

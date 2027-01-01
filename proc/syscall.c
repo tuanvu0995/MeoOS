@@ -123,7 +123,61 @@ static bool path_granted(struct proc *p, const char *abs, int access)
     return p->is_system || perm_path_granted(p, abs, access);
 }
 
-static bool from_folder(int dirfd, const char *path) { return dirfd != AT_FDCWD && path[0] != '/'; }
+/* The descriptor that "/proc/self/fd/<n>" names, with *rest at what follows the number ("" or "/..."); -1: path is
+ * not one of these */
+static int fd_of_path(const char *path, const char **rest)
+{
+    static const char dir[] = "/proc/self/fd/";
+    if (strncmp(path, dir, sizeof(dir) - 1)) return -1;
+    const char *s = path + sizeof(dir) - 1;
+    int fd = 0;
+    if (*s < '0' || *s > '9') return -1;
+    for (; *s >= '0' && *s <= '9'; s++)
+        if ((fd = fd * 10 + (*s - '0')) > 0xFFFF) return -1;
+    if (*s && *s != '/') return -1;
+    *rest = s;
+    return fd;
+}
+
+/* Does path go through "/proc/self/exe" or "/proc/self/fd/<n>"? Where it leads depends on the process, not on the
+ * text, as a path from a folder descriptor does. */
+static bool proc_link(const char *path)
+{
+    const char *rest;
+    return !strcmp(path, "/proc/self/exe") || fd_of_path(path, &rest) >= 0;
+}
+
+/* Rewrites such a path to the place of the program's file, or of that file or folder, so every check of a path
+ * applies to it as if the program had written it out: a descriptor gives no right here. A folder that is only passed
+ * through (PFD_PASS) has nothing taken from it. A call that removes or moves a name (PATH_NAME) must name more than
+ * the link itself, which is not its to remove. */
+static long follow_proc_link(struct proc *p, char *path, unsigned how)
+{
+    const char *rest = "";
+    int fd = fd_of_path(path, &rest);
+    if ((how & PATH_NAME) && !rest[strspn(rest, "/")]) return -C3_EPERM;
+    if (fd < 0) {
+        strlcpy(path, p->exe, VPATH_MAX);
+        return 0;
+    }
+    const struct pfd *f = proc_fd(p, fd);
+    if (!f) return -C3_ENOENT;
+    if (f->kind != PFD_FILE && f->kind != PFD_DIR && (f->kind != PFD_PASS || *rest)) return -C3_EACCES;
+    PATH_BUF(real);
+    if (!real) return -C3_ENOMEM;
+    long r = vfs_path((int)(intptr_t)f->obj - 1, real);             /* KFD(), defined below */
+    if (r) return r;
+    size_t n = strlen(real);
+    if (ksnprintf(real + n, VPATH_MAX - n, "%s", rest) >= (int)(VPATH_MAX - n)) return -C3_ENAMETOOLONG;
+    strlcpy(path, real, VPATH_MAX);
+    return 0;
+}
+
+/* Does the place path leads to depend on something besides its text, which a rename may move? */
+static bool from_folder(int dirfd, const char *path)
+{
+    return proc_link(path) || (dirfd != AT_FDCWD && path[0] != '/');
+}
 
 static bool link_closed(void *ctx, const char *link) { return perm_link_closed(ctx, link); }
 
@@ -152,7 +206,12 @@ static long resolve_at(struct proc *p, int dirfd, const char *path, unsigned how
     abs[0] = 0;
     PATH_BUF(joined);
     if (!joined) return -C3_ENOMEM;
-    if (from_folder(dirfd, path)) {
+    if (proc_link(path)) {
+        if (strlcpy(joined, path, VPATH_MAX) >= VPATH_MAX) return -C3_ENAMETOOLONG;
+        long r = follow_proc_link(p, joined, how);
+        if (r) return r;
+        path = joined;
+    } else if (from_folder(dirfd, path)) {
         const struct pfd *d = proc_fd(p, dirfd);
         if (!d) return -C3_EBADF;
         if (d->kind != PFD_DIR) return -C3_ENOTDIR;
@@ -235,7 +294,8 @@ static long copy_path(struct proc *p, char *path, uint64_t upath)
 {
     long r = strncpy_from_user(p, path, upath, VPATH_MAX);
     if (r < 0) return r;
-    return path[0] ? 0 : -C3_ENOENT;
+    if (!path[0]) return -C3_ENOENT;
+    return 0;
 }
 
 static long user_paths(struct proc *p, int n, const int *dirfd, const uint64_t *upath, char *const *abs, int access,
@@ -418,6 +478,13 @@ static bool kf_keep(void *obj)
 static const struct fdops file_ops = { .read = kf_read, .write = kf_write, .ioctl = kf_ioctl, .close = kf_close,
                                        .nonblock = kf_nonblock, .ref = kf_ref, .poll = kf_poll, .keep = kf_keep };
 static const struct fdops dir_ops = { NULL, NULL, NULL, kf_close };
+
+/* dir_ops has no .ref, so that a folder is not handed to another program (C3_spawn, a socket). A copy of the
+ * process itself gets its folders, as on Linux. */
+bool proc_folder_share(const struct pfd *f)
+{
+    return f->ops == &dir_ops && kf_ref(f->obj);
+}
 
 static long install_kfd(struct proc *p, int kfd, int kind, uint32_t flags)
 {
@@ -1200,8 +1267,19 @@ static long sys_readlinkat(struct proc *p, const uint64_t *a)
     long r = strncpy_from_user(p, path, a[1], VPATH_MAX);
     if (r < 0) return r;
     if ((long)a[3] <= 0) return -C3_EINVAL;
-    const char *to = p->exe;
-    if (strcmp(path, "/proc/self/exe")) {
+    const char *to = p->exe, *rest;
+    int fd = fd_of_path(path, &rest);
+    if (fd >= 0 && !*rest) {                    /* where the file or folder of a descriptor is */
+        const struct pfd *f = proc_fd(p, fd);
+        if (!f) return -C3_ENOENT;
+        if (f->kind == PFD_FILE || f->kind == PFD_DIR || f->kind == PFD_PASS) {
+            r = vfs_path((int)(intptr_t)f->obj - 1, target);
+            if (r) return r;
+            /* a descriptor handed to a program does not tell it where a file it may not use lies */
+            if (f->kind != PFD_PASS && !path_granted(p, target, PERM_ACC_READ)) return -C3_EACCES;
+        } else ksnprintf(target, VPATH_MAX, "%s:[%d]", pipe_is(f) ? "pipe" : "anon_inode", fd);
+        to = target;
+    } else if (strcmp(path, "/proc/self/exe")) {
         r = user_path_at(p, (int)a[0], a[1], abs, PERM_ACC_READ, PATH_NOFOLLOW);
         if (!r) r = vfs_readlink(abs, target, VPATH_MAX);
         /* realpath() asks this of every folder of a path: a folder that may be stat'ed (stat_ancestor()) is
