@@ -38,6 +38,7 @@
 #define POLL_MS         100
 #define POLL_BUSY_MS    10              /* scanning or joining with no interrupt */
 #define OWED_MAX        8
+#define EAPOL_WAIT_MS   500             /* for a handshake frame to leave before a key goes in */
 
 static const uint16_t ring_items[BWFM_RING_COMMON] = { 32, 64, 32, 64, 64 };
 static const uint16_t ring_size[BWFM_RING_COMMON] = {
@@ -61,6 +62,7 @@ static struct {
     uint8_t *rxbuf, *txbuf, *req, *resp;
     uint64_t rxbuf_phys, txbuf_phys, req_phys, resp_phys;
     bool rx_posted[RX_N + 1], tx_busy[TX_N];
+    bool tx_eapol[TX_N];                /* the busy buffer holds a handshake frame */
     uint16_t trans_id, waiting;
     int16_t status;
     uint16_t answer_len;
@@ -735,9 +737,26 @@ static int op_disconnect(struct wifi_driver *d)
     return command(BWFM_C_DISASSOC, scb, sizeof scb, NULL, 0);
 }
 
+/* The firmware takes a key (a command) ahead of frames still queued on the flow ring. The last message of the
+ * handshake, encrypted with the key that follows it, is dropped by the access point, which then leaves with
+ * reason 15. So a key waits until the firmware has reported every handshake frame as sent. */
+static void eapol_sent(void)
+{
+    for (unsigned waited = 0; waited < EAPOL_WAIT_MS; waited++) {
+        bool pending = false;
+        rmutex_lock(&bw.lock);
+        for (unsigned i = 0; i < TX_N; i++) pending |= bw.tx_busy[i] && bw.tx_eapol[i];
+        rmutex_unlock(&bw.lock);
+        if (!pending) return;
+        task_sleep(1);
+    }
+    kprintf("[bwfm] a handshake frame is still queued after %u ms: the key goes in anyway\n", EAPOL_WAIT_MS);
+}
+
 static int op_set_key(struct wifi_driver *d, const struct wifi_key *k)
 {
     (void)d;
+    eapol_sent();
     uint8_t key[BWFM_WSEC_KEY_LEN];
     bwfm_wsec_key(key, k, bw.bssid);
     int r = set_var("wsec_key", key, sizeof key);
@@ -762,6 +781,7 @@ static int op_tx(struct wifi_driver *d, const uint8_t *frame, size_t len)
             bwfm_msg_tx(item, i, frame, len, phys);
             submit_end(&bw.flow);
             bw.tx_busy[i] = true;
+            bw.tx_eapol[i] = frame[12] == 0x88 && frame[13] == 0x8e;
             r = 0;
         }
     }

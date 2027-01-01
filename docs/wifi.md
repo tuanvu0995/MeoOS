@@ -203,7 +203,9 @@ It is a [module](driver-modules.md): `bwfm.kmod` is loaded only on a machine wit
   Scan: `escan` (active, all channels); each result becomes a `struct wifi_bss`, the channel from the chanspec.
   Join: `wpaie` (the core's RSN element), `wpa_auth` WPA2-PSK, `wsec` AES (or open), `join` (or `SET_SSID` on
   firmware without it); joined when the link event comes and the flow ring is there. Keys: `wsec_key` (AES-CCM;
-  pairwise with the access point's address, group as primary key).
+  pairwise with the access point's address, group as primary key). The firmware takes a key ahead of frames still
+  queued on the flow ring, so a key waits (at most 500 ms) until every handshake frame is reported sent: message 4
+  must leave unencrypted.
 * **Log lines to look for.** `[bwfm] BCM43602 (14e4:43ba) at ...`, `[bwfm] chip aa52 rev ..., RAM ... KB at
   180000, firmware ... bytes`, `[bwfm] shared structure at ...: version 5|6|7 ... max_rxbufpost ... ring_info_addr
   ... console_addr ...`, `[bwfm] firmware: <version text>`, `[bwfm] ready: interrupt and poll, mac ...`, then `[wifi] bwfm
