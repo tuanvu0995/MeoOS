@@ -284,7 +284,7 @@ static void hda_stop_dir(struct snddev *d, unsigned dir)
     hda_out_mute(&hda.codec, &hda.out, true, hda_verb, &hda.cad);       /* before the DMA stops: no pop */
     hda_w32(HDA_INTCTL, 0);
     if (!stream_reset()) kprintf("[hda] the stream did not stop\n");
-    hda_out_off(&hda.out, hda_verb, &hda.cad);
+    hda_out_off(&hda.codec, &hda.out, hda_verb, &hda.cad);
     monitor_stop();                                                    /* after the stream has stopped */
     if (!hda.reported) {
         hda.reported = true;

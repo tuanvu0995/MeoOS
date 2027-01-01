@@ -796,8 +796,8 @@ The device has `streams=2` by default (one output, one input).
 
 ## Intel HDA (`drivers/hda*.c`)
 
-For QEMU amd64 (`ich9-intel-hda` with `hda-duplex`) and a real PC (chipset function 8086:43c8; the codec expected
-there is a Realtek ALC897, not confirmed). An HDA sound card is a controller (PCI; it moves verbs and sample
+For QEMU amd64 (`ich9-intel-hda` with `hda-duplex`), a real PC (chipset function 8086:43c8; the codec expected
+there is a Realtek ALC897, not confirmed) and the MacBook Pro 13" Early 2015 (8086:9ca0, codec Cirrus Logic CS4208). An HDA sound card is a controller (PCI; it moves verbs and sample
 streams) and one or more codecs (the chips with the jacks). Written from Intel's High Definition Audio
 Specification. **Playback only. Never run on real hardware.**
 
@@ -821,8 +821,9 @@ Specification. **Playback only. Never run on real hardware.**
 | `hda_policy.c` | which controllers are taken, when DMA may start, the quiet default volume |
 | `hda_hw.h` | registers |
 
-**Which hardware.** Two controllers, vendor, device and class all matching (`hda_policy.c`): 8086:43c8, the
-chipset function of the target PC, and 8086:293e, QEMU's `ich9-intel-hda`, both class 04/03. Any other Intel audio
+**Which hardware.** Three controllers, vendor, device and class all matching (`hda_policy.c`): 8086:43c8, the
+chipset function of the target PC, 8086:9ca0, the MacBook Pro 2015's, and 8086:293e, QEMU's `ich9-intel-hda`, all
+class 04/03. Any other Intel audio
 function is named in the log and left alone, and so is a graphics card's HDMI sound function. The first codec with
 an analog output plays; a display codec plays beside it only as [below](#hdmi-and-displayport); the others are logged
 and left alone.
@@ -843,7 +844,7 @@ there the answer is "unknown" and this driver never starts.
 codec's amplifiers stay at 0 dB at most.
 
 **Outputs.** The driver's [outputs](#outputs) are the rear line-out ("speakers") and the headphone jack (the front one
-first), where each has a path, a built-in speaker only when there is neither, and a monitor when the graphics driver
+first), where each has a path, a built-in speaker when there is no line-out (a laptop), and a monitor when the graphics driver
 reports one. Both jacks are set up; only the one in use has its pin driver on (every jack when none is known to have
 something plugged in). A jack is empty only when its pin can tell (presence detect capability, wired as a jack) and
 says so; a pin that wants to be asked first gets verb `709` (payload 0) before `F09`. Setting up: the function
@@ -851,8 +852,12 @@ group and widgets to D0, connection selects, the other inputs of a mixer on the 
 on (the headphone amplifier only on the headphone pin), EAPD only where the pin has it, the converters at 48 kHz
 16-bit stereo on stream tag 1. Every amplifier is at its 0 dB step (the offset field), never above; one that says
 nothing about itself stays at its lowest step, and the log says so. The amplifiers are muted before a stream starts
-and before it stops; after a stop the pins are off and the converters on no stream. No vendor verbs, no GPIO, no
-processing coefficients, no configuration defaults are written.
+and before it stops; after a stop the pins are off and the converters on no stream. No configuration defaults are
+written, and no vendor verbs, GPIO or processing coefficients except on the CS4208: after D0 its vendor widget
+(node 0x24) gets processing on (`703` 1) and coefficients 0x33 = 0x0001 and 0x34 = 0x1C01, and GPIO 0 of the
+function group becomes an output (`716`/`717` 1, `715` 0). GPIO 0 switches the speakers' amplifier, which is
+outside the codec: on while the speaker pin drives, off otherwise and after a stop. The values are those of Linux
+(`sound/pci/hda/patch_cirrus.c`, `cs4208_coef_init_verbs` and the MacBook `gpio0` fixup), restated.
 
 #### HDMI and DisplayPort
 

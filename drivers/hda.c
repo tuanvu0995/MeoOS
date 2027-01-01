@@ -9,7 +9,7 @@
  * memory. A graphics card's HDMI sound function is never touched. Of the codecs behind the
  * controller, the first with an analog output plays. A display codec (HDMI, DisplayPort) is only read here, for the
  * log; it plays too where the graphics driver turns sound on for a monitor (hda_hdmi.h). No jack detection, no
- * capture; the only vendor's own verb is the one hda_hdmi.c sends.
+ * capture; the only vendor's own verbs are the one hda_hdmi.c sends and the CS4208's (hda_out.c).
  *
  * This file finds the hardware and writes the log block that has to be enough to debug a first run over SSH. */
 #include "igd_audio.h"
@@ -46,13 +46,16 @@ static void power_on(const struct pci_dev *d)
     task_sleep(10);
 }
 
-/* "No Snoop" lets the device's transfers bypass the caches, which dma_alloc() memory lives in */
+/* "No Snoop" lets the device's transfers bypass the caches, which dma_alloc() memory lives in: it then plays stale
+ * data (static, clicks after a stop). Apple's firmware leaves it on (MacBookPro12,1). */
 static void keep_coherent(const struct pci_dev *d)
 {
     unsigned cap = pci_find_cap(d, 0x10, 0);
-    if (!cap) return;
-    uint16_t control = pci_cfg_r16(d, cap + 8);
-    if (control & (1u << 11)) pci_cfg_w16(d, cap + 8, (uint16_t)(control & ~(1u << 11)));
+    unsigned at = cap ? cap + 8 : d->vendor == 0x8086 ? 0x78 : 0;  /* Intel PCH without the capability: DEVC (Linux INTEL_HDA_DEVC) */
+    if (!at) return;
+    uint16_t control = pci_cfg_r16(d, at);
+    kprintf("[hda] device control at %02x: %04x%s\n", at, control, control & (1u << 11) ? ", no snoop turned off" : "");
+    if (control & (1u << 11)) pci_cfg_w16(d, at, (uint16_t)(control & ~(1u << 11)));
 }
 
 /* The stop hook (pci.h): no sleeping, no lock */
