@@ -15,7 +15,7 @@
 #include "diskdrv.h"
 #include "cpupower.h"
 
-const char platform_name[] = "QEMU PC";
+const char platform_name[] = "PC";        /* real machines and QEMU alike */
 
 #define PIC1 0x20
 #define PIC2 0xa0
