@@ -1,8 +1,10 @@
 meoos-devtools 1
-version gcc16.2.0+20261225
+version gcc16.2.0+20270101
 arch x86_64
-snapshot 20261225T000000Z
-installed 247704073
+snapshot 20270101T000000Z
+installed 298068580
+package base-files 14.2 87960 74b9726f2f2eb9be66d886d48bd6841e57f53d1acae1a1acdc29877aa3e29dc6 pool/main/b/base-files/base-files_14.2_amd64.deb
+package bash 5.3-4+b2 1582620 5dffff106decedc99a0b8c228f401279c749c8ada475c7c6066cdef49c56e69b pool/main/b/bash/bash_5.3-4+b2_amd64.deb
 package binutils 2.47.50.20261212-1 287960 1d1aec35ec7a495663f47b3a048117a59d24757970cdddf70228eac1b4c7cb12 pool/main/b/binutils/binutils_2.47.50.20261212-1_amd64.deb
 package binutils-common 2.47.50.20261212-1 2688240 f5e1b9d3a48d27acc257b3146d2ee1d7dea52d6f235ce5b5a773dcbc9b81d563 pool/main/b/binutils/binutils-common_2.47.50.20261212-1_amd64.deb
 package binutils-x86-64-linux-gnu 2.47.50.20261212-1 1147724 7fd4efa45889812d458f6a404f5fff18bee381fe9bc2295faa8e4b166dce9064 pool/main/b/binutils/binutils-x86-64-linux-gnu_2.47.50.20261212-1_amd64.deb
@@ -13,56 +15,84 @@ package cpp-16-x86-64-linux-gnu 16.2.0-9 13729208 8952dd17b5bbcb82f571d4d4496e74
 package cpp-x86-64-linux-gnu 4:16.2.0-2 4572 efba75fe2461fd1f5f601dd5f449fee65da7cd6affd3783c2b7548d8c8df4913 pool/main/g/gcc-defaults/cpp-x86-64-linux-gnu_16.2.0-2_amd64.deb
 package dash 0.5.12-13 100304 379cf4d1b0c9e55baec422291249c50a866f6da76852d113484d9f41adf32d17 pool/main/d/dash/dash_0.5.12-13_amd64.deb
 package debconf 1.5.92 122512 cdee7273fe92dad870fa6c7e3a8aa5b4001a8ddeffccb0958e1607bf15879803 pool/main/d/debconf/debconf_1.5.92_all.deb
+package debianutils 5.25 93268 d8a575c2ae1bb0043a509179b9143bdb48258c67c06cf8b98215abb4af0ce795 pool/main/d/debianutils/debianutils_5.25_amd64.deb
 package gcc 4:16.2.0-2 5152 2158aa4f0c3fcee977594d22a025f7098dcb220eceb76799c9455aa5a163243f pool/main/g/gcc-defaults/gcc_16.2.0-2_amd64.deb
 package gcc-16 16.2.0-9 550132 c600606cc9a763faeedab6afc22087990e8b78b5dd2045240a343154e11b1acc pool/main/g/gcc-16/gcc-16_16.2.0-9_amd64.deb
 package gcc-16-base 16.2.0-9 40336 7a39ee604f09f369c7fd776d3201e6ed32232e70af3d1fe71210db8e934edf8a pool/main/g/gcc-16/gcc-16-base_16.2.0-9_amd64.deb
 package gcc-16-x86-64-linux-gnu 16.2.0-9 26568708 154e714df2f8db9f8e0154761d06f8f6081fe1b310b212122b16bae816a8b4de pool/main/g/gcc-16/gcc-16-x86-64-linux-gnu_16.2.0-9_amd64.deb
 package gcc-17-base 17-20261212-2 40300 22cdd6cd62df1e54ee710742b4d7564737ae587f90137420e186854192412331 pool/main/g/gcc-17/gcc-17-base_17-20261212-2_amd64.deb
 package gcc-x86-64-linux-gnu 4:16.2.0-2 1432 284d7e37472dd503846442635430d418d3a98ff59f8c9615e6d850685611e61b pool/main/g/gcc-defaults/gcc-x86-64-linux-gnu_16.2.0-2_amd64.deb
+package git 1:2.53.0-1 9409868 54828afcd38dd8403b910259d8f47ff7c86908e40a2be8ec3339993dd02926dc pool/main/g/git/git_2.53.0-1_amd64.deb
 package grep 3.12-1 443080 f118247556ec1e8958c9abf2b9164713201bf74b83787cc23b94b88115dcc7a2 pool/main/g/grep/grep_3.12-1_amd64.deb
-package libacl1 2.4.0-1 37132 e9da0e00387e31c1709b70497f1eda91389c962c3940e6d233d4c57f5ea6f635 pool/main/a/acl/libacl1_2.4.0-1_amd64.deb
+package libacl1 2.4.0-2 38416 d03b69362451e5521259d0fb46b10e09da9232876cf70d4016c13ca274f120c4 pool/main/a/acl/libacl1_2.4.0-2_amd64.deb
 package libatomic1 17-20261212-2 9952 e04e3f2961741da95e18e4bbc1d378d108f364c50a1fbe4465c32b7735b4e27a pool/main/g/gcc-17/libatomic1_17-20261212-2_amd64.deb
 package libattr1 1:2.6.0-1 24676 85bd8c3276826f03541c12474889c504a3cfacc89d414222cd907247c3f536d0 pool/main/a/attr/libattr1_2.6.0-1_amd64.deb
 package libbinutils 2.47.50.20261212-1 569576 e641701e2926f56d1be1c17878041486c6e1da5efe05c142bbafa446f519ad4a pool/main/b/binutils/libbinutils_2.47.50.20261212-1_amd64.deb
+package libbrotli1 1.2.1-1 308752 2cb27f16178bb589446a475bc343c9fd3ca20f8661ec8233ad36cc575e239ff5 pool/main/b/brotli/libbrotli1_1.2.1-1_amd64.deb
 package libbz2-1.0 1.0.8-7 40148 9b4d91735b018f61c9ffc89b1b1d464d26296fb8c23b6484942795ae4eac0ce8 pool/main/b/bzip2/libbz2-1.0_1.0.8-7_amd64.deb
 package libc-dev-bin 2.44-6 41612 cd889dcdf1fa56512e6ff53ee92733ae48ca29395e94d20d05d88a96d444c100 pool/main/g/glibc/libc-dev-bin_2.44-6_amd64.deb
 package libc6 2.44-6 1903368 772078e5dadd349fdb66976c9c49565416e07b862e02793dc7641da44534b058 pool/main/g/glibc/libc6_2.44-6_amd64.deb
 package libc6-dev 2.44-6 2110228 a144481818ba54623ae4af4833273c04a48c5fe45d59bacd8a5ac3f2dd61ca11 pool/main/g/glibc/libc6-dev_2.44-6_amd64.deb
 package libcap2 1:2.78-1+b3 29004 6b16f2bb5c9b6613b82435aa31826b90dc9ce89acf0b065830a28a3f59420234 pool/main/libc/libcap2/libcap2_2.78-1+b3_amd64.deb
 package libcc1-0 17-20261212-2 45520 656dfdd7a72342f4b2d526ba20b43a171f385be399b0028466fe064810517214 pool/main/g/gcc-17/libcc1-0_17-20261212-2_amd64.deb
+package libcom-err2 1.47.4-1+b4 19604 8c15deb92442950e56298715168263556a7188c723c68f36004f26dce5e810c3 pool/main/e/e2fsprogs/libcom-err2_1.47.4-1+b4_amd64.deb
 package libctf-nobfd0 2.47.50.20261212-1 166200 6858e03dca4ef108b41fbcf101c0992fe6f588559dc0e7583e7e0b7ccd789576 pool/main/b/binutils/libctf-nobfd0_2.47.50.20261212-1_amd64.deb
 package libctf0 2.47.50.20261212-1 97788 27362f61ac9445c2a26c402f74eafc7884109970e053c126a69acc65bac99e9f pool/main/b/binutils/libctf0_2.47.50.20261212-1_amd64.deb
+package libcurl3t64-gnutls 8.24.0-1 18144 ce4c43459201ac90a5a35adc5db10f75ebab902878d68835ff39cfba56708bcc pool/main/c/curl/libcurl3t64-gnutls_8.24.0-1_amd64.deb
+package libcurl4-gnutls 8.24.0-1 477620 e1aceca2aa533048abe35cc3e1efcf16288600c08bfc1c113a45ef4b8498712f pool/main/c/curl/libcurl4-gnutls_8.24.0-1_amd64.deb
 package libdb5.3t64 5.3.28+dfsg2-12 737412 df02a1eecdf7e976dbd9b7dfd6b6b14ec74b8fe8f66a2580ea5ef0c73b070d04 pool/main/d/db5.3/libdb5.3t64_5.3.28+dfsg2-12_amd64.deb
 package libexpat1 2.11.0-2 142928 38a953472710e64f578ae2ed11ad62dba82544ac702e758113f858ec4028fe74 pool/main/e/expat/libexpat1_2.11.0-2_amd64.deb
 package libffi8 3.8.3-2 32772 77e3c8aba51d6b0e3e310282b5136022542aa6cc9e077c6909891aca91c8eb01 pool/main/libf/libffi/libffi8_3.8.3-2_amd64.deb
 package libgcc-16-dev 16.2.0-9 2777212 bff354057bb30e16cc30795c88ca99efee594b3dca58f39b9d1d1eb9ee43aba7 pool/main/g/gcc-16/libgcc-16-dev_16.2.0-9_amd64.deb
 package libgcc-s1 17-20261212-2 74476 031a54f505f99a0e28f7127abd30aa026c52f83a80a714e181d49d204a9f1a62 pool/main/g/gcc-17/libgcc-s1_17-20261212-2_amd64.deb
 package libgmp10 2:6.3.0+dfsg-6 565656 75f43f9eafdfbd9682fa27842c320f7cb85c5bb86553a2e13cd2498db9636240 pool/main/g/gmp/libgmp10_6.3.0+dfsg-6_amd64.deb
+package libgnutls30t64 3.8.14-2 1623388 b71978f6725a5072a5364cc6c205657598c101765ed3e1a1200f9dff9e322af6 pool/main/g/gnutls28/libgnutls30t64_3.8.14-2_amd64.deb
 package libgomp1 17-20261212-2 163620 b1cb9627b8d2836c7eabd00edd7868d5285afe08e2bcb29b4af964c62507fd91 pool/main/g/gcc-17/libgomp1_17-20261212-2_amd64.deb
 package libgprofng0 2.47.50.20261212-1 848492 0fad9854ce7bd29d748dbd043f2cf6cd0aa760201f9170274735f9fff6267cca pool/main/b/binutils/libgprofng0_2.47.50.20261212-1_amd64.deb
+package libgssapi-krb5-2 1.22.3-1 147184 add77001ed361172d052120b240c9d56aa6f03fc3ac97fa6a8a671d453bc0a09 pool/main/k/krb5/libgssapi-krb5-2_1.22.3-1_amd64.deb
+package libhogweed6t64 3.10.2-1+b1 334792 d5872392a9d3b9b6e06f3dbd07a3f954346226d9fa2f318c4a3b5732b060fc44 pool/main/n/nettle/libhogweed6t64_3.10.2-1+b1_amd64.deb
+package libidn2-0 2.3.8-5 108596 25a38f7d9ba5bb3daf47a21ad5d348303e602f3c9037a48d621683fe87e7ce28 pool/main/libi/libidn2/libidn2-0_2.3.8-5_amd64.deb
 package libisl23 0.28-1 667000 feec9d37a3dcdccb0c3846ff96004007c9935363df00f052e6570d35b94deb1c pool/main/i/isl/libisl23_0.28-1_amd64.deb
 package libitm1 17-20261212-2 26836 788db8a2ddd59e79e3602844be8bd9da2f8195ee0d512b14b43ac58c4f034b37 pool/main/g/gcc-17/libitm1_17-20261212-2_amd64.deb
 package libjansson4 2.15.1-1 65632 024a1537ca17a8215c7b03c6e84ea961ae96d3ecce9cd1db6a5226c180568419 pool/main/j/jansson/libjansson4_2.15.1-1_amd64.deb
-package liblzma5 5.8.5-1 372492 90a74c66778460125de9ad0858edb122567177f60c0a6d7ec37bbb563a392dc4 pool/main/x/xz-utils/liblzma5_5.8.5-1_amd64.deb
+package libk5crypto3 1.22.3-1 82312 6915feb17ce792caae1502c957f312ee6fc8998c58000d07c7ca392eebe94ef9 pool/main/k/krb5/libk5crypto3_1.22.3-1_amd64.deb
+package libkeyutils1 1.6.3-6+b2 9348 0a71e3b62a39df17508fad4f6150459fd0f0dc4a0189b9eafbda2a74dcea1853 pool/main/k/keyutils/libkeyutils1_1.6.3-6+b2_amd64.deb
+package libkrb5-3 1.22.3-1 357308 67a69383777f20d0c3d7307bb7a5828df5dc67733136f41aa398a50eb15e09f0 pool/main/k/krb5/libkrb5-3_1.22.3-1_amd64.deb
+package libkrb5support0 1.22.3-1 33048 0bce02020c4dd9a5a6af5cbdbd17d8cc7511ca6df1ceb9a916b7b8813bc80eba pool/main/k/krb5/libkrb5support0_1.22.3-1_amd64.deb
+package libldap2 2.6.16+dfsg-1 201500 ab92086761434ef9d93c68c7ba3dce73261112728538a67c48cad3a99b592e63 pool/main/o/openldap/libldap2_2.6.16+dfsg-1_amd64.deb
+package liblmdb0 0.9.35-1 45764 730d832294705c3b8086fb8b126a0ea1ac0bd56c60b855de4c4d1b5ab93f4d9e pool/main/l/lmdb/liblmdb0_0.9.35-1_amd64.deb
+package liblzma5 5.8.5-2 372896 aa6d0c5f00f82941f6496c990a9f5be0db52368f35c8e0472cd9610087cf0541 pool/main/x/xz-utils/liblzma5_5.8.5-2_amd64.deb
 package libmpc3 1.3.1-3 52224 eb6113ed366a8abdea9a85040dbdfabb753a1a0637071491968cf92d4858569c pool/main/m/mpclib3/libmpc3_1.3.1-3_amd64.deb
 package libmpfr6 4.2.2-3 729036 2beaa9e1f5c842184bfdcf78bd7a3d3e123256b2b5d13a9200d4e8c4bfd15f95 pool/main/m/mpfr4/libmpfr6_4.2.2-3_amd64.deb
 package libncursesw6 6.6+20260608-2 137064 91dbb5e4ebe44a010703f916b4c4675aa3f54516601bbffe6612bd07e92d2071 pool/main/n/ncurses/libncursesw6_6.6+20260608-2_amd64.deb
+package libnettle8t64 3.10.2-1+b1 305348 213f9f0119cd63efc2529401547bad5f6d2cea4cae5d05cffdef22f19aabb30e pool/main/n/nettle/libnettle8t64_3.10.2-1+b1_amd64.deb
+package libnghttp2-14 1.71.0-1 83680 efa472ae16cca48a6f82853f585d0f93c6338d53e2635de6ef1ce3633325da51 pool/main/n/nghttp2/libnghttp2-14_1.71.0-1_amd64.deb
+package libnghttp3-9 1.17.0-1 68104 56b36ea1945fd79e3dd4186fbfb6aff6d047c43fe67b9b28403a24365e5e8f57 pool/main/n/nghttp3/libnghttp3-9_1.17.0-1_amd64.deb
+package libngtcp2-16 1.24.0-1 144968 c7cc3ddab5bfa468597e857c2c5c89a442263c9155576e9e4a629660c0ca19c5 pool/main/n/ngtcp2/libngtcp2-16_1.24.0-1_amd64.deb
+package libngtcp2-crypto-gnutls8 1.24.0-1 23880 318e930e203fc34b65a65b12673d7cfdfd101d32553b96581eef2fee81f42948 pool/main/n/ngtcp2/libngtcp2-crypto-gnutls8_1.24.0-1_amd64.deb
+package libp11-kit0 0.26.6-2 499472 be602084cfbfe8a807ff442b77a8d8aebfb4e6cc10de27d5494953343788f414 pool/main/p/p11-kit/libp11-kit0_0.26.6-2_amd64.deb
 package libpcre2-8-0 10.49-1 312644 854da48a72f55b3f6f20389b58a3e94bddd06dc02b2a9fadd006ccd0048d14ab pool/main/p/pcre2/libpcre2-8-0_10.49-1_amd64.deb
+package libpsl5t64 0.23.3-1 61660 610ce84d46ad555c604431bd659a2d3475dd4cbc6d112de7c405f0b1a74c088f pool/main/libp/libpsl/libpsl5t64_0.23.3-1_amd64.deb
 package libpython3-stdlib 3.14.8-1 8520 636eee79c271b19b7ce5486833bb1580b2ff4592194b4535f1596f1b85045b93 pool/main/p/python3-defaults/libpython3-stdlib_3.14.8-1_amd64.deb
 package libpython3.14-minimal 3.14.11-1 907016 3df447bc6a8c65d5839c33235db90a4c12275263efd266baab1698eabfc1fff7 pool/main/p/python3.14/libpython3.14-minimal_3.14.11-1_amd64.deb
 package libpython3.14-stdlib 3.14.11-1 2369604 98d52d8c8e1ecb0ec32a9cabde6075843e12fa889ce42d038bfa6af9ff466514 pool/main/p/python3.14/libpython3.14-stdlib_3.14.11-1_amd64.deb
 package libquadmath0 17-20261212-2 146836 ebaff47164e2c793432de1cfe8b50f53a7f70532d07cdadf5b383db4d391d3a9 pool/main/g/gcc-17/libquadmath0_17-20261212-2_amd64.deb
 package libreadline8t64 8.3-5 185036 8df4390366750b104961adcc07f3b751193d6b0e7c1357972a67d48d634a9c71 pool/main/r/readline/libreadline8t64_8.3-5_amd64.deb
+package libsasl2-2 2.1.28+dfsg1-13 59624 387e60522700c941e12dde9688a14e46d90d2dbee6a561591f9a09a4afc319a4 pool/main/c/cyrus-sasl2/libsasl2-2_2.1.28+dfsg1-13_amd64.deb
+package libsasl2-modules-db 2.1.28+dfsg1-13 18984 7ab6820dbf7aaf99d68a9aeca49e1968bb3c8770fd5e1aa74bca43d2d08f622e pool/main/c/cyrus-sasl2/libsasl2-modules-db_2.1.28+dfsg1-13_amd64.deb
 package libselinux1 3.11-2.1+b1 92608 12c9fc5222e3f4e727793da05f37a5981aaa9cb8e455a8654cb78a15db66ae22 pool/main/libs/libselinux/libselinux1_3.11-2.1+b1_amd64.deb
 package libsframe3 2.47.50.20261212-1 86396 668fa400a011b770e267e6756104b6e61d59304e3f801921d525b675545f7291 pool/main/b/binutils/libsframe3_2.47.50.20261212-1_amd64.deb
 package libsqlite3-0 3.55.0-1 1041360 ffc824ffcf0031d997987da0fcca9991bf0e58b650e96f7f1625bef18d1ebfb0 pool/main/s/sqlite3/libsqlite3-0_3.55.0-1_amd64.deb
+package libssh2-1t64 1.11.1-6 253392 6c31e52c70e7e8a7897762fe9200259c88d0861939cce07aaa8f094c85372920 pool/main/libs/libssh2/libssh2-1t64_1.11.1-6_amd64.deb
 package libssl3t64 3.6.5-2 2621720 a953b8ce856d72dac7b1181bf084c9f3b58e21eef84b16cb2574850f72b10f06 pool/main/o/openssl/libssl3t64_3.6.5-2_amd64.deb
 package libstdc++6 17-20261212-2 821404 c5b06a7a6fd8045bcca204af1087240fcf4af25ad20791620000edfda5944441 pool/main/g/gcc-17/libstdc++6_17-20261212-2_amd64.deb
 package libsystemd0 262.2-1 513268 d71de921c953f2388fee29a28e788a4cb5a9dadcb9beff73bad145a427e26f03 pool/main/s/systemd/libsystemd0_262.2-1_amd64.deb
+package libtasn1-6 4.21.0-2+b1 49292 097059368c29f6bac5253cc9a4ee3b8c2f449326de016feddf5a00b896fabe49 pool/main/libt/libtasn1-6/libtasn1-6_4.21.0-2+b1_amd64.deb
 package libtinfo6 6.6+20260608-2 352696 14682d1f6e35df22df0fe1eb2c09418aff0e29e2ea5a7bc0aa1bcd37192ba5a7 pool/main/n/ncurses/libtinfo6_6.6+20260608-2_amd64.deb
+package libunistring5 1.4.2-1 479564 509fb596f6b4de34f1d9cb5a0001abc3c6c51f4800e908ef888262ebdaaefa3b pool/main/libu/libunistring/libunistring5_1.4.2-1_amd64.deb
 package libuuid1 2.42.4-1 34456 bdef15911ca5748219f5257bf4f1e81444fb40966499c02b1176bfbbcd9a2d08 pool/main/u/util-linux/libuuid1_2.42.4-1_amd64.deb
-package libzstd1 1.6.0+dfsg-0.4 352544 f9a4d15847155b93598f0ef1f069597838ba7b605edd0d2f3e88f6f80c6a62fb pool/main/libz/libzstd/libzstd1_1.6.0+dfsg-0.4_amd64.deb
-package linux-libc-dev 7.3.9-1 2153284 3666d5c5d47b26bfc1af38d06a6d04c3e60406973cdd607c9e5d5588271a4df2 pool/main/l/linux/linux-libc-dev_7.3.9-1_all.deb
+package libzstd1 1.6.0+dfsg-1 343144 e7b743bddfc8fdbaac9c4ea8891c05ed21b8ac7a878069ceae3d550c5679f490 pool/main/libz/libzstd/libzstd1_1.6.0+dfsg-1_amd64.deb
+package linux-libc-dev 7.3.11-1 2188832 6a674c8381c174c280cc5e8779d67113c485246568cf5ddf2e0c2acac183f697 pool/main/l/linux/linux-libc-dev_7.3.11-1_all.deb
 package make 4.4.1-3 463236 5bebcf4afc4af6812605f35cd49de042cf8c6185918200bfbf99c3f2c1b0fbb2 pool/main/m/make-dfsg/make_4.4.1-3_amd64.deb
 package media-types 14.0.0 30760 c835983e7cfeac12fc5db143d5de009444e800ddc40eeb439fb556a6b9e99243 pool/main/m/media-types/media-types_14.0.0_all.deb
 package netbase 6.6 10344 7bc354cb841d2e35cd8b581cfdf7383fbe6cfec95c54a619f756499ee3e10a4b pool/main/n/netbase/netbase_6.6_all.deb
@@ -97,6 +127,9 @@ link usr/bin/gcov-dump usr/bin/x86_64-linux-gnu-gcov-dump-16
 link usr/bin/gcov-dump-16 usr/bin/x86_64-linux-gnu-gcov-dump-16
 link usr/bin/gcov-tool usr/bin/x86_64-linux-gnu-gcov-tool-16
 link usr/bin/gcov-tool-16 usr/bin/x86_64-linux-gnu-gcov-tool-16
+link usr/bin/git-receive-pack usr/bin/git
+link usr/bin/git-upload-archive usr/bin/git
+link usr/bin/git-upload-pack usr/bin/git
 link usr/bin/gmake usr/bin/make
 link usr/bin/gp-archive usr/bin/gprofng-archive
 link usr/bin/gp-collect-app usr/bin/gprofng-collect-app
@@ -117,6 +150,7 @@ link usr/bin/pydoc3 usr/bin/pydoc3.14
 link usr/bin/pygettext3 usr/bin/pygettext3.14
 link usr/bin/python3 usr/bin/python3.14
 link usr/bin/ranlib usr/bin/x86_64-linux-gnu-ranlib
+link usr/bin/rbash usr/bin/bash
 link usr/bin/readelf usr/bin/x86_64-linux-gnu-readelf
 link usr/bin/sh usr/bin/dash
 link usr/bin/size usr/bin/x86_64-linux-gnu-size
@@ -1203,55 +1237,91 @@ link usr/lib/gcc/x86_64-linux-gnu/16/plugin/libcc1plugin.so usr/lib/gcc/x86_64-l
 link usr/lib/gcc/x86_64-linux-gnu/16/plugin/libcc1plugin.so.0 usr/lib/gcc/x86_64-linux-gnu/16/plugin/libcc1plugin.so.0.0.0
 link usr/lib/gcc/x86_64-linux-gnu/16/plugin/libcp1plugin.so usr/lib/gcc/x86_64-linux-gnu/16/plugin/libcp1plugin.so.0.0.0
 link usr/lib/gcc/x86_64-linux-gnu/16/plugin/libcp1plugin.so.0 usr/lib/gcc/x86_64-linux-gnu/16/plugin/libcp1plugin.so.0.0.0
+link usr/lib/git-core/git-remote-ftp usr/lib/git-core/git-remote-http
+link usr/lib/git-core/git-remote-ftps usr/lib/git-core/git-remote-http
+link usr/lib/git-core/git-remote-https usr/lib/git-core/git-remote-http
 link usr/lib/python3.14/_sysconfigdata__x86_64-linux-gnu.py usr/lib/python3.14/_sysconfigdata__linux_x86_64-linux-gnu.py
 link usr/lib/x86_64-linux-gnu/libBrokenLocale.so usr/lib/x86_64-linux-gnu/libBrokenLocale.so.1
 link usr/lib/x86_64-linux-gnu/libacl.so.1 usr/lib/x86_64-linux-gnu/libacl.so.1.2.2400
 link usr/lib/x86_64-linux-gnu/libanl.so usr/lib/x86_64-linux-gnu/libanl.so.1
 link usr/lib/x86_64-linux-gnu/libatomic.so.1 usr/lib/x86_64-linux-gnu/libatomic.so.1.2.0
 link usr/lib/x86_64-linux-gnu/libattr.so.1 usr/lib/x86_64-linux-gnu/libattr.so.1.1.2600
+link usr/lib/x86_64-linux-gnu/libbrotlicommon.so.1 usr/lib/x86_64-linux-gnu/libbrotlicommon.so.1.2.1
+link usr/lib/x86_64-linux-gnu/libbrotlidec.so.1 usr/lib/x86_64-linux-gnu/libbrotlidec.so.1.2.1
+link usr/lib/x86_64-linux-gnu/libbrotlienc.so.1 usr/lib/x86_64-linux-gnu/libbrotlienc.so.1.2.1
 link usr/lib/x86_64-linux-gnu/libbz2.so.1 usr/lib/x86_64-linux-gnu/libbz2.so.1.0.4
 link usr/lib/x86_64-linux-gnu/libbz2.so.1.0 usr/lib/x86_64-linux-gnu/libbz2.so.1.0.4
 link usr/lib/x86_64-linux-gnu/libc_malloc_debug.so usr/lib/x86_64-linux-gnu/libc_malloc_debug.so.0
 link usr/lib/x86_64-linux-gnu/libcap.so.2 usr/lib/x86_64-linux-gnu/libcap.so.2.78
 link usr/lib/x86_64-linux-gnu/libcc1.so.0 usr/lib/x86_64-linux-gnu/libcc1.so.0.0.0
+link usr/lib/x86_64-linux-gnu/libcom_err.so.2 usr/lib/x86_64-linux-gnu/libcom_err.so.2.1
 link usr/lib/x86_64-linux-gnu/libctf-nobfd.so.0 usr/lib/x86_64-linux-gnu/libctf-nobfd.so.0.0.0
 link usr/lib/x86_64-linux-gnu/libctf.so.0 usr/lib/x86_64-linux-gnu/libctf.so.0.0.0
+link usr/lib/x86_64-linux-gnu/libcurl-gnutls.so.4 usr/lib/x86_64-linux-gnu/libcurl-gnutls.so.4.8.0
 link usr/lib/x86_64-linux-gnu/libexpat.so.1 usr/lib/x86_64-linux-gnu/libexpat.so.1.14.0
 link usr/lib/x86_64-linux-gnu/libexpatw.so.1 usr/lib/x86_64-linux-gnu/libexpatw.so.1.14.0
 link usr/lib/x86_64-linux-gnu/libffi.so.8 usr/lib/x86_64-linux-gnu/libffi.so.8.5.3
 link usr/lib/x86_64-linux-gnu/libformw.so.6 usr/lib/x86_64-linux-gnu/libformw.so.6.6
 link usr/lib/x86_64-linux-gnu/libgmp.so.10 usr/lib/x86_64-linux-gnu/libgmp.so.10.5.0
+link usr/lib/x86_64-linux-gnu/libgnutls.so.30 usr/lib/x86_64-linux-gnu/libgnutls.so.30.43.0
 link usr/lib/x86_64-linux-gnu/libgomp.so.1 usr/lib/x86_64-linux-gnu/libgomp.so.1.0.0
 link usr/lib/x86_64-linux-gnu/libgprofng.so.0 usr/lib/x86_64-linux-gnu/libgprofng.so.0.0.0
+link usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2 usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2.2
 link usr/lib/x86_64-linux-gnu/libhistory.so.8 usr/lib/x86_64-linux-gnu/libhistory.so.8.3
+link usr/lib/x86_64-linux-gnu/libhogweed.so.6 usr/lib/x86_64-linux-gnu/libhogweed.so.6.11
+link usr/lib/x86_64-linux-gnu/libidn2.so.0 usr/lib/x86_64-linux-gnu/libidn2.so.0.4.0
 link usr/lib/x86_64-linux-gnu/libisl.so.23 usr/lib/x86_64-linux-gnu/libisl.so.23.5.0
 link usr/lib/x86_64-linux-gnu/libitm.so.1 usr/lib/x86_64-linux-gnu/libitm.so.1.0.0
 link usr/lib/x86_64-linux-gnu/libjansson.so.4 usr/lib/x86_64-linux-gnu/libjansson.so.4.15.1
+link usr/lib/x86_64-linux-gnu/libk5crypto.so.3 usr/lib/x86_64-linux-gnu/libk5crypto.so.3.1
+link usr/lib/x86_64-linux-gnu/libkeyutils.so.1 usr/lib/x86_64-linux-gnu/libkeyutils.so.1.10
+link usr/lib/x86_64-linux-gnu/libkrb5.so.3 usr/lib/x86_64-linux-gnu/libkrb5.so.3.3
+link usr/lib/x86_64-linux-gnu/libkrb5support.so.0 usr/lib/x86_64-linux-gnu/libkrb5support.so.0.1
+link usr/lib/x86_64-linux-gnu/liblber.so.2 usr/lib/x86_64-linux-gnu/liblber.so.2.0.200
+link usr/lib/x86_64-linux-gnu/libldap.so.2 usr/lib/x86_64-linux-gnu/libldap.so.2.0.200
+link usr/lib/x86_64-linux-gnu/liblmdb.so.0 usr/lib/x86_64-linux-gnu/liblmdb.so.0.0.0
 link usr/lib/x86_64-linux-gnu/liblzma.so.5 usr/lib/x86_64-linux-gnu/liblzma.so.5.8.5
 link usr/lib/x86_64-linux-gnu/libmenuw.so.6 usr/lib/x86_64-linux-gnu/libmenuw.so.6.6
 link usr/lib/x86_64-linux-gnu/libmpc.so.3 usr/lib/x86_64-linux-gnu/libmpc.so.3.3.1
 link usr/lib/x86_64-linux-gnu/libmpfr.so.6 usr/lib/x86_64-linux-gnu/libmpfr.so.6.2.2
 link usr/lib/x86_64-linux-gnu/libmvec.so usr/lib/x86_64-linux-gnu/libmvec.so.1
 link usr/lib/x86_64-linux-gnu/libncursesw.so.6 usr/lib/x86_64-linux-gnu/libncursesw.so.6.6
+link usr/lib/x86_64-linux-gnu/libnettle.so.8 usr/lib/x86_64-linux-gnu/libnettle.so.8.11
+link usr/lib/x86_64-linux-gnu/libnghttp2.so.14 usr/lib/x86_64-linux-gnu/libnghttp2.so.14.30.0
+link usr/lib/x86_64-linux-gnu/libnghttp3.so.9 usr/lib/x86_64-linux-gnu/libnghttp3.so.9.8.0
+link usr/lib/x86_64-linux-gnu/libngtcp2.so.16 usr/lib/x86_64-linux-gnu/libngtcp2.so.16.10.0
+link usr/lib/x86_64-linux-gnu/libngtcp2_crypto_gnutls.so.8 usr/lib/x86_64-linux-gnu/libngtcp2_crypto_gnutls.so.8.4.1
 link usr/lib/x86_64-linux-gnu/libnss_compat.so usr/lib/x86_64-linux-gnu/libnss_compat.so.2
 link usr/lib/x86_64-linux-gnu/libnss_hesiod.so usr/lib/x86_64-linux-gnu/libnss_hesiod.so.2
+link usr/lib/x86_64-linux-gnu/libp11-kit.so.0 usr/lib/x86_64-linux-gnu/libp11-kit.so.0.4.12
 link usr/lib/x86_64-linux-gnu/libpanelw.so.6 usr/lib/x86_64-linux-gnu/libpanelw.so.6.6
 link usr/lib/x86_64-linux-gnu/libpcre2-8.so.0 usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.16.1
+link usr/lib/x86_64-linux-gnu/libpsl.so.5 usr/lib/x86_64-linux-gnu/libpsl.so.5.3.8
 link usr/lib/x86_64-linux-gnu/libpsx.so.2 usr/lib/x86_64-linux-gnu/libpsx.so.2.78
 link usr/lib/x86_64-linux-gnu/libquadmath.so.0 usr/lib/x86_64-linux-gnu/libquadmath.so.0.0.0
 link usr/lib/x86_64-linux-gnu/libreadline.so.8 usr/lib/x86_64-linux-gnu/libreadline.so.8.3
 link usr/lib/x86_64-linux-gnu/libresolv.so usr/lib/x86_64-linux-gnu/libresolv.so.2
+link usr/lib/x86_64-linux-gnu/libsasl2.so.2 usr/lib/x86_64-linux-gnu/libsasl2.so.2.0.25
 link usr/lib/x86_64-linux-gnu/libsframe.so.3 usr/lib/x86_64-linux-gnu/libsframe.so.3.0.0
 link usr/lib/x86_64-linux-gnu/libsqlite3.so.0 usr/lib/x86_64-linux-gnu/libsqlite3.so.3.55.0
+link usr/lib/x86_64-linux-gnu/libssh2.so.1 usr/lib/x86_64-linux-gnu/libssh2.so.1.0.1
 link usr/lib/x86_64-linux-gnu/libstdc++.so.6 usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.37
 link usr/lib/x86_64-linux-gnu/libsystemd.so.0 usr/lib/x86_64-linux-gnu/libsystemd.so.0.45.0
+link usr/lib/x86_64-linux-gnu/libtasn1.so.6 usr/lib/x86_64-linux-gnu/libtasn1.so.6.6.5
 link usr/lib/x86_64-linux-gnu/libthread_db.so usr/lib/x86_64-linux-gnu/libthread_db.so.1
 link usr/lib/x86_64-linux-gnu/libtic.so.6 usr/lib/x86_64-linux-gnu/libtic.so.6.6
 link usr/lib/x86_64-linux-gnu/libtinfo.so.6 usr/lib/x86_64-linux-gnu/libtinfo.so.6.6
+link usr/lib/x86_64-linux-gnu/libunistring.so.5 usr/lib/x86_64-linux-gnu/libunistring.so.5.2.1
 link usr/lib/x86_64-linux-gnu/libuuid.so.1 usr/lib/x86_64-linux-gnu/libuuid.so.1.3.0
 link usr/lib/x86_64-linux-gnu/libz.so.1 usr/lib/x86_64-linux-gnu/libz.so.1.3.2
 link usr/lib/x86_64-linux-gnu/libzstd.so.1 usr/lib/x86_64-linux-gnu/libzstd.so.1.6.0
+link usr/lib/x86_64-linux-gnu/sasl2/libsasldb.so usr/lib/x86_64-linux-gnu/sasl2/libsasldb.so.2.0.25
+link usr/lib/x86_64-linux-gnu/sasl2/libsasldb.so.2 usr/lib/x86_64-linux-gnu/sasl2/libsasldb.so.2.0.25
 link usr/lib64/ld-linux-x86-64.so.2 usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+link usr/share/common-licenses/GFDL usr/share/common-licenses/GFDL-1.3
+link usr/share/common-licenses/GPL usr/share/common-licenses/GPL-3
+link usr/share/common-licenses/LGPL usr/share/common-licenses/LGPL-3
+link usr/share/gitweb/index.cgi usr/share/gitweb/gitweb.cgi
 link usr/share/pixmaps/python3.xpm usr/share/pixmaps/python3.14.xpm
 link usr/share/zoneinfo/Africa/Timbuktu usr/share/zoneinfo/Africa/Bamako
 link usr/share/zoneinfo/America/Atka usr/share/zoneinfo/America/Adak

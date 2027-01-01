@@ -203,7 +203,7 @@ That history is not part of the public repository.
 | [packages.md](packages.md) | you want to install, package or sign an app: the `pkg` command, the `.c3pkg` format, keys, the Software window |
 | [repositories.md](repositories.md) | you work on package repositories (`pkg refresh`, `pkg search`, `pkg install <id>`), third-party ones included, the signed list, downloading |
 | [codecs.md](codecs.md) | you work on the optional codec add-on from Debian: the pinned list, how it is downloaded, checked and installed |
-| [developer-tools.md](developer-tools.md) | you work on `devtools` (gcc, make and Python from Debian, and Rust, on the computer), or on what `/bin/sh` is |
+| [developer-tools.md](developer-tools.md) | you work on `devtools` (gcc, make, Python, git and bash from Debian, and Rust, on the computer), or on what `/bin/sh` is |
 | [claude-code.md](claude-code.md) | you want to run Claude Code on MeoOS, or know what it needs and what does not work yet |
 | [helpers.md](helpers.md) | you want an installed app to start programs of its own package, or give them fewer rights |
 | [licensing.md](licensing.md) | you need to know which licence covers a file, or you add a file that apps link or include |

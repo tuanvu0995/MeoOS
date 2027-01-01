@@ -1,4 +1,4 @@
-//! The developer tools (docs/developer-tools.md): `devtools install` puts Debian's gcc, make, Python and what they need into
+//! The developer tools (docs/developer-tools.md): `devtools install` puts Debian's gcc, make, Python, git, bash and what they need into
 //! /usr. The packages are those of a pinned list, fetched from snapshot.debian.org or taken from a folder that has
 //! them, and each is checked against its SHA-256 before a byte of it is unpacked. A package of a folder is copied
 //! first: what is checked and unpacked is always a file that only root can change. Runs as root. Every name that is
@@ -208,7 +208,7 @@ struct Set {
 const TOOLS: Set = Set {
     list: List(LIST),
     record: VERSION,
-    what: "gcc, make and Python from Debian",
+    what: "gcc, make, Python, git and bash from Debian",
     url: |list, p| snapshot_url(list.value("snapshot"), p),
     // the links of a Debian package are not read: the list has them
     open: |path, _| open_data(path),
