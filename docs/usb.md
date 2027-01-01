@@ -25,6 +25,7 @@ Shell commands: `lsusb` lists the devices, `lspci` shows the controller.
 | `drivers/usb/usb.c` | the lock, the device tree, enumeration, class driver binding, hot plug, the `usb` task, `lsusb` |
 | `drivers/usb/usb_hub.c` | hubs: descriptor, port power, port status and reset, status change endpoint |
 | `drivers/usb/usb_hid.c` | boot keyboard and mouse; their reports become input events in `drivers/hidinput.c`, shared with Bluetooth. A [module](driver-modules.md) with `MODULES=1` |
+| `drivers/usb/usb_hid_mouse.c` | for `usb_hid.c`: reads a mouse's report descriptor (`lib/hidmap.c`) and its reports in report protocol, see "Keyboard and mouse". No hardware access |
 | `drivers/usb/usb_hid_apple.c` | the MacBook Pro 2015 keyboard and trackpad (`05ac:0272`-`0274`, Linux's "wellspring 9") for `usb_hid.c`: the keyboard in report protocol for its Fn key (F1/F2 brightness, F7-F9 media, F10-F12 sound, Fn+F-key the plain key; `keyboard.fn_keys` = 1 turns the F-keys round, so that they are plain without Fn), the trackpad in its multitouch mode ([pointer.md](pointer.md#trackpads): movement, scrolling, clicks, taps, three-finger swipes). Either falls back to boot protocol and says why in the log (`[apple-kbd]`, `[bcm5974]`) |
 | `drivers/usb/usb_bt.c` | Bluetooth adapters: HCI transport for the service in [bluetooth.md](bluetooth.md). A [module](driver-modules.md) with `MODULES=1` |
 | `drivers/usb/usb_mt7601u*.c` | MT7601U Wi-Fi adapters (`148f:7601`), host-managed, for the service in [wifi.md](wifi.md). A [module](driver-modules.md) with `MODULES=1` |
@@ -193,8 +194,13 @@ removed first, deepest device first, through the normal detach path (held keys a
 and `lsusb` name a device by its path: root port, then hub ports, e.g. `5.3.4`. Limits: 5 hubs in a row
 (the limit of USB itself), the first 15 ports of a hub.
 
-**Keyboard and mouse.** Only the boot protocol is used (SET_PROTOCOL), so no report descriptor parser is
-needed. Events have the same form as virtio-input events (Linux evdev codes) and go into the same ring
+**Keyboard and mouse.** Only interfaces of the boot subclass are taken, and they are used in boot protocol
+(SET_PROTOCOL), with one exception. A mouse whose report descriptor has X or Y wider than 8 bits is put into
+report protocol and read as its descriptor says (report id, field positions and sizes). Such mice may keep
+sending that layout after being asked for the boot protocol (seen with a Razer wireless receiver, `1532:00e0`,
+by its symptom and published descriptor): read as a boot report, the buttons work and the pointer does not
+move. The log then says `mouse (report protocol)`. If the descriptor cannot be read or SET_PROTOCOL is
+refused, the mouse stays a boot mouse. Events have the same form as virtio-input events (Linux evdev codes) and go into the same ring
 with `vinput_put()` (`drivers/vinput.h`), so they get the same treatment and order; `vinput_init()` (`drivers/input.c`) calls
 `usb_init()`. The driver sends exactly one press and one release per key, left and right modifiers as
 separate keys, and does no repeat and no character translation. A boot mouse reports relative motion,
