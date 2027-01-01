@@ -22,6 +22,8 @@
 #define QUEUE_LEN   16
 #define PACKET_MAX  (4 + 1021)
 #define FW_MAX      (256 * 1024)
+#define FW_DIR      "/data/firmware/brcm"
+#define FW_OLD      "/data/firmware/bluetooth/%04x-%04x.hcd"
 #define DATA_WAIT_MS 30000              /* for the file system, at boot */
 #define FOUND_MAX   16
 #define SAVED_DIR   "/data/system"
@@ -31,6 +33,7 @@
 /* what drivers hand over, under qlock */
 static struct rmutex qlock = RMUTEX_INIT;
 static struct hci_transport *adapter;   /* NULL: none */
+static struct hci_transport *opened_t;  /* the one the host runs on, under lock */
 static unsigned generation;             /* moves when the adapter comes or goes */
 static struct { uint8_t type; uint16_t len; uint8_t data[PACKET_MAX]; } queue[QUEUE_LEN];
 static unsigned qhead, qcount;
@@ -263,6 +266,17 @@ static void pairing_ends(int result)
     pairing.result = result;
 }
 
+/* "[bt] 05ac:8290 BCM20703A1, HCI 6.4096, name "..."": what a Broadcom adapter said about itself at setup */
+static void say_ready(const struct hci_transport *t)
+{
+    const struct bt_bcm *b = t ? t->vendor_data : NULL;
+    if (!b || !b->step) { kprintf("[bt] adapter ready\n"); return; }
+    const char *chip = bt_bcm_chip(b->subver);
+    kprintf("[bt] %04x:%04x %s, HCI %u.%u, subversion %04x, name \"%s\"%s, ready\n", t->vendor, t->product,
+            chip ? chip : "Broadcom", b->hci_ver, b->hci_rev, b->subver, b->name,
+            b->patched ? ", patched" : b->fw ? ", the patch file is not one: not sent" : "");
+}
+
 static void event(void *arg, const struct bt_event *e)
 {
     (void)arg;
@@ -271,7 +285,7 @@ static void event(void *arg, const struct bt_event *e)
     switch (e->type) {
     case BT_EV_READY:
         state.ready = true;
-        kprintf("[bt] adapter ready\n");
+        say_ready(opened_t);
         break;
     case BT_EV_FAILED:
         state.failed = true;
@@ -310,17 +324,27 @@ static void event(void *arg, const struct bt_event *e)
 }
 
 /* ---- the task ---- */
-/* The vendor's patch for this adapter, if the user put one on the data partition */
+/* The vendor's patch for this adapter, if the user put one on the data partition: in FW_DIR as Linux names it
+ * (bt_bcm_fw_file), else FW_OLD. The setup state is zeroed here for every open. */
 static void load_firmware(struct hci_transport *t)
 {
     struct bt_bcm *bcm = t->vendor_data;
     if (!bcm) return;
-    char path[64];
+    *bcm = (struct bt_bcm){ 0 };
+    char path[VNAME_MAX + 32];
+    struct vdirent de;
+    int best = 0, dir = vfs_opendir(FW_DIR);
+    while (dir >= 0 && vfs_readdir(dir, &de) == 1) {
+        int how = de.type == VT_FILE ? bt_bcm_fw_file(de.name, t->vendor, t->product) : 0;
+        if (how > best) { best = how; ksnprintf(path, sizeof(path), FW_DIR "/%s", de.name); }
+    }
+    if (dir >= 0) vfs_close(dir);
+    if (!best) ksnprintf(path, sizeof(path), FW_OLD, t->vendor, t->product);
     size_t got;
-    ksnprintf(path, sizeof(path), "/data/firmware/bluetooth/%04x-%04x.hcd", t->vendor, t->product);
     int r = vfs_load(path, FW_MAX, heap_caller(), &firmware, &got);
     if (r == VE_NOENT || r == VE_INVAL) {
-        kprintf("[bt] no %s: the adapter runs what is in its ROM\n", path);
+        kprintf("[bt] %04x:%04x: no patch in " FW_DIR " (<chip>-%04x-%04x.hcd): the adapter runs what is in its ROM\n",
+                t->vendor, t->product, t->vendor, t->product);
         return;
     }
     if (r) return;
@@ -348,6 +372,7 @@ static void open_host(struct hci_transport *t)
 {
     static const struct bt_vendor *const vendors[] = { &bt_bcm_vendor };
     load_firmware(t);
+    opened_t = t;
     struct bt_config cfg = { .event = event, .random = random_fill, .vendors = vendors, .nvendors = 1, .now_ms = now_ms() };
     host = bt_host_open(t, &cfg);
     changed();

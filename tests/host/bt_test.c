@@ -198,8 +198,32 @@ static void vendor_setup(void)
         CHECK(seen.count[BT_EV_READY] == 1 && seen.count[BT_EV_FAILED] == 0);
         CHECK(bcm.off == sizeof hcd);
         CHECK(sim.vendor_cmds == 3 && sim.resets == 2);    /* minidriver and two records; reset again at the end */
+        CHECK(bcm.patched && bcm.hci_ver == 6 && bcm.hci_rev == 0x1000 && bcm.subver == 0x2105 && !strcmp(bcm.name, "Sim BT"));
         bt_host_close(h);
     }
+
+    SECTION("Broadcom without a patch: what the adapter says about itself");
+    memset(&seen, 0, sizeof seen);
+    sim_init(&sim, SIM_MOUSE, false);
+    sim.t.vendor = 0x05ac;
+    sim.t.product = 0x8290;
+    bcm = (struct bt_bcm){ 0 };
+    sim.t.vendor_data = &bcm;
+    h = sim.h = bt_host_open(&sim.t, &cfg);
+    sim_pump(&sim);
+    CHECK(seen.count[BT_EV_READY] == 1 && sim.vendor_cmds == 0 && sim.resets == 1 && !bcm.patched);
+    CHECK(bcm.subver == 0x2105 && !strcmp(bt_bcm_chip(bcm.subver), "BCM20703A1") && !strcmp(bcm.name, "Sim BT"));
+    CHECK(!bt_bcm_chip(0x1234));
+    bt_host_close(h);
+
+    SECTION("which patch file is this adapter's");
+    CHECK(bt_bcm_fw_file("BCM20703A1-05ac-8290.hcd", 0x05ac, 0x8290) == 2);
+    CHECK(bt_bcm_fw_file("BCM20703A1-05AC-8290.HCD", 0x05ac, 0x8290) == 2);
+    CHECK(bt_bcm_fw_file("BCM-05ac-8290.hcd", 0x05ac, 0x8290) == 1);
+    CHECK(bt_bcm_fw_file("BCM20702A1-0a5c-21e8.hcd", 0x05ac, 0x8290) == 0);
+    CHECK(bt_bcm_fw_file("BCM20703A1-05ac-8290.hcd.bak", 0x05ac, 0x8290) == 0);
+    CHECK(bt_bcm_fw_file("-05ac-8290.hcd", 0x05ac, 0x8290) == 0);
+    CHECK(bt_bcm_fw_file("05ac-8290.hcd", 0x05ac, 0x8290) == 0);
 
     /* a truncated file is not sent at all */
     memset(&seen, 0, sizeof seen);

@@ -255,6 +255,14 @@ overlaps the first, is refused. Every other USB disk can only be read, and only 
 - "Unit attention" after a disk was accepted means its medium may have changed (a card reader) or the
   device restarted. What the kernel knew about it no longer holds, so the disk is retired rather than
   written at addresses that belonged to the old medium. Nothing is retried.
+- A disk with removable media (a card reader such as the MacBook's `05ac:8406`) is kept also while it is
+  empty: `[usb-storage] 05ac:8406 "...": card reader, no card`. The usb task sends it TEST UNIT READY every
+  2 seconds (`usb_msc_service()`, the rules in `drivers/usb/medium.h`): a card put in is read (size, write
+  protection) and listed as a disk, one pulled or changed is taken off the list and its old list entry stops
+  working. A card that cannot be used is not tried again until it is pulled. This is not done for the system
+  disk or the disk that holds the log, nor while the boot disk is still being chosen (disks are numbered then,
+  and a card that appears or goes would renumber them). A card is a disk like any other USB disk: nothing is
+  mounted or written unasked.
 - The boot disk is the one disk with the loader's GPT disk GUID. If two disks carry that GUID (a copy of
   the stick is plugged in), none is used for the root or the log and the kernel log says so. The choice
   is made only after the set of disks has been stable for half a second, at least a second after the
@@ -487,8 +495,7 @@ ends early, a medium change, a controller that stops answering.
 - **Boot protocol only.** Devices that offer no boot interface, extra keys, and high-resolution or
   horizontal scrolling are not supported. Caps Lock and Num Lock LEDs are never set (the state lives above
   the input ring).
-- **Disks.** 512-byte sectors only, at most 2 TB (no READ CAPACITY(16)). No removable-media handling: a
-  card reader without a card is reported as not ready and ignored.
+- **Disks.** 512-byte sectors only, at most 2 TB (no READ CAPACITY(16)).
 - **The log file**: see its limits above. It is written through a format that will change.
 - **Endpoint give-up path.** The release of held keys after five endpoint errors is implemented but could
   not be provoked in QEMU.
