@@ -17,7 +17,7 @@ static bool queued(const struct gpu_sched *s, uint32_t owner)
 }
 
 /* The program's entry, made if there is room: an entry that holds nothing anybody needs is given up */
-static struct gpu_sched_owner *entry(struct gpu_sched *s, uint32_t key, uint64_t now)
+static struct gpu_sched_owner *owner_entry(struct gpu_sched *s, uint32_t key, uint64_t now)
 {
     struct gpu_sched_owner *o = find(s, key);
     if (o) return o;
@@ -40,7 +40,7 @@ int gpu_sched_add(struct gpu_sched *s, uint32_t owner, bool composer, const void
 {
     for (int i = 0; i < GPU_SCHED_JOBS; i++) {
         if (s->job[i].used) continue;
-        struct gpu_sched_owner *o = entry(s, owner, now);
+        struct gpu_sched_owner *o = owner_entry(s, owner, now);
         if (o && !queued(s, owner) && o->time < s->floor) o->time = s->floor;   /* no credit for being away */
         s->job[i] = (struct gpu_sched_job){ .used = true, .composer = composer, .owner = owner, .stream = stream,
                                             .ticket = ++s->tickets };
@@ -89,7 +89,7 @@ void gpu_sched_done(struct gpu_sched *s, int slot, uint64_t used_us, bool hung, 
 {
     uint32_t key = s->job[slot].owner;
     struct gpu_sched_owner *o = find(s, key);
-    if (!o && hung) o = entry(s, key, now);
+    if (!o && hung) o = owner_entry(s, key, now);
     s->job[slot].used = s->job[slot].running = false;
     if (!o) return;
     o->time += used_us;

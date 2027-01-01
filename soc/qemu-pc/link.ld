@@ -29,6 +29,9 @@ SECTIONS
   } :text
   _text_end = .;
 
+  /* a C function called "entry" lands in .text.entry too and pushes the headers off the start */
+  ASSERT(_start == 0xffffffff80000000, "_start is not at the start of the image")
+
   .rodata :
   {
     *(EXCLUDE_FILE(*gfx_fontdata.c.o) .rodata EXCLUDE_FILE(*gfx_fontdata.c.o) .rodata.*)
