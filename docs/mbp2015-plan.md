@@ -1,16 +1,19 @@
-# MacBook Pro 13 (Early 2015): full hardware bring-up plan (design, **Planned**)
+# MacBook Pro 13 (Early 2015): full hardware bring-up plan (design, partly built)
 
-**Status.** Nothing MacBook-specific in this document is built in `main`. The Wi-Fi side already exists
-([wifi.md](wifi.md)): the core (`lib/wifi/`, full-MAC and host-MAC chips, host-tested against simulated networks), the
-Wi-Fi service that owns one adapter (`kernel/wifi.c`, `include/wifi_service.h`), the `wifi` command, the bar and Quick
-controls (`gui/wifi.c`), the System Settings page (`prefs/wifi.rs`) and remembered networks; the MT7601U driver
-(`drivers/usb/usb_mt7601u*.c`, host-MAC) receives nothing yet, and the BCM43602 driver (`drivers/wifi/bwfm*.c`, `W2`
-and `W3`) is built and host-tested but has not run on a MacBook. The Intel GPU driver (`drivers/intel/`,
-[adding-an-intel-gpu.md](adding-an-intel-gpu.md)) drives one Gen12 chip (`8086:4C8B`, Rocket Lake UHD 730) only; the
-HDA driver (`drivers/hda.c`) lists two PCI IDs (`8086:43C8`, `8086:293E`); and there is no Apple SPI input driver.
-Every stage below (`M0`, `W2`–`W3`, `G1`–`G5`, `P1`–`P3`) is **Planned**, except item 3 of `M0` (the USB Ethernet
-driver), which is **done** in `main`; `W1` and `W4` were planned before the Wi-Fi service landed and are **done** in
-`main`; `W2` and `W3` are **built and host-tested, not run on hardware** (see their sections).
+**Status.** Built and run on a `MacBookPro12,1`:
+
+| Part | Stage | What ran on the machine | Not yet tried on it |
+|---|---|---|---|
+| CPU clock and deep idle ([cpu-power.md](cpu-power.md)) | — | the system with this code | the clock range, MWAIT wake-ups and power figures are not recorded |
+| Wi-Fi, BCM43602 (`drivers/wifi/bwfm*.c`) | `W2`, `W3` | scan, WPA2-PSK join, DHCP, SSH | long use, reconnect |
+| Display, Gen8 (module `intel_gen8`) | `G2` | `screenflip test 10`: 601 frames at 60.05 Hz, none missed | interrupts, hardware cursor, power off back to Apple's picture |
+| Sound, CS4208 (`drivers/hda*.c`) | `P3` | music through the built-in speakers | headphone jack |
+
+Built and **not run on it**: the register dump of `G1` (`IGD_DUMP=1`), as far as recorded here, and the USB Ethernet
+driver of `M0` item 3 (QEMU only). `W1` and `W4` were planned before the Wi-Fi service landed and are **done** in
+`main`. Everything else below is **Planned**: the Gen8 render side and Mesa (`G2b`–`G5`), the built-in keyboard and
+trackpad (`P2`) and the remaining items of `M0`, `P1` and `P3`. The MT7601U driver (`drivers/usb/usb_mt7601u*.c`,
+host-MAC) still receives nothing.
 
 **Purpose.** Self-contained engineering specification for AI agents (and contributors) to bring MeoOS up natively on
 an **Apple MacBook Pro 13-inch, Early 2015 (`MacBookPro12,1`)**, covering boot verification, Wi-Fi (`BCM43602`
@@ -24,13 +27,13 @@ Touch trackpad (Apple SPI), Bluetooth, and Cirrus Logic HDA sound.
 | Subsystem | Hardware on `MacBookPro12,1` | Bus & expected IDs | MeoOS baseline in `main` | Stage |
 |---|---|---|---|---|
 | CPU & Platform | Intel Core i5-5257U / i5-5287U / i7-5557U (Broadwell-U, 14 nm, 2C/4T) | x86_64, 64-bit Apple EFI 1.10+ (`Option` boot menu), no T2 chip | `arch/x86_64/`, `soc/qemu-pc/` | Works (`M0` verifies) |
-| CPU clock and idle | Broadwell has no HWP (CPUID leaf 6 EAX bit 7 = 0): Enhanced SpeedStep, a ratio per core by load in `IA32_PERF_CTL`; deep idle with MWAIT (ARAT and invariant TSC present, so the deepest C-state leaf 5 reports, on by default); package energy from RAPL in `/proc/power` | MSRs `0xCE`, `0x199`, `0x1A0`, `0x1AD`, `0x606`, `0x611` (the last four read only) | `kernel/cpupower.c`; `soc/qemu-pc/cpuclock_eist.c`, `cpuidle_mwait.c`, `rapl.c` ([cpu-power.md](cpu-power.md), [pc-boot.md](pc-boot.md#processor-clock)) | Built, host- and QEMU-tested (QEMU takes the "none" way for all three); not run on the MacBook |
+| CPU clock and idle | Broadwell has no HWP (CPUID leaf 6 EAX bit 7 = 0): Enhanced SpeedStep, a ratio per core by load in `IA32_PERF_CTL`; deep idle with MWAIT (ARAT and invariant TSC present, so the deepest C-state leaf 5 reports, on by default); package energy from RAPL in `/proc/power` | MSRs `0xCE`, `0x199`, `0x1A0`, `0x1AD`, `0x606`, `0x611` (the last four read only) | `kernel/cpupower.c`; `soc/qemu-pc/cpuclock_eist.c`, `cpuidle_mwait.c`, `rapl.c` ([cpu-power.md](cpu-power.md), [pc-boot.md](pc-boot.md#processor-clock)) | Built, host- and QEMU-tested (QEMU takes the "none" way for all three); the system has run on the MacBook with it, the measurements are not recorded |
 | USB 3.0 Host | Intel Wildcat Point-LP xHCI (`8086:9CB1`) | PCI `00:14.0` class `0c.03.30`, 2x USB-A 3.0 + internal Bluetooth | `drivers/usb/xhci.c`, `usb_msc.c`, `usb_hid.c` | Works (`M0` verifies) |
-| Retina Screen & GPU | **Intel Iris Graphics 6100** (Broadwell GT3, **Gen8**, 48 EUs, 128 MB eDRAM), 13.3" eDP **2560x1600** @ 60 Hz | PCI `00:02.0`, `8086:162B` (siblings: `1616`, `161E`, `1626`) | EFI GOP works (`bootfb.c`); `drivers/intel/` is Gen12 `4C8B` only; `gpudesktop.c` is on by default (`a6b192ac4`) | `G1`–`G5` |
-| Wi-Fi | **Broadcom BCM43602** 802.11ac 3x3 **FullMAC** PCIe (`brcmfmac`) | PCI `03:00.0`, `14E4:43BA` (subvendor `106B:0133`) | `lib/wifi/` + Wi-Fi service `kernel/wifi.c` (`WIFI_FULLMAC` in `include/wifi_drv.h`), in the kernel; no Broadcom driver | `W2`–`W3` |
+| Retina Screen & GPU | **Intel Iris Graphics 6100** (Broadwell GT3, **Gen8**, 48 EUs, 128 MB eDRAM), 13.3" eDP **2560x1600** @ 60 Hz | PCI `00:02.0`, `8086:162B` (siblings: `1616`, `161E`, `1626`) | EFI GOP works (`bootfb.c`); `drivers/intel/` has Gen12 `4C8B` and a display-only `intel_gen8` for `162B`; `gpudesktop.c` is on by default (`a6b192ac4`) | `G1`–`G5` |
+| Wi-Fi | **Broadcom BCM43602** 802.11ac 3x3 **FullMAC** PCIe (`brcmfmac`) | PCI `03:00.0`, `14E4:43BA` (subvendor `106B:0133`) | `lib/wifi/` + Wi-Fi service `kernel/wifi.c` (`WIFI_FULLMAC` in `include/wifi_drv.h`), in the kernel; `drivers/wifi/bwfm*.c` (module `bwfm`) | `W2`–`W3` |
 | Bluetooth | Broadcom BCM20703A1 (Apple USB internal hub / xHCI port) | USB `05AC:8290` (vendor class `FF/01/01`) | `drivers/usb/usb_bt.c` already matches `05AC` `FF/01/01` and boots from ROM! | `P1` |
 | Internal Keyboard & Trackpad | Apple SPI Keyboard + Force Touch Trackpad behind Wildcat Point-LP GSPI (`8086:9CE6` / ACPI `APP000D`) | LPSS SPI DMA/PIO controller, CS 0, Apple SPI HID framing (`256`-byte packets) | None (requires external USB mouse/keyboard until built) | `P2` |
-| Audio | Wildcat Point-LP HD Audio (`8086:9CA0`, HDMI audio `8086:160C`) + **Cirrus Logic CS4208** (`1013:4208`) | PCI `00:1B.0` (`9CA0`), PCI `00:03.0` (`160C`), HDA codec CAD 0 | `drivers/hda.c`, `drivers/hda_policy.c` (only `43C8` & `293E` whitelisted) | `P3` |
+| Audio | Wildcat Point-LP HD Audio (`8086:9CA0`, HDMI audio `8086:160C`) + **Cirrus Logic CS4208** (`1013:4208`) | PCI `00:1B.0` (`9CA0`), PCI `00:03.0` (`160C`), HDA codec CAD 0 | `drivers/hda.c`, `drivers/hda_policy.c` (`43C8`, `9CA0` & `293E` listed; CS4208 set up) | `P3` |
 | Internal SSD | Apple AHCI PCIe SSD (Samsung `S4LN053X01` / `SM0128G`..`SM0512G`) | PCI `04:00.0` class `01.06.01` (AHCI) | `drivers/storage/ahci.c` (compile-time read-only; locked by `diskscan.c` on Apple partitions) | Keep **read-only** |
 
 ---
@@ -158,7 +161,7 @@ What this stage planned exists under other names; a Broadcom driver uses it as t
 
 ---
 
-### Stage W2: `bwfm` PCIe module part 1 — AXI Silicon Backplane, EROM & Firmware upload — **built, not run on hardware**
+### Stage W2: `bwfm` PCIe module part 1 — AXI Silicon Backplane, EROM & Firmware upload — **built; scan, WPA2 join and DHCP run on the MacBook**
 
 **What exists.** `drivers/wifi/bwfm.c` (PCI, start, firmware upload), `drivers/wifi/bwfm_chip.c` (EROM walk, core
 resets, CR4 RAM size, NVRAM packing), `drivers/wifi/bwfm.h` (registers); one module `bwfm.kmod`, loaded only on a
@@ -219,7 +222,7 @@ Wi-Fi chip is left alone`. The RAM size in the plan (`768 KB`) is not confirmed;
 
 ---
 
-### Stage W3: `bwfm` PCIe module part 2 — `MsgBuf` DMA rings, Scan, WPA2 & Data path — **built, not run on hardware**
+### Stage W3: `bwfm` PCIe module part 2 — `MsgBuf` DMA rings, Scan, WPA2 & Data path — **built; scan, WPA2 join and DHCP run on the MacBook**
 
 **What exists.** The rings, buffers, interrupt and operations are in `drivers/wifi/bwfm.c`; the message layouts,
 ring index arithmetic, `iovar` packing, escan parsing, chanspec conversion and event decoding in
@@ -300,7 +303,7 @@ Every place where `drivers/intel/` and `kernel/gpudesktop.c` assume Gen12 today 
 
 ---
 
-### Stage G1: Per-generation split in `drivers/intel/` + Gen8 read-only `IGD_DUMP=1` — **built and host-tested, not run on hardware**
+### Stage G1: Per-generation split in `drivers/intel/` + Gen8 read-only `IGD_DUMP=1` — **built and host-tested, no run on hardware recorded**
 
 What exists (branch `feat/igd-gen8`; design in [intel-gpu-design.md](intel-gpu-design.md), "Generations"):
 
@@ -336,7 +339,7 @@ sent back before G2 runs: G2 refuses a tiled or offset plane and says so.
 
 ---
 
-### Stage G2: Gen8 2D display driver (`2560x1600` Retina VBlank, page flips & hardware cursor) — **built and host-tested, not run on hardware**
+### Stage G2: Gen8 2D display driver (`2560x1600` Retina VBlank, page flips & hardware cursor) — **built; page flips run on the MacBook, interrupts and cursor not tried**
 
 What exists (`igd_gen8.c` with the shared `igd.c`, `igd_c3os.c`, `ggtt.c`, tested by `tests/host/igd8_test.c`):
 

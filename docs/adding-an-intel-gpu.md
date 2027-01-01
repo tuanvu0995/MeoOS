@@ -203,7 +203,7 @@ check them before relying on them.
 | Rocket Lake `4C80 4C8A 4C8C 4C90 4C9A` | Gen12 | the same engine and display as `4C8B` | figures in `chip.c`, a test run, HDMI sound ids |
 | Tiger Lake (11th gen mobile), Alder and Raptor Lake (12th to 14th) | Gen12 family | execlists on Tiger Lake; Mesa's docs expect GuC firmware from Alder Lake-P on, and we load none | GT set-up, figures, display differences; whether execlists is enough on Alder and Raptor Lake |
 | 6th to 10th generation Core | Gen9, Gen11 | execlists, full 48-bit per-process tables, ANV supports Gen9 and newer, i915 leaves GuC off | the whole per-chip list; older display registers (Gen9) |
-| 5th generation (Broadwell) | Gen8 | display part built for `162B` (module `intel_gen8`, not run on hardware); execlists; needs Mesa's second driver `hasvk`, which supports Gen8 fully | a run on a MacBook, the render side (track G3 of [mbp2015-plan.md](mbp2015-plan.md)), a `hasvk` build in `tools/anv/`, the other `16xx` ids |
+| 5th generation (Broadwell) | Gen8 | display part built for `162B` (module `intel_gen8`, page flips run on a MacBook); execlists; needs Mesa's second driver `hasvk`, which supports Gen8 fully | interrupts and cursor on a MacBook, the render side (track G3 of [mbp2015-plan.md](mbp2015-plan.md)), a `hasvk` build in `tools/anv/`, the other `16xx` ids |
 | 4th generation (Haswell) | Gen7.5 | no execlists: ring submission and an aliasing 31-bit address space; `hasvk` calls its support incomplete | a second engine back end. CPU drawing suits it best; the display part alone is the useful goal |
 | Arc and other discrete cards | Xe | own video memory, GuC required | a project of its own, not a table entry |
 

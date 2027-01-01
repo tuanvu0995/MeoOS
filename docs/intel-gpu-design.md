@@ -235,7 +235,9 @@ sources are compiled once and linked into both modules. `intel_gen8` exists only
 kernel links the Gen12 table. The register dump (`IGD_DUMP=1`) is linked into the kernel and reads both
 generations, since it must read a chip no driver lists.
 
-Gen8 status: **built and host-tested (`tests/host/igd8_test.c`), not run on hardware**. Its register facts are in
+Gen8 status: **built and host-tested (`tests/host/igd8_test.c`); page flips run on a MacBook Pro 13 (Early 2015)**
+(`screenflip test 10`: 601 frames at 60.05 Hz, none missed). Interrupts, the hardware cursor and power off have not
+been tried there. Its register facts are in
 `drivers/intel/igd_gen8_regs.h` (Broadwell PRM, cross-checked with MIT i915 headers); what to check on a MacBook is
 in [mbp2015-plan.md](mbp2015-plan.md), track G.
 

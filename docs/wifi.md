@@ -7,8 +7,8 @@ Wi-Fi sign on the bar with its popup, the Wi-Fi tile of Quick controls and the W
 
 **State: the core, the service and the user interface are tested against simulated adapters and networks. The
 MT7601U driver starts the chip (firmware, MAC address, transmit) but receives nothing yet, so no real network
-has been joined** ([The MT7601U](#the-mt7601u)). **The BCM43602 driver is built and its byte layouts are tested
-on the build machine; it has not run on the MacBook yet** ([The BCM43602](#the-bcm43602)).
+has been joined** ([The MT7601U](#the-mt7601u)). **The BCM43602 driver has joined a WPA2-PSK network on a MacBook Pro
+13 (Early 2015), with DHCP and SSH over it** ([The BCM43602](#the-bcm43602)).
 
 ## Parts
 

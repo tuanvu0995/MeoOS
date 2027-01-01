@@ -22,7 +22,7 @@ it exists. Code: `include/audio.h`, `include/snddev.h`, `audio/`, `drivers/vsnd.
 | The sound control on the bar and the Sound page in System Settings ([The sound control](#the-sound-control)) | **Tested in QEMU** (`tools/sound-ui-test.py`); not on a real PC |
 | Rust for apps: `rust/c3audio` (player, output with its clock, recorder, master volume), `recorder.rs` (the Voice Recorder's logic) | **Tested on the host**; built into the crate with cargo; no program uses them, so never run on MeoOS |
 | Voice Recorder app (window, files, sound) | **Planned** |
-| Intel HDA driver, playback through the analog jacks (`drivers/hda*.c`, [Intel HDA](#intel-hda-drivershdac)) | **Tested on the host** and **in QEMU** (amd64, `ich9-intel-hda` with `hda-duplex`). **This code has not been run on real hardware**; a development build played sound on one real PC, over HDMI too (2026-12-26). |
+| Intel HDA driver, playback through the analog jacks (`drivers/hda*.c`, [Intel HDA](#intel-hda-drivershdac)) | **Tested on the host** and **in QEMU** (amd64, `ich9-intel-hda` with `hda-duplex`). **On real hardware** it has played music through the speakers of a MacBook Pro 13" Early 2015; on the PC only an earlier development build has played (over HDMI too, 2026-12-26), not this code. |
 | HDMI sound: the display codec's side (`drivers/hda_hdmi.c`, [HDMI and DisplayPort](#hdmi-and-displayport)) and the graphics side on Intel Rocket Lake ([graphics side](intel-gpu-design.md#11-hdmi-sound)) | **Heard on the tried PC** through an HDMI monitor. DisplayPort: **Planned** on the graphics side |
 | Intel HDA capture and jack detection, USB audio | **Planned** |
 
@@ -799,7 +799,7 @@ The device has `streams=2` by default (one output, one input).
 For QEMU amd64 (`ich9-intel-hda` with `hda-duplex`), a real PC (chipset function 8086:43c8; the codec expected
 there is a Realtek ALC897, not confirmed) and the MacBook Pro 13" Early 2015 (8086:9ca0, codec Cirrus Logic CS4208). An HDA sound card is a controller (PCI; it moves verbs and sample
 streams) and one or more codecs (the chips with the jacks). Written from Intel's High Definition Audio
-Specification. **Playback only. Never run on real hardware.**
+Specification. **Playback only. On real hardware: the built-in speakers of the MacBook Pro only.**
 
 ```
  audio task ── include/snddev.h ── hda_stream.c ── stream descriptor ── 32 periods in memory (DMA)
@@ -986,8 +986,8 @@ The host tests judge with floating point; the code under test has none.
    the device's own input; the bar cell belongs to the shared privacy indicator.
 5. Volume slider on the bar, Sound page in System Settings. **Done.**
 6. Voice Recorder.
-7. Intel HDA for QEMU amd64 (`ich9-intel-hda` with `hda-duplex`) and a real PC. **Done** for playback in QEMU; the
-   real PC has not run it.
+7. Intel HDA for QEMU amd64 (`ich9-intel-hda` with `hda-duplex`) and a real PC. **Done** for playback in QEMU and on the
+   MacBook Pro's speakers; the real PC has not run this code.
 
 Later: USB audio, DisplayPort audio, volume per app.
 

@@ -42,7 +42,7 @@
  * SPDX-License-Identifier: MIT
  * Copyright (c) Intel Corporation
  *
- * Not run on hardware yet: "Generations" in docs/intel-gpu-design.md. */
+ * What has run on hardware: "Generations" in docs/intel-gpu-design.md. */
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>
