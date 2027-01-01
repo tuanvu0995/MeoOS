@@ -120,6 +120,14 @@ present stick the old 256 MB volume lies wholly inside the new partition 1, so n
 The files for SSH (`tools/pc-data.py`) are put into the same volume before it is written; their blocks come on
 top of the two ranges.
 
+`make ... PC_FIRMWARE=<folder> pc-image` also puts the files of a folder outside the source tree under
+`/data/firmware/`, for devices whose firmware is not part of MeoOS (the [BCM43602 Wi-Fi](wifi.md#the-bcm43602)).
+The folder is empty by default. Only plain files and folders are taken; a link stops the build, and so does a
+file with a 4 KiB block of zeros, because the extent list below leaves such blocks out. An install stick
+(`MEOOS_INSTALL_STICK=1`) refuses it. Do not hand out an image that carries firmware: MeoOS has no licence to
+give for it. Like the rest of the volume the files reach the stick with a **full** write only; an update write
+keeps what the volume already holds. How to add firmware to a running system: [wifi.md](wifi.md#the-bcm43602).
+
 Cost of the size: mounting reads the 8 superblock slots and the tree roots; the node cache is bounded by RAM
 (1/64, at most 32 MiB), not by the volume. Nothing is kept per block. `senfs check` and `repair`, run on a host,
 need 3 bytes per block (87 MB for this volume).
