@@ -248,7 +248,7 @@ other icons of the bar are 12 px. Each size is rendered from the path at that si
 | `UI_DS_FOCUS_RING` | 2 | keyboard focus ring, inside the widget bounds; on a control that has a border, the border in the ring's colour and one more line inside it |
 | `UI_DS_RADIUS` | 4 | controls |
 | `UI_DS_CHECK_RADIUS` | 3 | check box |
-| `UI_DS_WIN_RADIUS` | 4 | windows and dialogs, all four corners |
+| `UI_DS_WIN_RADIUS` | 8 | windows and dialogs, all four corners |
 | `UI_DS_RADIUS_NONE` | 0 | everything else |
 
 Two controls side by side are 4 px apart; panels stacked in a column are 6 px apart; a control and its
@@ -443,18 +443,20 @@ volume, brightness, Sleep; Lock and Log out without the session code).
 
 ```
 /--------------------------------------------------\  1 px border: TEXT_PINK active, LINE inactive
-| (r)(y)(g)              Title                     |  24, SURFACE, 1 px LINE below; corners radius 4
+| (r)(y)(g)              Title                     |  24, SURFACE, 1 px LINE below; corners radius 8
 +--------------------------------------------------+
 |                    content                       |  BG
 +--------------------------------------------------+
 ```
 
-All four corners rounded by 4 (`UI_DS_WIN_RADIUS`), no shadow: the title bar follows the top corners, and
+All four corners rounded by 8 (`UI_DS_WIN_RADIUS`), no shadow: the title bar follows the top corners, and
 the content (with a status bar, if any) is clipped to the bottom ones. Dialogs are windows and look the same.
 Title bar 24 (`UI_DS_TITLE_H`), fill `SURFACE`, 1 px `LINE` bottom border; with the frame's own border above it
 the content of a window starts 26 px below its top edge. Title centred,
 small face, clipped before the buttons. Three flat 10 px circles at the **left**, inset 8, 6 px apart
-(`UI_DS_TB_DOT`, `UI_DS_TB_X`, `UI_DS_TB_GAP`). A maximized window has no border and sits under the bar. The
+(`UI_DS_TB_DOT`, `UI_DS_TB_X`, `UI_DS_TB_GAP`). A maximized window fills the area under the bar with no gap and
+keeps its border and rounded corners, which set it apart from the bar; only a full screen window is square and
+has no border. The
 app's menus are a 22 px strip on `BAR_BG` under the title bar.
 
 | State | Border | Title | Buttons |
@@ -755,7 +757,7 @@ none it stays as it is. A folder is counted a step at a time.
 A small window with the standard frame, padding 8 (`UI_DS_DIALOG_PAD`), width 320 (`UI_DS_DIALOG_W`). A bold
 one-line question, a dim explanation, then the buttons right-aligned, 4 px apart, the confirming button
 rightmost. A destructive confirmation is the danger button. A dialog that belongs to one window may instead
-be drawn inside it (a "sheet") with the same content, a 1 px accent border and corners rounded by 4.
+be drawn inside it (a "sheet") with the same content, a 1 px accent border and corners rounded by 8.
 
 An app's dialog never greys out its window: the window under it only takes no input, and under a dialog that is
 a window of its own its title bar is inactive. Only the system's password and permission prompts dim the screen.
