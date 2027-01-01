@@ -53,7 +53,7 @@ flowchart LR
 ## The SDK reference
 
 The tables of [sdk-api.md](sdk-api.md) between `<!-- api: NAME -->` and `<!-- /api -->` come from the `///`
-comments of `sdk/meosdk` and of the `rust/meokit` items it re-exports; `tools/apidoc.py` writes them from
+comments of `sdk/meosdk` and of the `sdk/rust/meokit` items it re-exports; `tools/apidoc.py` writes them from
 rustdoc's JSON output. The text around them is written by hand. After changing a comment or an interface, run
 `make docs-api` and commit the page with the code.
 

@@ -1,6 +1,6 @@
 # System settings
 
-One registry for the whole system (`include/settings.h`, `kernel/settings.c`): typed key/value pairs
+One registry for the whole system (`sdk/include/settings.h`, `kernel/settings.c`): typed key/value pairs
 (`group.name`), shared by every app, saved in `/etc/settings.conf` on the data partition (owned by root, mode
 0600: only the kernel's settings code reads and writes the file, apps use the settings calls), with a version
 counter that changes on every change, so apps and the display server notice at once.
@@ -63,7 +63,7 @@ save once more (the kernel log names the error code);
 `system_shutdown()` calls it, so a setting changed right before `reboot`, `poweroff`, the power menu or an
 update restart is kept ([reliability.md](reliability.md#shutdown-and-restart)).
 
-A key has at most 43 bytes (`SETTINGS_KEY_MAX` in `include/settings.h` is 44, with the terminating 0), enough
+A key has at most 43 bytes (`SETTINGS_KEY_MAX` in `sdk/include/settings.h` is 44, with the terminating 0), enough
 for `notify.mute.` and a full app id of 31 characters. A longer key is refused, never cut: `setting_set_int/str`
 return `SETTINGS_E_KEY_LONG`, the system calls `-ENAMETOOLONG`, Rust `settings::try_set_int` and
 `try_set_string` `SetError::KeyTooLong`; reading one gives the caller's default. The registry holds 64 entries

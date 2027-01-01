@@ -15,7 +15,7 @@ audiodec = { path = "../audiodec" }
 c3audio = { path = "../c3audio" }
 c3container = { path = "../c3container" }
 c3video = { path = "../c3video" }
-meokit = { path = "../meokit" }
+meokit = { path = "../../sdk/rust/meokit" }
 thumbs = { path = "../thumbs" }
 thumbs-helper = { path = "../thumbs-helper" }
 video-core = { path = "../video-core" }

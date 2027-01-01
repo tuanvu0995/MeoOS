@@ -14,10 +14,10 @@ code is in `arch/arm64/` and `soc/qemu-virt/`, behind the HAL in `include/hal.h`
 | `soc/qemu-virt/boot/`, `update_port.c`, `update.mk` | stage loader and platform glue for A/B system updates ([updates.md](updates.md)); `make qemu-ab` boots through the loader |
 | `drivers/` | virtio-blk (the persistent root disk, interrupt driven), virtio-net ([netif.md](netif.md)), virtio-rng, virtio-input keyboard and tablet, ramfb or virtio-gpu screen, PL031 clock: [drivers.md](drivers.md) |
 | `proc/` | user processes, system calls ([syscall-design.md](syscall-design.md)) |
-| `gui/compositor.c` | display server, window API (`include/win.h`) |
-| `gui/gfx.c`, `gfx_fontdata.c` | drawing library (`include/gfx.h`), JetBrains Mono glyph atlas |
+| `gui/compositor.c` | display server, window API (`sdk/include/win.h`) |
+| `sdk/gui/gfx.c`, `gfx_fontdata.c` | drawing library (`sdk/include/gfx.h`), JetBrains Mono glyph atlas |
 | `lib/libc_shim.c`, `include/libc/*.h` | the few libc pieces the toolchain lacks |
-| `rust/meokit/` | `no_std` Rust crate: kernel bindings, c3ui toolkit |
+| `sdk/rust/meokit/` | `no_std` Rust crate: kernel bindings, c3ui toolkit |
 | `rust/c3apps/` | `no_std` Rust crate: the system apps |
 
 The build assumes no more of the processor than ARMv8.0: it is compiled with `-mcpu=cortex-a53+nocrc`, so the

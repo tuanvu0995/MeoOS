@@ -13,7 +13,7 @@
 #include "sandbox.h"
 #include "pty_syscall.h"
 #include "uitheme.h"
-#include "../../audio/dsp_core.h"
+#include "../../sdk/audio/dsp_core.h"
 #include "clone_thread.h"
 
 #define AT_FDCWD    (-100)

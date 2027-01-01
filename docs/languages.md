@@ -4,7 +4,7 @@ Editor colors and indents source code by **language packages**. No language is b
 installed at `/data/languages/lang-<name>/` with one file the Editor reads, `language.conf`. The packages of this
 repository are in `languages/`; their `package.conf` is for the package system, which installs them.
 
-Code: `rust/meokit/src/highlight.rs` and `highlight/` (the format, the coloring, the states of lines; no drawing,
+Code: `sdk/rust/meokit/src/highlight.rs` and `highlight/` (the format, the coloring, the states of lines; no drawing,
 host-tested by `tools/test_highlight.rs`), `rust/c3apps/src/languages.rs` (finding the installed ones).
 
 ## language.conf, format 1

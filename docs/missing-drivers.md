@@ -85,7 +85,7 @@ nothing.
 
 The tab Drivers (`software --drivers` opens it) has one row for each device that would get a notice, and for each
 installed driver that waits for a restart or did not start. Little text: the kind of device, its ids, one state, at most
-one button. The filter is the notice's own (`kernel/driver_missing.c`, also in the C library).
+one button. The filter is the notice's own (`sdk/kernel/driver_missing.c`, also in the C library).
 
 | State | Shown when | Button |
 |---|---|---|
@@ -170,7 +170,7 @@ systems up to 0.1.4 off from every app. Drivers therefore get a file of their ow
     device usb 0a5c class e0.01.01
     device virtio 25
 
-`include/driver_list.h` has the exact form. `pci` and `usb` take ids or a class, only `usb` a vendor with a class, and
+`sdk/include/driver_list.h` has the exact form. `pci` and `usb` take ids or a class, only `usb` a vendor with a class, and
 hex digits are lower case. The title is up to 47 bytes and comes once, before the devices.
 
 - Signed with the repository's key as `drivers.list.sig`, over a message with its own prefix, so that one list can
@@ -252,10 +252,10 @@ was built for another kernel, is refused.
 
 | File | What |
 |---|---|
-| `kernel/driver_missing.c`, `kernel/driver_notice.c` | which devices count; the notice |
+| `sdk/kernel/driver_missing.c`, `kernel/driver_notice.c` | which devices count; the notice |
 | `kernel/module.c`, `proc/sys_driver.c`, `fs/proc.c` | install and remove with a consent; `/proc/modules` |
 | `gui/admin.c` | the questions `driver-install` and `driver-remove` |
-| `lib/driver_list.c`, `user/lib/drivers.c` | the list's parser; the calls, the address and the key for programs |
+| `sdk/lib/driver_list.c`, `user/lib/drivers.c` | the list's parser; the calls, the address and the key for programs |
 | `rust/pkgcore/src/drivers.rs`, `reader.rs` | list, matching, download; the graphics package |
 | `rust/software/src/drivers.rs` | the tab |
 | `rust/software/src/cli.rs` | `pkg driver [list \| install \| remove]`: one row per line, fields by tabs |

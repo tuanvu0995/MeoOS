@@ -2,7 +2,7 @@
 
 How sound works in MeoOS: playback, recording, volume, alert tones, the microphone permission and the
 Voice Recorder app. This is a design document: it describes the whole plan and says for each part whether
-it exists. Code: `include/audio.h`, `include/snddev.h`, `audio/`, `drivers/vsnd.c`, `drivers/hda*.c`, `rust/c3apps/src/wav.rs`.
+it exists. Code: `sdk/include/audio.h`, `include/snddev.h`, `audio/`, `drivers/vsnd.c`, `drivers/hda*.c`, `rust/c3apps/src/wav.rs`.
 
 ## State
 
@@ -10,7 +10,7 @@ it exists. Code: `include/audio.h`, `include/snddev.h`, `audio/`, `drivers/vsnd.
 |---|---|
 | Mixer core: streams, ring buffers, polyphase resampler, gains, mix, pause, flush, position, capture sources, tone generator (`audio/mixer.c`, `resample.c`, `tone.c`) | **Tested on the host** (`tools/audio-test.sh`) and **in QEMU** (`tools/audio-qemu-test.py`). |
 | WAV reader and writer (`rust/c3apps/src/wav.rs`) | **Tested on the host**. Part of the crate; no app uses it yet. |
-| Kernel side: sound device layer, the `audio` task, the calls in `include/audio.h` (`audio/audio.c`) | **Tested in QEMU** (ARM64): playback, recording from the test source and the monitor, descriptor-owned streams, clean-up of killed tasks and processes. Built only with `make AUDIO=1`. |
+| Kernel side: sound device layer, the `audio` task, the calls in `sdk/include/audio.h` (`audio/audio.c`) | **Tested in QEMU** (ARM64): playback, recording from the test source and the monitor, descriptor-owned streams, clean-up of killed tasks and processes. Built only with `make AUDIO=1`. |
 | virtio-sound driver (`drivers/vsnd.c`) | **Playback tested in QEMU 11.2.0** (ARM64, `virtio-sound-device`). **Capture queue never run with data**: QEMU's `wav` backend has no input. Not built or run on amd64. Built only with `make AUDIO=1`. |
 | Shell commands `beep`, `play -t`, `volume`; `/proc/audio`; the volume settings (`audio/cmd_audio.c`, `audio/audio.c`) | **Tested in QEMU**, with the alert names of `beep`, `beep alarm loop` and `beep stop`. `play <file.wav>`: written, never run. Balance and input volume settings: only tested in the mixer core on the host. |
 | Device files for processes: `/dev/dsp` playing and recording, `/dev/dsp-monitor`, `/dev/mixer` (`audio/dev_dsp.c`, `dsp_core.c`) | **Tested in QEMU** from a user process (`dsptest`: 63 checks of its own) and on the host for the kernel-free part. |
@@ -140,7 +140,7 @@ rates above 48 kHz, compressed formats, effects, more than one sound device at a
    |  /dev/dsp, /dev/mixer,          |  audio_alert_start(id, loop), audio_alert_stop(handle),
    |  /dev/dsp-monitor  (Planned)    |  audio_beep(hz, ms)
    v                                 v
- include/audio.h   audio/audio.c: one lock, memory, waiting, the "audio" task
+ sdk/include/audio.h   audio/audio.c: one lock, memory, waiting, the "audio" task
                          |
                    audio/mixer.c, resample.c, tone.c: the mixer core (pure arithmetic)
                          |
@@ -470,7 +470,7 @@ playing goes on.
 A **restricted player** ([sandbox-design.md](sandbox-design.md#restricted-processes)) may ask `C3_DSP_GETOUTPUT`
 on its playback stream; the answer is that one word and tells nothing about other streams or apps.
 
-## Kernel interface (`include/audio.h`)
+## Kernel interface (`sdk/include/audio.h`)
 
 | Call | Meaning |
 |---|---|
@@ -590,7 +590,7 @@ call: `perm_check(p, PERM_SETTINGS_WRITE)` unless the process is a system app.
 - **The open hook is a special case** in `sys_openat` (three lines behind `#ifdef CONFIG_AUDIO`), because
   the base has no table of device files that open as objects. `/dev/dsp`, `/dev/dsp-monitor` and
   `/dev/mixer` therefore do not show in `ls /dev`.
-- `include/c3os_syscall.h` has no `C3_ENODEV`; `dev_dsp.c` defines Linux's number (19) itself.
+- `sdk/include/c3os_syscall.h` has no `C3_ENODEV`; `dev_dsp.c` defines Linux's number (19) itself.
 - The Rust crate for apps is `rust/c3audio` (`Player`, `Recorder`, the master volume and mute; `c3apps` shows it
   as `c3apps::audio`). `output::Output` on top of `Player` is what a player of files or films feeds: `write` and
   `silence` never wait, `clock` gives the frames heard since the last `flush` with the time of that reading,
@@ -719,7 +719,7 @@ prompt for an app with a window (the test has no display).
   microphone. A task without an app id passes its task name.
 - **Recording continues while the screen is locked** (a decision of the owner: a recorder must not stop
   when the screen locks). The indicator on the lock screen is what keeps that honest.
-- `SBX_MICROPHONE` is marked as enforced (`live = 1` in `kernel/sandbox_core.c`) only in a build with
+- `SBX_MICROPHONE` is marked as enforced (`live = 1` in `sdk/kernel/sandbox_core.c`) only in a build with
   `AUDIO=1`, for the kernel and for the copy in the apps' C library, so Settings shows the switch exactly
   when something checks it.
 

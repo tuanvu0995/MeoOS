@@ -10,6 +10,7 @@
 import argparse, hashlib, os, re, struct, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sdk', 'tools'))   # the SDK's tools
 import c3sign  # noqa: E402
 
 MAGIC, FORMAT, HEADER, PAGE, BSS_ALIGN = b"MEOKMOD1", 2, 128, 4096, 64

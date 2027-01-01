@@ -170,7 +170,7 @@ about to do, the repository's name included (`include/session.h`).
 
 ## Downloading and installing
 
-The list is parsed and its signature checked by one piece of C with no dependencies (`lib/repo_list.c`), built
+The list is parsed and its signature checked by one piece of C with no dependencies (`sdk/lib/repo_list.c`), built
 into programs and tested on the host, so that the kernel can use the same code when it keeps the records. The
 downloader is a library in user space on [`c3https`](https.md) (`c3apps::https`), used by Software and by the
 program behind `pkg`:

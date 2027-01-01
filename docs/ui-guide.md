@@ -1,12 +1,12 @@
 # GUI guide (ARM64 / QEMU)
 
 MeoOS has a window system and a small GUI toolkit. The kernel stays in C; apps are written in Rust
-(`no_std`, in `rust/meokit`; the system apps are in `rust/c3apps`). Each app is a program of its own and runs as a user process
+(`no_std`, in `sdk/rust/meokit`; the system apps are in `rust/c3apps`). Each app is a program of its own and runs as a user process
 ([syscall-design.md](syscall-design.md)); `win_*` and `gfx_*` below come from the C library for apps
 (`user/lib`), which draws straight into window pixels shared with the display server.
 
 ```
- Rust app  ──►  c3ui toolkit (rust/meokit/src/ui.rs)  ──►  win_* / gfx_* (C, include/win.h, include/gfx.h)
+ Rust app  ──►  c3ui toolkit (sdk/rust/meokit/src/ui.rs)  ──►  win_* / gfx_* (C, sdk/include/win.h, sdk/include/gfx.h)
                                                               │
                               display server task "gui" (gui/compositor.c)
                                                               │
@@ -176,13 +176,13 @@ half drawn frame. It takes the place of the private back buffer and is given bac
 frame waits only until the server has taken the last swap, so one frame can be on its way to the screen and one
 queued. Without the buffer the toolkit goes on with one. Video's player uses it.
 
-## 4. Theme: colors and spacing (`rust/meokit/src/theme.rs`)
+## 4. Theme: colors and spacing (`sdk/rust/meokit/src/theme.rs`)
 
 The look is defined in [design-system.md](design-system.md): colors, the type faces, the spacing scale, the
 heights and the drawing of every component in every state. `theme.rs` (also reachable as `ui::theme`) gives
 those values the names widgets and apps use. It defines nothing itself: every constant and color is an alias
-of a token in the generated `theme_tokens.rs`, which comes from `include/uitheme.h`. To change the look,
-change the header, run `tools/gentheme.py` and update design-system.md.
+of a token in the generated `theme_tokens.rs`, which comes from `sdk/include/uitheme.h`. To change the look,
+change the header, run `sdk/tools/gentheme.py` and update design-system.md.
 
 Apps never write a color or the size of a shared component. They use:
 
@@ -386,7 +386,7 @@ rectangle; `area(rect)` tells what the pointer does on a rectangle the app drew 
 on it; an app draws the hover fill and the pressed (line) fill from the two. `track(rect, &mut value, max)` is a slider without a number (`dragging`, `released`);
 `end_inset(px)` keeps the right end of the next text field free for something drawn inside it;
 `search_field_w(text, placeholder, w)` is a search field of another width; `Icon::Glyph("name")` puts any shared
-line icon (`include/icons.h`) on an icon button or a tile.
+line icon (`sdk/include/icons.h`) on an icon button or a tile.
 
 ### Scroll areas
 
@@ -430,7 +430,7 @@ also outside the view) and `text_input_at(rect, ..)` for a rename field.
 
 `ListItem::new(Icon::Folder, "name", "detail")`; icons: `None, Folder, File, Text, App, Package, System, Up, Key`.
 A row tile is a 16 px square in the color of its kind with one of the design's shared icons on it, drawn at 10 px
-(`include/icons.h`: `files`, `edit`, `apps`, `key`, `gear`, `up`); icon buttons draw `back`, `fwd` and `up`.
+(`sdk/include/icons.h`: `files`, `edit`, `apps`, `key`, `gear`, `up`); icon buttons draw `back`, `fwd` and `up`.
 The toolkit has no shapes of its own. `gfx::Surface::icon12(name, x, y, color)` draws any of them, and
 `appicon::draw(..)` the tile of an app (its icon, or a letter on the accent that belongs to its id).
 
@@ -493,7 +493,7 @@ the display server then gives it that key ([text-input.md](text-input.md#global-
 ### Drag and drop
 
 **Experimental.** Source: `ui/dragdrop.rs`, its arithmetic in `dragmodel.rs` (host test
-`tools/test_dragmodel.rs`), the calls of `include/win.h` in `ui/dragsys.rs`.
+`tools/test_dragmodel.rs`), the calls of `sdk/include/win.h` in `ui/dragsys.rs`.
 
 The display server owns the pointer during a drag, draws the plate (icon, name or "3 items", one word) and
 tells only the window under the pointer. A window that declares no target refuses, and is not drawn again
@@ -580,9 +580,9 @@ regular files, open descriptors; it can't start a file drag.
 must change when the pixels do), anti-aliased `rrect`, `border`, `circle`, `line`,
 alpha-blended `fill`, `text(Font::{Body,Bold,Small,Large}, ..)` and `clip`. Window titles use `theme::FONT_BAR`.
 Colors are `0xAARRGGBB` (`gfx::rgb`, `gfx::rgba`). Text is UTF-8 in JetBrains Mono (Latin, Latin Extended and the
-Vietnamese range); regenerate or extend the glyph atlas with `tools/genfont.py` (SIL OFL font).
+Vietnamese range); regenerate or extend the glyph atlas with `sdk/tools/genfont.py` (SIL OFL font).
 
-C code can use the same thing directly: `include/gfx.h` (drawing) and `include/win.h` (windows:
+C code can use the same thing directly: `sdk/include/gfx.h` (drawing) and `sdk/include/win.h` (windows:
 `win_create`, `win_surface`, `win_present`, `win_wait` ...); see `gui/app_gtest.c` for a 30-line C
 example. The kernel has no floating point, so all of it is integer math.
 
@@ -691,7 +691,7 @@ field) calls `self.focusable(id)` instead, draws its own focus state and reads `
 A widget with several choices uses `self.focus_choice(first_id, count, &mut selected, key::LEFT, key::RIGHT)`
 instead, and a custom modal layer calls `self.focus_trap(default_first)` before its own widgets, as
 `dialog` does (`true` = the focus starts on its first widget, as in `dialog_danger`). The
-rules themselves are in `rust/meokit/src/focus.rs` (pure logic, tested on the host).
+rules themselves are in `sdk/rust/meokit/src/focus.rs` (pure logic, tested on the host).
 
 A window that is not the active one shows no focus ring: a focused text field has the plain border there.
 In a dialog whose last button destroys something, Enter never presses that button: with the ring on it Enter

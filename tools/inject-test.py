@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of injected input, trusted windows and screenshots in QEMU (include/win.h).
+"""Test of injected input, trusted windows and screenshots in QEMU (sdk/include/win.h).
 
 usage: tools/inject-test.py [build directory] [--normal] [--log file]
        (default build directory: build-inject-test)
@@ -58,9 +58,9 @@ SEEN_W, SEEN_H = 198, 119                           # what shows of the client c
 
 
 def metric(name):
-    """A number from include/uitheme.h, so that the test follows the theme."""
+    """A number from sdk/include/uitheme.h, so that the test follows the theme."""
     here = os.path.dirname(os.path.abspath(__file__))
-    with open(os.path.join(here, "..", "include", "uitheme.h")) as f:
+    with open(os.path.join(here, "..", "sdk", "include", "uitheme.h")) as f:
         return int(re.search(r"#define\s+" + name + r"\s+(\d+)", f.read()).group(1))
 
 

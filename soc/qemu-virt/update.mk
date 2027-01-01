@@ -43,13 +43,13 @@ $(BUILD)/lib/ab.c.o: $(PUBKEY_H)
 $(BUILD)/kernel/update.c.o: CFLAGS += $(UPDATE_DEFS)
 
 # ---- stage loader: a separate small program, linked above the system image's RAM ----
-BOOT_SRCS   := soc/qemu-virt/boot/start.S soc/qemu-virt/boot/loader.c lib/ab.c lib/abboot.c lib/sha256.c \
-               third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c
+BOOT_SRCS   := soc/qemu-virt/boot/start.S soc/qemu-virt/boot/loader.c lib/ab.c lib/abboot.c sdk/lib/sha256.c \
+               sdk/third_party/monocypher/monocypher.c sdk/third_party/monocypher/monocypher-ed25519.c
 BOOT_OBJS   := $(patsubst %,$(BUILD)/boot/%.o,$(BOOT_SRCS))
 # -mstrict-align: the loader runs with the MMU off, where unaligned accesses fault
 BOOT_CFLAGS := -mcpu=cortex-a53+nocrc -mgeneral-regs-only -mstrict-align -mno-outline-atomics -fno-pic -fno-pie -Os -g \
                -ffreestanding -nostdlib -fno-common -ffunction-sections -fdata-sections -w \
-               -Iinclude -Iarch/arm64 -Isoc/qemu-virt -Inet -Ithird_party/lwip/src/include -I$(BUILD)/gen -Ithird_party/monocypher
+               -Isdk/include -Iinclude -Iarch/arm64 -Isdk/arch/arm64 -Isoc/qemu-virt -Inet -Ithird_party/lwip/src/include -I$(BUILD)/gen -Isdk/third_party/monocypher
 
 $(BUILD)/boot/%.c.o: %.c $(PUBKEY_H)
 	@mkdir -p $(dir $@)

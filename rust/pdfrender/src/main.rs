@@ -8,7 +8,7 @@
 //! It is the one program built with Rust's `std` (for musl, static-PIE): the renderer, hayro, needs it.
 
 #[allow(dead_code)]
-#[path = "../../meokit/src/pdfproto.rs"]
+#[path = "../../../sdk/rust/meokit/src/pdfproto.rs"]
 mod proto;
 
 use hayro::hayro_interpret::{InterpreterSettings, TransformExt};

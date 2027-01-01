@@ -153,11 +153,11 @@ This is what the code offers **today**; what the owners agreed to add is in [sec
 | `/proc/procs` | `PID RSS_KB TABLES_KB SYSCALLS FAULTS SYSTEM APP_ID EXE`, new fields go before `APP_ID` (`proc/proc.c:182-199`) |
 
 **`sandbox`** (newer than `sandbox-standalone`, which is the version merged into `main`):
-`enum sbx_perm` in `include/sandbox.h`, append only. Numbers 0 to 13 are taken on `sandbox` (12 and 13 are
+`enum sbx_perm` in `sdk/include/sandbox.h`, append only. Numbers 0 to 13 are taken on `sandbox` (12 and 13 are
 Downloads and Desktop); `main` ends at 11. Grants are per app, system-wide, in `/etc/sandbox.db`. Checks
 that never prompt: `sbx_query(app_id, perm)`. The prompt (`sbx_request_for`, `sbx_ask`) **blocks the caller
 for up to 120 s** and is refused without asking when nobody is signed in or the screen is locked. A new
-permission needs: the enum, `descs[]` in `kernel/sandbox_core.c`, `enum Permission` and `Permission::ALL` in
+permission needs: the enum, `descs[]` in `sdk/kernel/sandbox_core.c`, `enum Permission` and `Permission::ALL` in
 `rust/c3apps/src/sandbox.rs`, the table in `docs/sandbox-design.md`, and the list in the SDK
 (`meoapplib/project.py`). The Privacy pane and the manifest parser follow automatically. The manifest is a
 16-byte ELF note and is strict: an unknown bit invalidates the whole manifest on an older kernel.
@@ -791,8 +791,8 @@ from are named by that work.
 | **S1** | built-in service table and `/etc/services.d`; parser; `after` and order; all seven states; restart backoff; `/etc/services.off` and `enabled` for every service; single-writer requests; event-driven wait; exit notice for kernel tasks; `essential`; `service status`, `reload`, `log` (filtered system log); `/proc/services`; `init_shutdown`; inittab reduced to admin lines; `sysmon` entry dropped; `svc_name_reserved` | `kernel/init.c`, `kernel/users.c` (defaults), `kernel/sched.c` (exit notice in `task_reap`), `fs/proc.c`, `shell/cmd_sys.c` (`reboot`), `apps/sysmon.c` | nothing to start; the essential-flag call and the `PROC_BUF` fix when they land | list and status output; bad file -> `failed`; cycle -> `failed`; a service that exits at once shows delays 1, 2, 4 s and ends `failed` after 10; `disable sshd` survives a reboot; an old disk with the old inittab boots with the same services; init's `RUNTIME_MS` in `/proc/tasks` does not grow on an idle system |
 | **S2** | services as processes: start structure (uid, cwd, environment, descriptors, label), exit notice with cause, `mem_max`, `cpu = low`, per-service log files, rotation and death records, stop request | `kernel/init.c` | **the process work**: merged, with the start structure, the kernel spawn that returns a pid, the exit notice and the memory limit of section 15 | a test ELF service: runs as the given user; output lands in its log and rotates at `log_max`; an allocation over `mem_max` gets `ENOMEM`, a fault over it is recorded as `limit` and restarted with backoff; a `low` spinner does not slow a `normal` task; RSS in `/proc/services` matches `/proc/procs` |
 | **S3** | start on demand (`listen`) for the kernel tasks `sshd` and `httpd`, handing over the socket; `httpd` off by default; timers; `crond` and `ntpd` tasks removed, `timesync` job; idle exit | `kernel/init.c`, `kernel/cron.c`, `net/sshd.c`, `net/httpd.c`, `net/ntp.c`, `shell/cmd_time.c`, `kernel/users.c` | S1 only (can come before S2) | no `sshd` task after boot; an `ssh` connection starts it and logs in; it is gone `idle_exit` seconds after the session; port 80 is closed until `service enable httpd`; the cron cases of `tools/time-test.sh` still pass; `timesync` sets the clock against `tools/fake-sntp.py` and leaves no task; ten connections to a service that crashes do not start it more often than the backoff allows |
-| **S4** | app background tasks: `pkg_tasks`, the three package hooks, `SBX_BACKGROUND` query and change notice, session hooks, rights of the session user in `service`, the Settings panels | `kernel/init.c`; on the owners' side `kernel/pkg.c`, `tools/c3pkg.py`, `include/sandbox.h`, `gui/session.c`, a Settings pane | S2; `packages`, `sandbox`, `login` merged; the approved page design | install a sample package with a task: `not allowed` before the permission is granted; runs after login as that user with the fixed limits; survives a lock; an install that would overflow the service table is refused (to be agreed with packages); gone within 2 s of log-out; the switch stops it and it stays off after a reboot; an upgrade stops it before files change; removal leaves no line in `/proc/services` |
-| **S5** | the alarm table ([section 17](#17-alarm-table-stage-s5)): shared reminders for the Clock and Calendar apps | `kernel/init.c`, a new `kernel/alarm.c`, `include/alarm.h`, the Rust binding | S1; the hardware clock (built); the calls of section 17 from the time, Clock and notifications owners. **Not** S2 to S4 | set, list, fire, reboot, clock set |
+| **S4** | app background tasks: `pkg_tasks`, the three package hooks, `SBX_BACKGROUND` query and change notice, session hooks, rights of the session user in `service`, the Settings panels | `kernel/init.c`; on the owners' side `kernel/pkg.c`, `sdk/tools/c3pkg.py`, `sdk/include/sandbox.h`, `gui/session.c`, a Settings pane | S2; `packages`, `sandbox`, `login` merged; the approved page design | install a sample package with a task: `not allowed` before the permission is granted; runs after login as that user with the fixed limits; survives a lock; an install that would overflow the service table is refused (to be agreed with packages); gone within 2 s of log-out; the switch stops it and it stays off after a reboot; an upgrade stops it before files change; removal leaves no line in `/proc/services` |
+| **S5** | the alarm table ([section 17](#17-alarm-table-stage-s5)): shared reminders for the Clock and Calendar apps | `kernel/init.c`, a new `kernel/alarm.c`, `sdk/include/alarm.h`, the Rust binding | S1; the hardware clock (built); the calls of section 17 from the time, Clock and notifications owners. **Not** S2 to S4 | set, list, fire, reboot, clock set |
 
 ### S2 as built
 
@@ -975,7 +975,7 @@ armed from boot until sessions exist; the code is 6.5 KB, not 2 KB.
 
 ### 17.1 The entry
 
-`include/alarm.h`. One fixed struct is the argument of the calls, the result of `list`, and (after the app
+`sdk/include/alarm.h`. One fixed struct is the argument of the calls, the result of `list`, and (after the app
 id) the record on disk.
 
 ```c

@@ -3,15 +3,15 @@
 Read this to follow a window from an app to the display: what crosses into the kernel, who owns the pixels and
 how they reach the screen. The first steps of a system call are in [system-call-path.md](system-call-path.md).
 
-**Covers:** `include/win.h`, `user/lib/win.c`, the window calls in `proc/sys_c3.c`, `gui/compositor.c`,
-`gui/evqueue.c`, `gui/clippopup.c`, `include/display.h`, `drivers/display_core.c`, `drivers/display.c`, `drivers/vgpu_display.c`.
+**Covers:** `sdk/include/win.h`, `sdk/user/lib/win.c`, the window calls in `proc/sys_c3.c`, `gui/compositor.c`,
+`gui/evqueue.c`, `gui/clippopup.c`, `sdk/include/display.h`, `drivers/display_core.c`, `drivers/display.c`, `drivers/vgpu_display.c`.
 Change this page together with those files.
 
 ## The parts
 
 ```mermaid
 flowchart TB
-    app["App process<br/>user/lib/win.c"]
+    app["App process<br/>sdk/user/lib/win.c"]
     sys["proc/sys_c3.c<br/>own_win, map_win"]
     srv["Display server: gui/compositor.c<br/>window table, gui service task"]
     px[("window pixels<br/>pages from the page pool")]
@@ -30,7 +30,7 @@ call them directly. One recursive mutex, `lock`, protects the window table.
 
 ## Window system calls
 
-`user/lib/win.c` provides the `win.h` names in a process; `rust/meokit/src/win.rs` builds on them.
+`sdk/user/lib/win.c` provides the `win.h` names in a process; `sdk/rust/meokit/src/win.rs` builds on them.
 
 | System call | For | Note |
 |---|---|---|
@@ -46,7 +46,7 @@ call them directly. One recursive mutex, `lock`, protects the window table.
 A process can name only its own windows (`own_win`, else `-ENOENT`). There is no fixed number: its table
 (`struct proc_wins`) grows in pieces of 8, and the display server decides by memory
 ([gui.md, "How many windows"](../gui.md#how-many-windows)). `win_screen_size` and `win_available` need no call: they read the shared system page (`c3_sys`).
-What each function does is described in `include/win.h` and [gui.md, "Windows"](../gui.md#windows).
+What each function does is described in `sdk/include/win.h` and [gui.md, "Windows"](../gui.md#windows).
 
 ## The shared pixels
 
@@ -107,7 +107,7 @@ sequenceDiagram
   [gui.md, "Injected input and trusted windows"](../gui.md#injected-input-and-trusted-windows). No system call
   for injection exists (**Planned**).
 
-The event types are in `include/win.h`.
+The event types are in `sdk/include/win.h`.
 
 ## How a frame is drawn
 
@@ -181,7 +181,7 @@ drawing over the shutdown screen.
 
 - **Planned:** vertical sync pacing. The server paces by its own timer and does not call `wait_vsync`.
 - **Planned:** sleeping until input arrives; today the loop wakes every 8 ms.
-- **Planned:** GPU composition. All drawing is done by the CPU with `gui/gfx.c`. `proc/composer.c` can already hand
+- **Planned:** GPU composition. All drawing is done by the CPU with `sdk/gui/gfx.c`. `proc/composer.c` can already hand
   the finished picture to a composer process that feeds the screen from a GPU buffer
   ([gpu-compositor.md](../gpu-compositor.md)).
 - **Planned:** a system call for screenshots (`win_screenshot` is a kernel function today,

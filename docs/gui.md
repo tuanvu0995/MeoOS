@@ -1,6 +1,6 @@
 # Display server, window API and drawing library
 
-How the desktop is produced: the code in `gui/`, the interfaces in `include/win.h` and `include/gfx.h`, and
+How the desktop is produced: the code in `gui/`, the interfaces in `sdk/include/win.h` and `sdk/include/gfx.h`, and
 the rules for changing them. Writing an app is covered by [ui-guide.md](ui-guide.md); notifications by
 [notifications.md](notifications.md).
 
@@ -13,10 +13,10 @@ the rules for changing them. Writing an app is covered by [ui-guide.md](ui-guide
 | `gui/compositor.c` | the display server: windows, top bar, menus, dock, pointer, keyboard, clipboard, composition |
 | `gui/cursor.c`, `gui/cursor_anim.c`, `gui/cursor_art.c` | the pointer's picture, its motion and its art ([pointer.md](pointer.md#shapes-and-motion)) |
 | `gui/anim.c`, `include/anim.h`, `gui/winanim.c`, `gui/winanim.h` | window transitions, switched off ([animations.md](animations.md)) |
-| `gui/gfx.c`, `include/gfx.h` | drawing library: integer-only, anti-aliased shapes, alpha blending, UTF-8 text |
+| `sdk/gui/gfx.c`, `sdk/include/gfx.h` | drawing library: integer-only, anti-aliased shapes, alpha blending, UTF-8 text |
 | `gui/winscale.c`, `include/winscale.h` | the interface size: which one is in effect, logical and real rectangles ([ui-scale.md](ui-scale.md)) |
-| `gui/gfx_fontdata.c`, `gui/gfx_fontdata_scaled.inc`, `gui/gfx_icondata_scaled.inc` | generated glyph atlases of JetBrains Mono (`tools/genfont.py`), and those and the icon masks of the other interface sizes ([ui-scale.md](ui-scale.md)); never edited by hand |
-| `gui/notify.c`, `gui/notify_core.c`, `include/notify.h` | notification store and queue, toasts and history panel, `notify` command |
+| `sdk/gui/gfx_fontdata.c`, `gui/gfx_fontdata_scaled.inc`, `gui/gfx_icondata_scaled.inc` | generated glyph atlases of JetBrains Mono (`sdk/tools/genfont.py`), and those and the icon masks of the other interface sizes ([ui-scale.md](ui-scale.md)); never edited by hand |
+| `gui/notify.c`, `gui/notify_core.c`, `sdk/include/notify.h` | notification store and queue, toasts and history panel, `notify` command |
 | `gui/dnd.c` | drag and drop: the one drag, its data, the plate beside the pointer ([below](#drag-and-drop)) |
 | `gui/evqueue.c`, `gui/instances.c`, `gui/inputmethod.c`, `gui/pointer.c` | the event queue of a window; one instance per app ([apps.md](apps.md#one-instance)); input methods ([text-input.md](text-input.md)); pointer settings ([pointer.md](pointer.md)) |
 | `gui/session.c`, `gui/setup.c`, `gui/admin.c` | login, lock and first-start screens and the administrator dialog, all drawn by the display server ([login-lock.md](login-lock.md)) |
@@ -24,16 +24,16 @@ the rules for changing them. Writing an app is covered by [ui-guide.md](ui-guide
 | `gui/hotkeys.c`, `include/hotkeys.h` | the table of system shortcuts, asked by `key_event()`; the user can give most of them other keys (`keyboard.shortcuts`), and System Settings asks for them with `WIN_TEXT_SHORTCUT` ([text-input.md](text-input.md#other-keys-for-a-shortcut)); key repeat and the Caps Lock key follow `keyboard.*`; host test |
 | `gui/winswitch.c`, `gui/switcher.c` | the [window switcher](window-switcher.md): when it opens and what keys do; the panel |
 | `gui/discovered.h` | the apps in app folders, from a table made at build time; `discovered_find(id)` looks one up ([app-layout.md](app-layout.md)) |
-| `include/uitheme.h` | the colours and metrics shared by the display server and the Rust toolkit |
+| `sdk/include/uitheme.h` | the colours and metrics shared by the display server and the Rust toolkit |
 | `gui/app_gtest.c` | C smoke tests: `gtest` (`gtest api`: the window API without a window), `guistress`, `rotest`. Only in an image built with `-DINPUT_INJECT_TEST` (`TEST=1` sets it): `gtest inj ...`, the commands `tools/inject-test.py` drives |
-| `include/display.h`, `drivers/display_core.c`, `drivers/display.c` | the display interface and its ramfb backend ([display-interface.md](display-interface.md)) |
+| `sdk/include/display.h`, `drivers/display_core.c`, `drivers/display.c` | the display interface and its ramfb backend ([display-interface.md](display-interface.md)) |
 | `drivers/vinput.c` | input devices ([drivers.md](drivers.md)) |
 
 ## The display server task
 
 The server is the service `gui`, started by init like any `SERVICE()`. It is a kernel task, not a process.
 The `win_*` functions are kernel functions: an app that is a process reaches them through the `C3_win_*` system
-calls (its C library provides the same names, `user/lib/win.c`), while kernel code, and apps on amd64, call
+calls (its C library provides the same names, `sdk/user/lib/win.c`), while kernel code, and apps on amd64, call
 them directly. One recursive mutex protects the server's state. The whole path from an app to the screen:
 [kernel/compositor-and-windows.md](kernel/compositor-and-windows.md).
 
@@ -331,7 +331,7 @@ and checks and uses only that copy.
   cannot be resized by the pointer. It is not an app's place: never an entry in the dock or the list of open windows,
   and while it has the keyboard the top bar keeps the menus of the topmost ordinary window. The server asks it to
   close (`WIN_EV_CLOSE`) on a press outside of it and when the screen is locked.
-  `win_app_list_at(index, &app)` (`include/win.h`, system programs only) gives such a box the list of "All apps":
+  `win_app_list_at(index, &app)` (`sdk/include/win.h`, system programs only) gives such a box the list of "All apps":
   name, what to launch and icon.
 - **`WIN_F_BOTTOM`**: the desktop. The window covers the whole screen and stays under every other window. The top
   bar is drawn over its top 24 rows; a repaint there repaints the bar, and the pointer over the bar never reaches
@@ -370,7 +370,7 @@ and checks and uses only that copy.
 For a process the calls are `C3_win_create_ex` (0x101F) and operations 3 (`win_begin_move`), 4 (`win_resize`)
 and 5 (`win_get_rect`) of `C3_win_ctl`. As for the other window calls, a process can name only windows it
 created; the options, the title and the output pointer are copied in and out by the kernel. Rust apps use
-the safe wrappers in `rust/meokit/src/win.rs` (`win::create`, `begin_move`, `rect`, `resize`); `ui::run` makes
+the safe wrappers in `sdk/rust/meokit/src/win.rs` (`win::create`, `begin_move`, `rect`, `resize`); `ui::run` makes
 its own window, so such a one is run with `ui::attach` or `ui::Window`.
 
 **Test programs:** `gtest api` covers the kernel calls. `wintest`
@@ -462,7 +462,7 @@ so an app of the toolkit can pin too; Lara, which draws with the widget itself, 
 
 ### The toolkit's widget
 
-`rust/meokit/src/titletabs.rs` has the sizes, the hit testing, moving, closing and the drawing, needs only `core`
+`sdk/rust/meokit/src/titletabs.rs` has the sizes, the hit testing, moving, closing and the drawing, needs only `core`
 and `alloc`, and draws through its `Paint` trait, so a program with drawing code of its own can include the file.
 Such a program leaves the strip framed also while its window is maximized (the frame line stays), and `Paint::icon` must know the
 speaker names that `sound_icon` returns.
@@ -649,7 +649,7 @@ system shortcuts are in docs/text-input.md.
 
 | Function | Defined | Default |
 |---|---|---|
-| `win_inject_allowed(uid)`, `win_caller_is_system()` (`include/sandbox.h`) | `kernel/sandbox.c` where apps are processes: the caller is the system, or a first-party app allowed Input Control; and the *Remote development* switch (`privacy.remote_dev`) is on, and the caller's user is signed in with the screen unlocked. Weak definitions in `gui/compositor.c` serve the builds without the process layer | root only; kernel code and system-image processes are system |
+| `win_inject_allowed(uid)`, `win_caller_is_system()` (`sdk/include/sandbox.h`) | `kernel/sandbox.c` where apps are processes: the caller is the system, or a first-party app allowed Input Control; and the *Remote development* switch (`privacy.remote_dev`) is on, and the caller's user is signed in with the screen unlocked. Weak definitions in `gui/compositor.c` serve the builds without the process layer | root only; kernel code and system-image processes are system |
 | `session_state()` | `gui/session.c` (`include/session.h`: 0 nobody signed in, 1 active, 2 locked) | - |
 
 **What the flag guarantees, and what not.** A process (an app on ARM64) reaches the display server only
@@ -665,11 +665,11 @@ checks the flag on every event type, the drop rules, the counter, the stacking b
 the power menu, the screenshot shield and the queue wipe. The test image also has knobs for what cannot be
 produced otherwise: a `session_state()` that pretends to be locked or signed out, and a caller that is not
 the system (for `win_set_trusted`) or is another maker's app (for injection and screenshots). Who may capture
-the screen or inject input is the rule of `kernel/sandbox_core.c`, tested on the host (`tools/sandbox-test.sh`).
+the screen or inject input is the rule of `sdk/kernel/sandbox_core.c`, tested on the host (`tools/sandbox-test.sh`).
 The tests make an account and sign it in first (`useradd tester`, `session login tester -n`), because the
 system boots to the first-start screen.
 
-**Planned** in the Rust toolkit (`rust/meokit`): a name for the flag (`EV_INJECTED`) and a way to ask whether
+**Planned** in the Rust toolkit (`sdk/rust/meokit`): a name for the flag (`EV_INJECTED`) and a way to ask whether
 the current event was injected. The toolkit keeps the whole `mods` byte of a key, so a comparison with 0
 misreads an injected key: the arrow keys of a slider (`ui.rs`) and F2 in Files (`explorer.rs`) do not match
 there. Code tests single modifier bits instead.
@@ -734,7 +734,7 @@ library first returns a window whose events it has already taken from the kernel
 
 `win_capture(req, dst, dst_pitch, dst_w, dst_h, out)` is what an app uses: the screen, a rectangle of it
 (`WIN_CAP_RECT`) or one window (`WIN_CAP_WINDOW`), with `win_capture_targets()` listing the windows. The rules
-are at the prototypes in `include/win.h`; in short:
+are at the prototypes in `sdk/include/win.h`; in short:
 
 - **Who.** `win_capture_allowed(uid)` (weak in `gui/compositor.c`, the sandbox's where apps are processes):
   system apps and apps the user granted Screen Recording (third-party apps too: they are asked at the first
@@ -770,7 +770,7 @@ An app starts a drag while a mouse button it was told about (`WIN_EV_MOUSE_DOWN`
 The display server keeps the one drag (`gui/dnd.c`), draws a plate (22 px high, a border in the accent line
 colour, 16 px right of and 10 px below the pointer's tip) with the item's icon, label and, small and dim, the word of
 the answer beside the pointer, and tells the window under the pointer. The calls, structures and events are in
-`include/win.h` ("Drag and drop"); the boundary between `dnd.c` and the compositor is `gui/dnd.h`. No toolkit
+`sdk/include/win.h` ("Drag and drop"); the boundary between `dnd.c` and the compositor is `gui/dnd.h`. No toolkit
 widget and no system app uses it on this branch (**Planned**).
 
 ```mermaid
@@ -907,11 +907,11 @@ screens have a bar of their own.
 
 ## Theme
 
-`include/uitheme.h` is the single source for colours (light and dark palettes, accent colours) and metrics
+`sdk/include/uitheme.h` is the single source for colours (light and dark palettes, accent colours) and metrics
 (bar height, title height, radii); what each is for: [design-system.md](design-system.md). The server reads
 `ui.dark` and the accent from the settings registry on every composition ([settings.md](settings.md)). The
-Rust toolkit has the same values in `rust/meokit/src/theme_tokens.rs`, generated from the header by
-`tools/gentheme.py`, and reads the settings through `settings` and `ui::theme`, so apps follow the system theme
+Rust toolkit has the same values in `sdk/rust/meokit/src/theme_tokens.rs`, generated from the header by
+`sdk/tools/gentheme.py`, and reads the settings through `settings` and `ui::theme`, so apps follow the system theme
 without code. The boot, shutdown and panic screens have fixed colours of their own.
 
 ## Drawing library
@@ -927,7 +927,7 @@ and the framebuffer are opaque XRGB. Every function clips to the surface and to 
 | Text | `gfx_text`, `gfx_text_n`, `gfx_text_width`, `gfx_text_width_n`, `gfx_font_height`, `gfx_font_advance`, `gfx_utf8_next`, `gfx_glyph_find` |
 
 Text is UTF-8 in pre-rendered atlases of JetBrains Mono, one per face (body and bold 8 x 20, small and
-semibold 7 x 18, large 16 x 38), made by `tools/genfont.py` into `gui/gfx_fontdata.c`. A face is one table of glyphs sorted by
+semibold 7 x 18, large 16 x 38), made by `sdk/tools/genfont.py` into `sdk/gui/gfx_fontdata.c`. A face is one table of glyphs sorted by
 code point over a few sparse ranges; a glyph stores only the inked part of its cell.
 
 | Face | Characters |
@@ -945,7 +945,7 @@ in the body face, and the bold face shows the same ones. There are no Powerline 
 `gfx_glyph_find(font, cp, &bits)` gives the glyph that `gfx_text` would draw and its coverage bitmap, for
 code that places glyphs itself, such as a terminal grid; printable ASCII is found by index, the rest by
 halving the table. A code point a face does not have gives the glyph of `?`. A new character needs a range in
-`tools/genfont.py` and the atlas generated again; `tools/font-test.sh` checks on the build machine that every
+`sdk/tools/genfont.py` and the atlas generated again; `tools/font-test.sh` checks on the build machine that every
 character above is found, that anything else gives `?`, and that lines join from cell to cell. `gtest font`
 shows them on the screen. The Terminal app draws its grid with the body face too ([terminal.md](terminal.md)).
 
@@ -958,9 +958,9 @@ shows them on the screen. The Terminal app draws its grid with the body face too
 - A `win_*` function must not need anything the server task sets up (buffers, the framebuffer) unless it has
   found a window first: apps and services call it before the task is ready and when there is no display.
 - Pixel buffers and anything that must outlive an app are allocated with `OWNER_KERNEL`.
-- No floating point. No dependency on a machine: `gui/` talks to hardware only through `include/display.h`,
+- No floating point. No dependency on a machine: `gui/` talks to hardware only through `sdk/include/display.h`,
   `vinput_poll` and the HAL.
-- A change to `win.h` or `gfx.h` also changes the Rust bindings in `rust/meokit/src/sys.rs` and `gfx.rs`, and
+- A change to `win.h` or `gfx.h` also changes the Rust bindings in `sdk/rust/meokit/src/sys.rs` and `gfx.rs`, and
   the docs here and in [ui-guide.md](ui-guide.md).
 
 ## Limits

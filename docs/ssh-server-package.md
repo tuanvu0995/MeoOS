@@ -36,7 +36,7 @@ when they merge.
 ```
                  ssh client (in the system)      sshd package (optional)      SDK agent (its own package)
                           \                               |                          /
-                           +---------- SSH library: lib/ssh/, include/ssh.h -------+
+                           +---------- SSH library: lib/ssh/, sdk/include/ssh.h -------+
                                        Monocypher, SHA-256, five port functions
 ```
 
@@ -67,7 +67,7 @@ has taken the three that were missing (state as of 2026-12-24, from its plan, no
 | Need | How it comes | State |
 |---|---|---|
 | Network sockets as descriptors of a process, `accept` on a socket handed over at start, the peer's address | the socket system calls (`net/net_syscalls.c`, network branch) | written, waits for the merge with `processes` |
-| Never block in one connection (one sshd serves several) | first `O_NONBLOCK` (`fcntl` `F_SETFL`, mapped to `FIONBIO`; `SOCK_NONBLOCK` at `socket` and `accept`), so a receive returns `EAGAIN`; `c3_sock_nonblock()` in `include/netapi.h` wraps it. The library itself needs only its non-waiting `ssh_port_recv`, which the userspace port does with `MSG_DONTWAIT` (`user/ssh/ssh_port.c`). Later `ppoll`, so that sshd sleeps instead of polling every 5 ms | `O_NONBLOCK`: in the process work's current rebase. `ppoll`: planned; **the socket layer (`net/net_syscalls.c`, `net/sock_inet.c`) then has to implement the `poll` operation of `struct fdops` and call `poll_notify` where data arrives or the peer closes. Planned on the network side, not written: the interface does not exist yet** |
+| Never block in one connection (one sshd serves several) | first `O_NONBLOCK` (`fcntl` `F_SETFL`, mapped to `FIONBIO`; `SOCK_NONBLOCK` at `socket` and `accept`), so a receive returns `EAGAIN`; `c3_sock_nonblock()` in `sdk/include/netapi.h` wraps it. The library itself needs only its non-waiting `ssh_port_recv`, which the userspace port does with `MSG_DONTWAIT` (`user/ssh/ssh_port.c`). Later `ppoll`, so that sshd sleeps instead of polling every 5 ms | `O_NONBLOCK`: in the process work's current rebase. `ppoll`: planned; **the socket layer (`net/net_syscalls.c`, `net/sock_inet.c`) then has to implement the `poll` operation of `struct fdops` and call `poll_notify` where data arrives or the peer closes. Planned on the network side, not written: the interface does not exist yet** |
 | Start the session's shell as the user who logged in | a **spawn call** with a start structure (arguments, descriptors for 0/1/2 such as the pty slave, environment, working directory, uid, gid) that returns the pid at once and reports the exit; a uid other than the caller's needs root. **sshd does not `fork`**: it is one process with one connection table, not a process per connection | planned by the process work |
 | A terminal for the session | the pty of the process work's terminal chain, its slave end given to the spawned shell | in the rebase |
 | Check a password | a thin system call over `user_check_password()` that answers only yes or no and delays after failures in the kernel. Who may call it is open (sandbox work) | planned |
@@ -91,7 +91,7 @@ spawn call with an unprivileged uid, so the spawn call covers that too. **sshd d
 
 The package (agreed design of the packages work, not code): a signed set of files installed under
 `/data/apps/<id>/`, here the programs `sshd` and `scp`. Both are C: an ELF64 `ET_EXEC` linked with
-`user/app.ld` that carries the "c3os" note is accepted, whatever language it was written in. `app.elf` is
+`sdk/user/app.ld` that carries the "c3os" note is accepted, whatever language it was written in. `app.elf` is
 optional for a package that has a service or a command. In its `package.conf`:
 
 ```

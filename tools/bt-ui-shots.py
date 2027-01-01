@@ -8,6 +8,7 @@ BUILD is an image made with `make SOC=qemu-pc DESIGN_SAMPLE=1 TEST=1 GUI_W=1280 
 in the environment). DIR of --design holds the boards: "Wi-Fi and Bluetooth in the bar, light@1x.png" (and dark)
 and "Bluetooth, light@1x.png". --out gets one PNG per scene and theme: the board's part at the left, the
 screenshot at the right. It also checks that the popup and the page answer clicks."""
+import os
 import argparse
 import shutil
 import sys
@@ -19,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "tools"))
 from c3test.vm import Image, Vm, load_arch  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sdk', 'tools'))   # the SDK's tools
 from c3icon import read_png  # noqa: E402
 
 BAR = 24

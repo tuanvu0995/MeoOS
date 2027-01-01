@@ -59,7 +59,7 @@ def arm64_steps(build):
     updates = ("soc/qemu-virt/boot/*", "soc/qemu-virt/update*", "kernel/update.c", "proc/sysupdate.c",
                "lib/ab.c", "include/ab.h", "include/update.h", "tools/c3update*", "tools/update*")
     packages = ("kernel/pkg*", "tools/c3pkg*", "tools/sysapp*", "rust/c3apps/updatable.conf", "include/sysapp.h",
-                "include/pkg.h")
+                "sdk/include/pkg.h")
     cards = ("drivers/e1000e*", "net/*", "tools/e1000e-test.py")
     return [
         program("proc", "proc-test.py", weight=ALONE),

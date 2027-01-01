@@ -17,7 +17,7 @@ mod lines;
 mod pager;
 mod patch;
 // meokit's, so that there is one way to take a path apart
-#[path = "../../meokit/src/pathparts.rs"]
+#[path = "../../../sdk/rust/meokit/src/pathparts.rs"]
 mod pathparts;
 mod procs;
 mod sed;

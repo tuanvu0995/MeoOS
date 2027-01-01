@@ -3,11 +3,11 @@
 An app or the system posts a short notification: a title, one body line and a kind (info, success,
 warning, error). The display server shows it as
 a small toast under the top bar for 4 seconds and keeps the last 32 in a history panel behind the bell in the
-top bar. The code is `gui/notify.c` (store and drawing) and `include/notify.h`.
+top bar. The code is `gui/notify.c` (store and drawing) and `sdk/include/notify.h`.
 
 ## For app authors
 
-Rust (`rust/meokit/src/notify.rs`):
+Rust (`sdk/rust/meokit/src/notify.rs`):
 
 ```rust
 use meokit::notify::{notify, notify_kind, Kind, NotifyError};
@@ -134,7 +134,7 @@ does not show them yet (**Planned**; the calls it needs exist, see below). Log o
 
 ### Alarms on the lock screen
 
-Two calls in `include/notify.h` let a lock screen show a ringing alarm and answer it. They are for kernel code
+Two calls in `sdk/include/notify.h` let a lock screen show a ringing alarm and answer it. They are for kernel code
 only: there is no system call and no Rust call, so no program can reach them. The lock screen uses them
 ([login-lock.md](login-lock.md#ringing-alarms)).
 
@@ -264,7 +264,7 @@ mark and no helper text. Theme colors follow `ui.dark`; the accents (kind strip,
 same in both themes and do not follow `ui.accent`.
 
 Every size and color in the overlay half of `gui/notify.c` is a design token (`UI_DS_*`) of
-`include/uitheme.h`, used by name; colors go through `col()`. Icons come from `include/icons.h`.
+`sdk/include/uitheme.h`, used by name; colors go through `col()`. Icons come from `sdk/include/icons.h`.
 
 | What | Token (value) |
 |---|---|
@@ -323,7 +323,7 @@ registry's limit has to grow.
 
 ## Do Not Disturb
 
-`notify.dnd` = 1 (a bool in the settings registry, `NOTIFY_DND_KEY` in `include/notify.h`) stops toasts
+`notify.dnd` = 1 (a bool in the settings registry, `NOTIFY_DND_KEY` in `sdk/include/notify.h`) stops toasts
 and the notification sound. Nothing else changes: notifications are still stored, the bell still lights up
 and the history panel lists them, and `notify()` still returns `Ok`. The key is read when a notification
 arrives, so switching it takes effect with the next one. From the shell: `settings set notify.dnd 1`.
@@ -392,7 +392,7 @@ Nothing in the overlay is drawn anywhere else, and `notify_draw` must not draw o
 
 Sandbox: the Notifications permission of an installed app is checked at the system call, by the class
 `PERM_NOTIFY` of `C3_notify_post` (`proc/sys_c3.c`), before anything of the post is read. The call fails with
-`-EACCES`, which the C library (`user/lib/win.c`) turns into `NOTIFY_DENIED`, so the program sees the same answer
+`-EACCES`, which the C library (`sdk/user/lib/win.c`) turns into `NOTIFY_DENIED`, so the program sees the same answer
 as for any other refused post (`NotifyError::Denied` in Rust). `notify_allowed(app)`
 in `notify.c` is asked for posts of kernel tasks only and returns true.
 

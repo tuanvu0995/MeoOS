@@ -1,7 +1,7 @@
 # Vulkan as an optional package (design)
 
 **State:** the [first step](#5-first-step) and [window output](#6-window-output) (version 1) are built: the package, the test programs and a Rust app as packages that
-depend on it, with Vulkan bindings for Rust (`rust/meovk`). The composer in the package, the part of the SDK
+depend on it, with Vulkan bindings for Rust (`sdk/rust/meovk`). The composer in the package, the part of the SDK
 (`meosdk`) are **Planned**. For amd64, ANV is packaged; it reaches the driver in QEMU and has drawn a triangle on an
 Intel UHD 730 ([amd64: ANV](#amd64-anv), [intel-render-design.md](intel-render-design.md), "State"). Items marked **[U]** have not been verified.
 
@@ -85,7 +85,7 @@ The paths are fixed when the program is linked:
 |---|---|
 | dynamic loader | `--dynamic-linker=/data/apps/meo-vulkan/lib/ld-linux-aarch64.so.1` |
 | libraries | `DT_RPATH` `/data/apps/meo-vulkan/lib` (`--disable-new-dtags`, so that libraries loaded later inherit it) |
-| driver | `VK_DRIVER_FILES=/data/apps/meo-vulkan/share/vulkan/icd.d/virtio_icd.json`, set by the program before `vkCreateInstance` (`tools/venus/meoos.h`; later the SDK). The Khronos loader in the package reads this variable |
+| driver | `VK_DRIVER_FILES=/data/apps/meo-vulkan/share/vulkan/icd.d/virtio_icd.json`, set by the program before `vkCreateInstance` (`sdk/tools/venus/meoos.h`; later the SDK). The Khronos loader in the package reads this variable |
 | shader cache | `MESA_SHADER_CACHE_DIR` under `C3_APPDATA` (**Planned**: without it Mesa goes on without a cache) |
 
 The manifest of the app has `permissions = gpu` and `depends = meo-vulkan:1`.
@@ -120,7 +120,7 @@ which fits a program at a fixed address.
 
 ## 3. Rust
 
-An app needs no C of its own. It depends on `rust/meokit` and on **`rust/meovk`** (`no_std`):
+An app needs no C of its own. It depends on `sdk/rust/meokit` and on **`sdk/rust/meovk`** (`no_std`):
 
 | In `meovk` | What |
 |---|---|
@@ -168,7 +168,7 @@ tools/venus/package.py --arch x86_64 --tree <work dir>/tree --keys <build>/keys 
 ```
 **Install `meo-vulkan` first**: `tri`, `vktest`, `wsitest`, `vkcompute` and `vk-triangle` depend on it and need it installed
 before them (`pkg install meo-vulkan.c3pkg`, then the programs). Programs find it at the place it installs to,
-`/data/apps/meo-vulkan`: they are linked to its libraries there, and `tools/venus/meoos.h` names its driver and layer
+`/data/apps/meo-vulkan`: they are linked to its libraries there, and `sdk/tools/venus/meoos.h` names its driver and layer
 files.
 
 **What a PC image needs for the driver to be of use out of the box**: a kernel with `IGD_RENDER=1` (off by default);

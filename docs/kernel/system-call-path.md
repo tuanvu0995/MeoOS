@@ -12,7 +12,7 @@ kernel and back. It describes ARM64. What differs on amd64 is in
 ```mermaid
 flowchart TB
     subgraph el0["EL0: one address space per process"]
-        app["App<br/>rust/c3apps, rust/meokit"]
+        app["App<br/>rust/c3apps, sdk/rust/meokit"]
         libc["libc3<br/>user/lib"]
     end
     subgraph el1["EL1: one kernel image, one address space"]
@@ -93,8 +93,8 @@ sequenceDiagram
 
 ### Step by step
 
-1. **The stub.** `vfs_open` (`user/lib/fs.c`) turns MeoOS flags into Linux flags and calls `c3_syscall`
-   (`user/arch/arm64/c3sys_arch.h`): number in `x8`, up to six arguments in `x0`-`x5`, then `svc #0`.
+1. **The stub.** `vfs_open` (`sdk/user/lib/fs.c`) turns MeoOS flags into Linux flags and calls `c3_syscall`
+   (`sdk/user/arch/arm64/c3sys_arch.h`): number in `x8`, up to six arguments in `x0`-`x5`, then `svc #0`.
 2. **The trap.** The CPU jumps to the "lower EL" vector in `arch/arm64/start.S`. `el0_sync` saves all
    registers as a frame on the task's kernel stack, reads why it trapped, enables interrupts and calls
    `el0_sync_handler` (`arch/arm64/trap.c`). The kernel lock is **not** taken here.

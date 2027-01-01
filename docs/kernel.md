@@ -200,7 +200,7 @@ any more (they served the removed ESP32 Wi-Fi driver); see [code-audit.md](code-
 
 FP/SIMD is not used by the kernel (`-mgeneral-regs-only`); Rust code is built for the soft-float target for the
 same reason. The registers of user threads are saved and restored at every switch (docs/smp.md), so a user
-library may use them: `user/lib/gfx_simd.c` draws with NEON, SSE2 or AVX2.
+library may use them: `sdk/user/lib/gfx_simd.c` draws with NEON, SSE2 or AVX2.
 
 ## Memory
 
@@ -305,7 +305,7 @@ Costs: 32 table entries of 248 bytes (about 8 KB of `.bss`), one 8 KB stack, no 
 | Waiting for one of several objects (`poll_watch`, `poll_notify`) | `kernel/poll.c` | [syscall-design.md](syscall-design.md) |
 | Pseudo-terminals for the Terminal app | `kernel/pty.c` (`pty_sys.c`: the master end as a descriptor) | [pty-design.md](pty-design.md) |
 | A/B updates | `kernel/update.c`, `lib/ab.c` | [updates.md](updates.md) |
-| App installer, trusted package keys | `kernel/pkg.c`, `kernel/pkg_format.c`, `kernel/pkg_sys.c`, `kernel/pkg_keys.c` | [packages.md](packages.md) |
+| App installer, trusted package keys | `kernel/pkg.c`, `sdk/kernel/pkg_format.c`, `kernel/pkg_sys.c`, `kernel/pkg_keys.c` | [packages.md](packages.md) |
 
 ## Limits
 

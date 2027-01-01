@@ -160,7 +160,7 @@ let mut child = Command::new("thumbnailer")
 let (status, image, _errors) = child.wait_with_output()?;
 ```
 
-In C: `pipe2`, `c3_spawn`, `waitpid`, `proc_kill` (`user/include/c3os.h`); read, write and close pipe ends with
+In C: `pipe2`, `c3_spawn`, `waitpid`, `proc_kill` (`sdk/user/include/c3os.h`); read, write and close pipe ends with
 `vfs_read`, `vfs_write` and `vfs_close`. A child reads its standard input with `vfs_read(0, ...)`: `getchar` and
 `readline` read the terminal.
 
@@ -216,7 +216,7 @@ semaphore (`sem_t`, `sem_init`, `sem_wait`, `sem_wait_timeout`, `sem_post`). Nev
 ## Threads of a program
 
 The threads above are kernel tasks of an app inside the kernel. A program (a user process) makes its own with the C
-library, `include/c3thread.h` (`user/lib/thread.c`), over `clone` and `futex`
+library, `sdk/include/c3thread.h` (`sdk/user/lib/thread.c`), over `clone` and `futex`
 ([syscall-design.md](syscall-design.md#threads)); Rust wraps it as `meokit::thread` and `meokit::sync`.
 
 | What | Calls |

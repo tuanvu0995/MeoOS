@@ -134,7 +134,7 @@ def test_owns_his_own_files(vm):
 
 def test_installed_apps_fit_beside_every_system_program(vm):
     """The sandbox's app table holds the whole system image, the largest being a test image, and apps installed on
-    top of it: an app that gets no slot would be refused every permission (kernel/sandbox_core.c)."""
+    top of it: an app that gets no slot would be refused every permission (sdk/kernel/sandbox_core.c)."""
     ids = ['room-%d' % i for i in range(1, 7)]
     try:
         for app in ids:

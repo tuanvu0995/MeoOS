@@ -5,7 +5,7 @@ import time
 from c3test import *
 
 CELL, ROW = 40, 22                            # cell of the dock, row height of its list
-PINK = (0xC9, 0x8F, 0xB0)                     # UI_DS_PINK (include/uitheme.h)
+PINK = (0xC9, 0x8F, 0xB0)                     # UI_DS_PINK (sdk/include/uitheme.h)
 
 
 def _cells(vm):

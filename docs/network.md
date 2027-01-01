@@ -82,9 +82,9 @@ Three levels, from the one apps should use to the one a ported C library uses:
 
 | Level | Where | For |
 |---|---|---|
-| `meokit::net` (Rust) | `rust/meokit/src/net.rs` | Rust apps |
-| `c3_socket()`, `c3_connect()`, ... (C) | `include/netapi.h` | C apps, and what `meokit::net` is built on |
-| Linux socket system calls | `net/net_syscalls.c` | a C library ported from Linux; `user/lib/net.c` |
+| `meokit::net` (Rust) | `sdk/rust/meokit/src/net.rs` | Rust apps |
+| `c3_socket()`, `c3_connect()`, ... (C) | `sdk/include/netapi.h` | C apps, and what `meokit::net` is built on |
+| Linux socket system calls | `net/net_syscalls.c` | a C library ported from Linux; `sdk/user/lib/net.c` |
 
 Kernel code (services, shell commands) uses `net_socket`, `net_connect`, `net_send`, `net_recv`, `net_close`, ...
 (`net/netsock.h`; see [Ending a task that is using the network](#ending-a-task-that-is-using-the-network)), lwIP's
@@ -115,7 +115,7 @@ also `net::resolve(host) -> Option<[u8; 4]>`, `net::UdpSocket` (`bind`, `send_to
 ### Is there a network? `net_online()`, `net_status_flags()`
 
 For status displays (the top bar) and anything that only needs to know whether
-the machine is connected: `include/netinfo.h` has `uint32_t net_status_flags(void)` and
+the machine is connected: `sdk/include/netinfo.h` has `uint32_t net_status_flags(void)` and
 `bool net_online(void)`; in Rust `net::status_flags()` and `net::online()`.
 
 The network layer keeps one word current (`net/netdev.c`, `refresh_status()`), rewritten whenever an
@@ -143,11 +143,11 @@ notification when it changes (poll it, it costs nothing); a Wi-Fi driver's signa
 Apps that run as processes cannot call it: there is no system call for it (they read `net_info()`).
 **Planned:** a place on the shared read-only page or a system call.
 
-### The network API for apps: `include/netapi.h`
+### The network API for apps: `sdk/include/netapi.h`
 
 A small C interface, IPv4 only: `c3_socket`, `c3_connect`, `c3_bind`, `c3_listen`, `c3_accept`, `c3_send`,
 `c3_recv`, `c3_sendto`, `c3_recvfrom`, `c3_sock_timeout`, `c3_sock_nonblock`, `c3_shutdown`, `c3_sock_close`,
-`c3_resolve`, and `net_info()` from `include/netinfo.h`. Every function returns 0 or a count, or a negative
+`c3_resolve`, and `net_info()` from `sdk/include/netinfo.h`. Every function returns 0 or a count, or a negative
 Linux errno. Addresses are in network byte order, ports in host order.
 
 The header has two implementations with the same behaviour, so app code does not care how it is run:
@@ -155,7 +155,7 @@ The header has two implementations with the same behaviour, so app code does not
 | App is | Implementation | Built on |
 |---|---|---|
 | a kernel task | `net/netapi.c` | lwIP's socket calls |
-| a process of its own | `user/lib/net.c` (part of `libc3.a`) | the socket system calls below |
+| a process of its own | `sdk/user/lib/net.c` (part of `libc3.a`) | the socket system calls below |
 
 `meokit::net` calls only this header, which is why the same Rust source works in both worlds.
 
@@ -179,7 +179,7 @@ Linux works without changes.
 | 206, 207 | `sendto`, `recvfrom` | `send`/`recv` are these with a null address; `MSG_PEEK`, `MSG_DONTWAIT`, `MSG_WAITALL`, `MSG_NOSIGNAL` |
 | 208, 209 | `setsockopt`, `getsockopt` | for `AF_INET`: `SO_REUSEADDR`, `SO_TYPE`, `SO_ERROR`, `SO_BROADCAST`, `SO_RCVBUF`, `SO_KEEPALIVE`, `SO_RCVTIMEO`, `SO_SNDTIMEO`, `TCP_NODELAY`, `IP_TOS`, `IP_TTL`; `IP_RECVERR` is taken and does nothing (lwIP passes no ICMP errors on; glibc's resolver sets it); unknown: `-ENOPROTOOPT` |
 | 210 | `shutdown` | |
-| 0x1070 | `net_info(index, struct net_info *out)` | MeoOS call: interface status (`include/netinfo.h`); `-ENODEV` past the last one |
+| 0x1070 | `net_info(index, struct net_info *out)` | MeoOS call: interface status (`sdk/include/netinfo.h`); `-ENODEV` past the last one |
 | 0x1071 | `net_resolve(const char *host, uint32_t *ipv4)` | MeoOS call: the kernel's resolver; 0 or `-ENOENT` |
 
 All of them need the network permission (`PERM_NETWORK`, `include/perm.h`): a sandboxed app without it gets

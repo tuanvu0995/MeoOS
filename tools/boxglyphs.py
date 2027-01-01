@@ -5,7 +5,7 @@
 These are not taken from the font: a line must reach the edge of its cell at exactly the pixels where the
 line of the next cell starts, or frames drawn with them show gaps. Everything is laid out around the centre of
 the cell (w // 2, h // 2). A light line is LIGHT pixels thick, a heavy one twice that, a double line is two
-light strokes with a light gap between them. Used by tools/genfont.py; needs only the standard library.
+light strokes with a light gap between them. Used by sdk/tools/genfont.py; needs only the standard library.
 """
 import math
 

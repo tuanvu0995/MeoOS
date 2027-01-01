@@ -1,6 +1,6 @@
 // Host test wrapper for how sizes are written (run by tools/test-input.sh).
 extern crate alloc;
-#[path = "../rust/meokit/src/size.rs"]
+#[path = "../sdk/rust/meokit/src/size.rs"]
 mod size;
 use size::short;
 

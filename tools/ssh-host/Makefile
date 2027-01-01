@@ -7,22 +7,22 @@ BUILD ?= build
 CC    ?= cc
 # The OS's include/ is searched after the computer's own headers (-idirafter): it has headers with system names
 # (include/poll.h) that must not replace them here. $(1) is the way back to this directory.
-INC    = -I$(1)include -idirafter $(1)$(ROOT)/include -I$(1)$(ROOT)/third_party/monocypher
+INC    = -I$(1)include -idirafter $(1)$(ROOT)/include -I$(1)$(ROOT)/sdk/third_party/monocypher
 CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -fno-omit-frame-pointer \
           $(call INC,)
-LIB   := $(wildcard $(ROOT)/lib/ssh/*.c) $(ROOT)/lib/sha256.c \
-         $(ROOT)/third_party/monocypher/monocypher.c $(ROOT)/third_party/monocypher/monocypher-ed25519.c port.c
+LIB   := $(wildcard $(ROOT)/lib/ssh/*.c) $(ROOT)/sdk/lib/sha256.c \
+         $(ROOT)/sdk/third_party/monocypher/monocypher.c $(ROOT)/sdk/third_party/monocypher/monocypher-ed25519.c port.c
 
 all: $(BUILD)/client $(BUILD)/server $(BUILD)/rclient
-$(BUILD)/%: %.c $(LIB) $(ROOT)/include/ssh.h
+$(BUILD)/%: %.c $(LIB) $(ROOT)/sdk/include/ssh.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@
-# The Rust client (rust/meokit/src/ssh.rs, rust/c3apps/src/apps/ssh.rs) on a host stand-in for the system: one rustc run, no
+# The Rust client (sdk/rust/meokit/src/ssh.rs, rust/c3apps/src/apps/ssh.rs) on a host stand-in for the system: one rustc run, no
 # cargo, no dependencies. The library is built once more without the sanitizers, as a plain archive.
 RUSTC ?= rustc
 PLAIN := -O1 -g -Wall -Wextra -Wno-unused-parameter
-RUST_SRC := rust/main.rs $(ROOT)/rust/meokit/src/ssh.rs $(ROOT)/rust/c3apps/src/apps/ssh.rs
-$(BUILD)/libssh_host.a: $(LIB) layout.c $(ROOT)/include/ssh.h
+RUST_SRC := rust/main.rs $(ROOT)/sdk/rust/meokit/src/ssh.rs $(ROOT)/rust/c3apps/src/apps/ssh.rs
+$(BUILD)/libssh_host.a: $(LIB) layout.c $(ROOT)/sdk/include/ssh.h
 	@mkdir -p $(BUILD)/obj
 	cd $(BUILD)/obj && $(CC) $(PLAIN) $(call INC,../../) -c $(patsubst %,../../%,$(LIB) layout.c)
 	rm -f $@ && ar rcs $@ $(BUILD)/obj/*.o

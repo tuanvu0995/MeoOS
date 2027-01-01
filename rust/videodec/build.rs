@@ -99,7 +99,7 @@ fn main() {
     let target = env::var("TARGET").unwrap();
     let arm = target.starts_with("aarch64");
     println!("cargo:rerun-if-env-changed=VIDEODEC_CC");
-    for path in ["build.rs", "src/glue.c", "src/setjmp.S", "src/setjmp_x86_64.S", "freestanding", "../../include/c3thread.h"] {
+    for path in ["build.rs", "src/glue.c", "src/setjmp.S", "src/setjmp_x86_64.S", "freestanding", "../../sdk/include/c3thread.h"] {
         println!("cargo:rerun-if-changed={path}");
     }
 

@@ -7,5 +7,5 @@ description = "What every helper program of thumbs needs in MeoOS: its standard 
 [dependencies]
 archive = { path = "../archive" }
 c3pixel = { path = "../c3pixel" }
-meokit = { path = "../meokit" }
+meokit = { path = "../../sdk/rust/meokit" }
 thumbs = { path = "../thumbs" }

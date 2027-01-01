@@ -48,7 +48,7 @@ All of it is part of the display server (`gui/session.c`, hooked into `gui/compo
   user is asked only if one stays open ([lifecycle.md](lifecycle.md)); `session logout` does not ask.
   Every window gets a close request; whatever is still open after 1.5 s is ended, the whole clipboard and
   the notification history are wiped, and the login screen returns with that user preselected.
-* Colors come from the `UI_LIGHT_*` / `UI_DARK_*` palettes in `include/uitheme.h` and follow `ui.dark` and
+* Colors come from the `UI_LIGHT_*` / `UI_DARK_*` palettes in `sdk/include/uitheme.h` and follow `ui.dark` and
   `ui.accent`; sizes are the `UI_LOGIN_*` values there.
 
 ### Ringing alarms
@@ -420,8 +420,8 @@ that needs an administrator's consent (above). The call behind
 
 ### System calls for apps (processes)
 
-Apps are processes and reach the session only through these calls (`include/session_syscall.h`, handlers in
-`kernel/session_sys.c`, wrappers with the kernel's names in `user/lib/session.c`). The block 0x10C0-0x10CF
+Apps are processes and reach the session only through these calls (`sdk/include/session_syscall.h`, handlers in
+`kernel/session_sys.c`, wrappers with the kernel's names in `sdk/user/lib/session.c`). The block 0x10C0-0x10CF
 belongs to the session. **No call signs in or unlocks.**
 
 | Number | Call | Who may | Result |
@@ -439,7 +439,7 @@ caller may not ask). `session_uid()`, `session_user()`, `session_login()` and `s
 exist for processes.
 
 **Lock count and `WIN_EV_SESSION`.** When the screen locks or unlocks, every window gets one
-`WIN_EV_SESSION` event (`include/win.h`): `key` is the new state, every other field 0. It is the only event
+`WIN_EV_SESSION` event (`sdk/include/win.h`): `key` is the new state, every other field 0. It is the only event
 queued while the session is not active, it is not sent at log out, and it is a hint: a full queue drops it.
 What cannot be missed is the count: `session_lock_count()` goes up by one at every lock. **An app that holds
 secrets remembers the count and compares it after every wake-up; when it has changed, it wipes them.**
@@ -488,7 +488,7 @@ one of the changes or get the same uid.
 ### Account pictures
 
 An account's picture is a number: 0, the default, is the first letter of its name on a color (pink or blue,
-in turn by uid); 1 to `AVATAR_COUNT` (`include/avatar.h`) is a built-in picture: cat, paw, fish, yarn, moon,
+in turn by uid); 1 to `AVATAR_COUNT` (`sdk/include/avatar.h`) is a built-in picture: cat, paw, fish, yarn, moon,
 hills, leaf, flower, cup, planet; the number after them is an image of one's own. The login and lock screens show it at 48 px, the Users page of System
 Settings at 48 and 16 px. The first-start screen shows the system's logo.
 
@@ -504,8 +504,8 @@ Settings at 48 and 16 px. The first-start screen shows the system's logo.
   folders, devices and files that do not decode are refused. The login and lock screens draw the stored
   pixels only; no image file is decoded by them, the display server or the kernel. There is no image chooser
   on the login screen.
-* **The built-in pictures** are generated: `tools/genavatars.py` (needs Pillow) turns
-  `gui/avatars/<name>-48.png` and `-16.png` into `lib/avatars.c`; commit both.
+* **The built-in pictures** are generated: `sdk/tools/genavatars.py` (needs Pillow) turns
+  `sdk/gui/avatars/<name>-48.png` and `-16.png` into `sdk/lib/avatars.c`; commit both.
 
 ### Home folders
 

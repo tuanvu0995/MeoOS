@@ -1,6 +1,6 @@
 // Host test wrapper for the names of temporary files (run by tools/test-input.sh).
 extern crate alloc;
-#[path = "../rust/meokit/src/partname.rs"]
+#[path = "../sdk/rust/meokit/src/partname.rs"]
 mod partname;
 use partname::part_name;
 

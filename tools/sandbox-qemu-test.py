@@ -623,6 +623,7 @@ try:
     if made.returncode:
         sys.exit("sandbox: cannot build the senfs tool\n" + (made.stdout + made.stderr)[-2000:])
     sys.path.insert(0, os.path.join(root, "tools"))
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sdk', 'tools'))   # the SDK's tools
     import c3pkg
     senfs = os.path.join(senfs_dir, "senfs")
     disk = os.path.join(build, "disk-jit.img")

@@ -5,7 +5,7 @@
 #include "restrict.h"
 #include "sandbox.h"               /* the numbers of the sandbox calls; no kernel types */
 #include "share.h"                 /* the numbers of the sharing calls; no kernel types */
-#include "../audio/dsp_core.h"      /* the OSS request numbers; a header only, also in a build without AUDIO=1 */
+#include "dsp_core.h"      /* the OSS request numbers; a header only, also in a build without AUDIO=1 */
 
 #define FIONBIO     0x5421
 #define TIOCGWINSZ  0x5413

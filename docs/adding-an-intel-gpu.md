@@ -36,7 +36,7 @@ include HDMI sound unless built with `IGD_AUDIO=`.
 
 ```mermaid
 flowchart TD
-    mesa["Mesa ANV + libdrm (tools/libdrm)"] --> core["/dev/gpu0 core (proc/gpu*.c): any GPU"]
+    mesa["Mesa ANV + libdrm (sdk/tools/libdrm)"] --> core["/dev/gpu0 core (proc/gpu*.c): any GPU"]
     core --> render["render.c, context.c, execbuf.c, query.c, ppgtt.c"]
     render --> guard["render_guard.c, turns.c, igd_guard*.c: deadline, memory per program"]
     guard --> engine["execlists.c, lrc.c"]
@@ -190,7 +190,7 @@ included): it holds old contents of RAM. Send what `ggtt_check` prints.
 - No firmware blobs (DMC, GuC, HuC). A chip that cannot work without one needs a discussion first.
 - Mesa is MIT.
 - MeoOS is AGPL-3.0-or-later. Some files are also published under MIT by the App SDK, among them
-  `include/gpu_abi.h` and `tools/libdrm/` ([licensing.md](licensing.md)). Add no licence headers of your
+  `sdk/include/gpu_abi.h` and `sdk/tools/libdrm/` ([licensing.md](licensing.md)). Add no licence headers of your
   own; the contribution terms are in [CONTRIBUTING.md](../CONTRIBUTING.md#licence).
 
 ## Wanted chips

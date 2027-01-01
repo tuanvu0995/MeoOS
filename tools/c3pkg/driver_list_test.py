@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Driver lists on the host: what tools/c3repo.py writes and lib/driver_list.c accepts and refuses.
+"""Driver lists on the host: what tools/c3repo.py writes and sdk/lib/driver_list.c accepts and refuses.
 
     driver_list_test.py <the program built from driver_list_test.c>"""
 import calendar, datetime, os, random, subprocess, sys, tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import c3repo  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'sdk', 'tools'))   # the SDK's tools
 import c3sign  # noqa: E402
 
 PROG = sys.argv[1]

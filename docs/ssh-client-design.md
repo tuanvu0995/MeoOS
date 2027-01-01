@@ -14,19 +14,19 @@ session, shell and terminal code, so nothing else could use it.
 ## 2. Decisions
 
 * **A library, three users.** The encrypted connection becomes a library, `lib/ssh/` with the one public
-  header `include/ssh.h`. The SSH client, the SSH server and the SDK's agent each sit on top of it and do not
+  header `sdk/include/ssh.h`. The SSH client, the SSH server and the SDK's agent each sit on top of it and do not
   depend on each other. The library has no reference to the shell, terminals, accounts, the password check or
   files: those reach it through callbacks.
 * **One algorithm set, unchanged:** `curve25519-sha256` (also under its `@libssh.org` name), host key
   `ssh-ed25519`, `chacha20-poly1305@openssh.com` (cipher and MAC in one), user keys `ssh-ed25519`, no
   compression. OpenSSH strict KEX is **required** from the peer in both roles. No fallback exists.
   Primitives in the tree: Monocypher (X25519, ChaCha20, Poly1305, Ed25519 with SHA-512) in
-  `third_party/monocypher/`, SHA-256 / HMAC / PBKDF2 in `lib/sha256.c`, the generator in `lib/random.c`.
+  `sdk/third_party/monocypher/`, SHA-256 / HMAC / PBKDF2 in `sdk/lib/sha256.c`, the generator in `lib/random.c`.
   There is no AES, RSA, ECDSA or bcrypt.
 * **Languages: the library is C, the client is Rust.** The library is code shared with the kernel's SSH
   server and with other listeners; rule 8 keeps shared code in C, and it must exist once, reviewed once. The
   client is an app, and apps are Rust: `rust/c3apps/src/apps/ssh.rs`, on a thin binding to the library,
-  `rust/meokit/src/ssh.rs`, which is the only place where Rust touches the C structures. (The first version
+  `sdk/rust/meokit/src/ssh.rs`, which is the only place where Rust touches the C structures. (The first version
   of the client was a C file, `net/ssh_client.c`; it was replaced before it was ever built.)
 * **Where the client runs.** It is a program of its own, `ssh` (and `ssh-keygen`), a process like the other
   apps (`rust/c3apps/src/bin/`), started by the shell in whatever terminal the shell runs in: the serial
@@ -50,7 +50,7 @@ lib/ssh/keys.c        key, known_hosts, key file text formats base64 and key lin
 lib/ssh/lockout.c     per-address lockout table               generalised from sshd_auth.c (one table per listener)
 ```
 
-The full interface with its comments is `include/ssh.h`. In short:
+The full interface with its comments is `sdk/include/ssh.h`. In short:
 
 | Layer | Functions | Notes |
 |---|---|---|
@@ -88,19 +88,19 @@ New in the library:
   is disconnected), stdout and stderr, EOF, close, exit status, requests as callbacks.
 * **Keep-alive** for dead peer detection (`ssh_conn_alive`).
 
-**The Rust binding** (`rust/meokit/src/ssh.rs`) covers the client side only: `Session` owns the library's
+**The Rust binding** (`sdk/rust/meokit/src/ssh.rs`) covers the client side only: `Session` owns the library's
 structures on the heap (they must not move), exposes handshake with a host key callback, the three login
 methods, one session channel with requests, writes and a data callback, keep-alive and the exit status, and
 erases keys and buffers when dropped; `Secret` carries passwords and private keys and erases itself;
 `parse_private_key`, `new_private_key`, `known_hosts_check`, `known_hosts_line`, `fingerprint`,
 `public_key_line` wrap the key helpers. It mirrors the C structures by hand, so drift is guarded against
-twice. In every build, `include/ssh.h` and the binding assert the same structure sizes. In
+twice. In every build, `sdk/include/ssh.h` and the binding assert the same structure sizes. In
 `tools/ssh-host/run.py`, `rclient layout` compares sizes and offsets with the C compiler's
 (`tools/ssh-host/layout.c`), and `tools/ssh-host/check-binding.py` compares the declared functions and
-constants with `include/ssh.h`. The SDK's agent needs the server side and keeps its own binding next to
+constants with `sdk/include/ssh.h`. The SDK's agent needs the server side and keeps its own binding next to
 its code for now; the two can become one module here once both exist.
 
-What the SDK agent links: `lib/ssh/*.c`, Monocypher, `lib/sha256.c` and five `ssh_port_*` functions. For a
+What the SDK agent links: `lib/ssh/*.c`, Monocypher, `sdk/lib/sha256.c` and five `ssh_port_*` functions. For a
 process that is one archive, **`$(BUILD)/user/libssh.a`** (`user/libssh.mk`, with the port functions of
 `user/ssh/ssh_port.c`), which the Rust programs already have on their link line in front of `libc3.a`; the
 `ssh` program is its first user. It needs nothing from `net/sshd*`. A server built on the library is: accept a socket, fill a `struct ssh_transport`
@@ -164,10 +164,10 @@ known_hosts entries; servers that only offer RSA or ECDSA host keys cannot be re
 
 | File | Content |
 |---|---|
-| `include/ssh.h`, `lib/ssh/*.c` | the library |
+| `sdk/include/ssh.h`, `lib/ssh/*.c` | the library |
 | `net/ssh_port.c` | the five port functions for code in the kernel image (lwIP, `ticks`, `random_bytes`) |
 | `user/ssh/ssh_port.c`, `user/libssh.mk` | the port functions for a process, and the rule for `libssh.a` |
-| `rust/meokit/src/ssh.rs` | the Rust binding to the library (client side) |
+| `sdk/rust/meokit/src/ssh.rs` | the Rust binding to the library (client side) |
 | `rust/c3apps/src/apps/ssh.rs` | `ssh`, `ssh-keygen`, and the `Os` trait |
 | `rust/c3apps/src/bin/ssh.rs`, `ssh-keygen.rs` | the two programs: `main` with the exit status |
 | `rust/c3apps/src/apps/ssh_proc.rs` | `Os` for a process |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QEMU test of the capture permission and of what a capture must never show (include/win.h, "Capture").
+"""QEMU test of the capture permission and of what a capture must never show (sdk/include/win.h, "Capture").
 
 usage: tools/capture-qemu-test.py [build directory] [--venus]     (default: build-arm64)
 
@@ -21,6 +21,7 @@ import hostsdk  # noqa: F401  (SDKROOT on macOS)
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(root, "tools"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sdk', 'tools'))   # the SDK's tools
 import c3pkg  # noqa: E402
 
 venus = "--venus" in sys.argv

@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.path.insert(0, HERE)
 import guiperf as gp  # noqa: E402
 import package as pk  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'sdk', 'tools'))   # the SDK's tools
 import c3pkg  # noqa: E402
 
 SENFS = os.path.join(ROOT, "senfs", "build", "senfs")

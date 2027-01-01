@@ -151,7 +151,7 @@ as cross-checks, copy nothing without a licence review.
 | Interrupt handler structured so that render (GT) branches fit under the same master register | done: `igd_irq()` has one branch per bit of the master register, with the pending check and master re-enable shared. Until a GT branch exists a pending GT bit is unexpected: it switches the interrupts off, and `igd_irq_quiesce()` disables the GT sources; the render driver enables its own afterwards |
 | Forcewake and power wells handled in one place | not touched yet (display registers need no forcewake `[U]`). The render driver adds this; the 2D code must go through it once it exists |
 | Scan-out buffers not assumed private to the driver | **not yet**: flip buffers are allocated inside `igd_attach()`. For WSI they must become shareable buffer objects that the compositor or an app can render into (or `present()` stays a copy, see section 6) |
-| Display interface stable for apps that render themselves | `include/display.h` has no app-buffer path today; adding one is a compositor design step in step 6, not a driver change |
+| Display interface stable for apps that render themselves | `sdk/include/display.h` has no app-buffer path today; adding one is a compositor design step in step 6, not a driver change |
 | No dependence on the firmware's GTT contents beyond the framebuffer | holds: only the entries of the firmware framebuffer are kept |
 
 ## 6. How apps and games use it
@@ -291,7 +291,7 @@ interface (section 4 for Intel; the same list for any later card) must offer:
 - no per-frame copy anywhere on the path.
 
 Two rows of section 5 are the open points today: scan-out buffers are private to the driver, and
-`include/display.h` has only `present()`, which copies from the compositor's back buffer. That copy is right
+`sdk/include/display.h` has only `present()`, which copies from the compositor's back buffer. That copy is right
 for the 2D desktop and wrong for a game. The planned extension, part of step 6, is a second path that hands
 the driver a shareable buffer object plus a fence and flips it; `present()` stays as it is. Nothing in the
 2D driver may assume that every visible frame passed through `present()`.
