@@ -167,7 +167,10 @@
                                        20 = win_buffer_add, 21 = win_back (arg: struct c3_surface *out): generation,
                                        22 = win_flip (arg: generation, arg2: const struct win_rect *): the serial,
                                        23 = win_buffer_drop, 24 = win_frame_taken (arg: serial, arg2: longest wait, us): 1 or 0,
-                                       25 = win_set_pointer_lock (arg: on) */
+                                       25 = win_set_pointer_lock (arg: on),
+                                       26 = win_gpu_attach (arg: const struct win_gpu_buffer *): the slot,
+                                       27 = win_gpu_present (arg: const struct win_gpu_frame *): the serial,
+                                       28 = win_gpu_detach (arg: slot, -1: all) */
 #define C3_win_create_ex    0x101F  /* (const struct win_opts *opts, struct c3_surface *out): window id; -EINVAL for a
                                        size outside WIN_OPTS_MIN..WIN_OPTS_MAX, an unknown flag or option */
 #define C3_clip_has         0x100C  /* (): 1 there is text to paste, 0 none, or -EACCES (not the focused app); no

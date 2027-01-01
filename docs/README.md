@@ -66,7 +66,8 @@ That history is not part of the public repository.
 | [wireless-design.md](wireless-design.md) | you plan or add Wi-Fi or Bluetooth support |
 | [virtio-gpu.md](virtio-gpu.md) | you work on the virtio-gpu driver or want Vulkan in a QEMU guest on a Mac |
 | [gpu-device.md](gpu-device.md) | you work on the GPU device for programs (`/dev/gpu0`, Vulkan through Mesa) |
-| [gpu-compositor.md](gpu-compositor.md) | you work on composing the windows on the GPU (mostly planned) |
+| [gpu-compositor.md](gpu-compositor.md) | you work on composing the windows on the GPU |
+| [gpu-window-buffers.md](gpu-window-buffers.md) | a program draws with the GPU and its window should show the buffer without a copy |
 | [arm64-qemu.md](arm64-qemu.md) | you need details of the ARM64 port and the QEMU `virt` machine |
 | [amd64-qemu.md](amd64-qemu.md) | you build or run the amd64 port (QEMU `q35` PC), or need its limits |
 | [pc-boot.md](pc-boot.md) | you work on booting a real PC: the UEFI stage, the boot stick, the early log and SSH on it (partly verified, on one PC) |

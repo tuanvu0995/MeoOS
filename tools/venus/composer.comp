@@ -8,12 +8,14 @@ struct Layer {
     ivec4 place;    // x, y, w, h on the screen
     ivec4 clip;     // x0, y0, x1, y1
     uvec4 source;   // first word in 'pixels', stride, width, height; stride 0: a plain colour
-    uvec4 look;     // colour, opacity, compose_layer.flags, -
+    uvec4 look;     // colour, opacity, compose_layer.flags, which buffer: 0 'pixels', else program[look.w - 1]
 };
 
 layout(std430, binding = 0) readonly buffer Sources { uint pixels[]; };
 layout(std430, binding = 1) readonly buffer Layers { Layer layers[]; };
 layout(std430, binding = 2) writeonly buffer Screen { uint screen[]; };
+// Buffers that programs drew with the GPU, read where they are (GPU_SOURCES of composer.c)
+layout(std430, binding = 3) readonly buffer Program { uint pixels[]; } program[8];
 
 layout(push_constant) uniform Push {
     ivec4 area;     // x0, y0, x1, y1
@@ -23,7 +25,19 @@ layout(push_constant) uniform Push {
 
 uint fetch(Layer l, uint x, uint y)
 {
-    return pixels[l.source.x + y * l.source.y + x];
+    uint at = l.source.x + y * l.source.y + x;
+    // constant indices only: no feature of the device is needed to choose
+    switch (l.look.w) {
+    case 1u: return program[0].pixels[at];
+    case 2u: return program[1].pixels[at];
+    case 3u: return program[2].pixels[at];
+    case 4u: return program[3].pixels[at];
+    case 5u: return program[4].pixels[at];
+    case 6u: return program[5].pixels[at];
+    case 7u: return program[6].pixels[at];
+    case 8u: return program[7].pixels[at];
+    default: return pixels[at];
+    }
 }
 
 // Bilinear, in 1/256 of a source pixel, sampled at the middle of the screen pixel; at scale 1 it is the pixel

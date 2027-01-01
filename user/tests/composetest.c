@@ -2,7 +2,8 @@
  *
  * A composer that draws with the CPU (docs/gpu-compositor.md): it tries /dev/compose, the buffers, the lock
  * screen and what happens when a composer goes wrong, without Vulkan. Run by root, on a virtio-gpu with Venus
- * (its output buffers are buffers of /dev/gpu0).
+ * (its output buffers are buffers of /dev/gpu0), or on the test driver tests/kmod/fakegpu/share.c, whose buffers can
+ * be shared: then it reads the GPU buffers of other programs where they are, as the real composer does.
  *   composetest run <s>     composes for s seconds, then ends
  *   composetest die         takes a frame and ends without answering
  *   composetest crash       opens /dev/compose, composes a frame and faults
@@ -20,6 +21,7 @@
 #include "c3sys.h"
 #include "compose_abi.h"
 #include "gpu_abi.h"
+#include "../../tests/kmod/fakegpu/fakegpu.h"
 
 enum { NR_execve = 221, NR_openat = 56, NR_ioctl = 29, NR_mmap = 222, NR_munmap = 215, NR_nanosleep = 101, NR_clock_gettime = 113,
        NR_close = 57, NR_madvise = 233, NR_clone = 220, NR_wait4 = 260, NR_exit_group = 94 };
@@ -43,10 +45,17 @@ static int64_t seconds(void)
 }
 
 struct output { uint32_t handle, *px; };
+static bool fake;               /* the driver is fakegpu */
 
 static struct output output_new(long gpu, uint64_t bytes)
 {
     struct output o = { 0, NULL };
+    if (fake) {
+        struct fakegpu_new n = { .pages = (uint32_t)((bytes + 4095) / 4096) };
+        long at = ioc(gpu, FAKEGPU_NEW, &n) ? -1 : map(gpu, n.pages * 4096ul, 3, n.offset);
+        if (at > 0) { o.handle = n.handle; o.px = (uint32_t *)at; }
+        return o;
+    }
     struct drm_virtgpu_resource_create_blob c = { .blob_mem = VIRTGPU_BLOB_MEM_HOST3D,
                                                   .blob_flags = VIRTGPU_BLOB_FLAG_USE_MAPPABLE,
                                                   .size = (bytes + 16383) & ~16383ull };
@@ -63,6 +72,7 @@ static struct output output_new(long gpu, uint64_t bytes)
 /* Buffer 1 as the composer sees it: the uploads from the mapping, then what the frame copies from window
  * buffers (buffers 2 and up), mapped as long as their generation lasts */
 static struct { long at; uint32_t generation, bytes; } windows[COMPOSE_WINDOWS_MAX];
+static int windows_mapped;              /* so far: tools/gpu-window-test.py looks for the lines about it */
 
 static void mirror(long fd, const struct compose_frame *f, const uint32_t *mapped, uint32_t *own)
 {
@@ -74,7 +84,8 @@ static void mirror(long fd, const struct compose_frame *f, const uint32_t *mappe
     }
     for (int i = 0; i < COMPOSE_WINDOWS_MAX; i++)
         if (windows[i].at && windows[i].generation != f->window_generation[i]) {
-            SC2(NR_munmap, windows[i].at, windows[i].bytes);
+            long r = SC2(NR_munmap, windows[i].at, windows[i].bytes);
+            if (r) printf("composetest: a window buffer stays mapped (%ld)\n", r);
             windows[i].at = 0;
         }
     for (uint32_t k = 0; k < f->ncopy && k < COMPOSE_COPY_MAX; k++) {
@@ -84,6 +95,7 @@ static void mirror(long fd, const struct compose_frame *f, const uint32_t *mappe
         if (!windows[b].at) {
             long at = map(fd, c->bytes, 1, COMPOSE_WINDOW_OFFSET(c->buffer, c->generation));
             if (at <= 0) continue;
+            if (++windows_mapped % 50 == 0) printf("composetest: %d window buffers mapped\n", windows_mapped);
             windows[b].at = at;
             windows[b].generation = c->generation;
             windows[b].bytes = c->bytes;
@@ -98,8 +110,41 @@ static void mirror(long fd, const struct compose_frame *f, const uint32_t *mappe
     }
 }
 
+/* The programs' GPU buffers of the frame, mapped read-only through the descriptor the kernel hands out */
+static struct { uint32_t id; long at; uint64_t bytes; } programs[COMPOSE_GPU_MAX];
+
+static void programs_sweep(const struct compose_frame *f)
+{
+    for (int i = 0; i < COMPOSE_GPU_MAX; i++) {
+        bool live = false;
+        for (uint32_t k = 0; k < f->ngpu; k++) live |= f->gpu[k].id == programs[i].id;
+        if (programs[i].id && !live) { SC2(NR_munmap, programs[i].at, programs[i].bytes); programs[i].id = 0; }
+    }
+}
+
+static const uint32_t *program(long fd, const struct compose_frame *f, uint32_t id)
+{
+    for (uint32_t k = 0; k < f->ngpu; k++) {
+        if (f->gpu[k].id != id) continue;
+        int i = 0;
+        while (i < COMPOSE_GPU_MAX && programs[i].id != id) i++;
+        if (i == COMPOSE_GPU_MAX) {
+            long buffer = SC3(NR_ioctl, fd, COMPOSE_BUFFER, id);
+            long at = buffer < 0 ? -1 : map(buffer, f->gpu[k].bytes, 1, 0);
+            if (buffer >= 0) SC1(NR_close, buffer);
+            for (i = 0; i < COMPOSE_GPU_MAX && programs[i].id; ) i++;
+            if (at <= 0 || i == COMPOSE_GPU_MAX) { SC3(NR_ioctl, fd, COMPOSE_REFUSE, id); return NULL; }
+            programs[i].id = id;
+            programs[i].at = at;
+            programs[i].bytes = f->gpu[k].bytes;
+        }
+        return (const uint32_t *)programs[i].at + f->gpu[k].offset / 4;
+    }
+    return NULL;
+}
+
 /* The layers, within one rectangle of the screen */
-static void compose(const struct compose_frame *f, const uint32_t *const *buffers, uint32_t *out,
+static void compose(long fd, const struct compose_frame *f, const uint32_t *const *buffers, uint32_t *out,
                     const int32_t *area)
 {
     for (uint32_t i = 0; i < f->nlayers && i < COMPOSE_LAYERS_MAX; i++) {
@@ -114,6 +159,7 @@ static void compose(const struct compose_frame *f, const uint32_t *const *buffer
         if (x1 > l->clip[2]) x1 = l->clip[2];
         if (y1 > l->clip[3]) y1 = l->clip[3];
         const uint32_t *src = l->buffer == 1 || (l->flags & COMPOSE_SCREEN) ? buffers[1] : NULL;
+        if (l->buffer >= COMPOSE_GPU_FIRST && !(src = program(fd, f, l->buffer))) continue;
         unsigned a = l->opacity > 255 ? 255 : l->opacity;
         for (int y = y0; y < y1; y++)
             for (int x = x0; x < x1; x++) {
@@ -217,7 +263,7 @@ int main(int argc, char **argv)
     if (gpu < 0) { printf("composetest: no GPU (%ld)\n", gpu); return 1; }
     struct drm_virtgpu_context_set_param param = { VIRTGPU_CONTEXT_PARAM_CAPSET_ID, VIRTGPU_CAPSET_VENUS };
     struct drm_virtgpu_context_init init = { 1, 0, (uintptr_t)&param };
-    if (ioc(gpu, DRM_IOCTL_VIRTGPU_CONTEXT_INIT, &init)) { puts("composetest: no context"); return 1; }
+    if (ioc(gpu, DRM_IOCTL_VIRTGPU_CONTEXT_INIT, &init)) fake = true;
     long fd = SC4(NR_openat, -100, "/dev/compose", 2, 0);
     if (fd < 0) { printf("composetest: cannot open /dev/compose: %ld\n", fd); return 1; }
 
@@ -233,7 +279,7 @@ int main(int argc, char **argv)
     bool slowed = false;
     for (;;) {
         if ((!strcmp(mode, "run") || !strcmp(mode, "slow") || !strncmp(mode, "anim", 4)) && seconds() >= end) break;
-        long r = ioc(fd, COMPOSE_WAIT, &f);
+        long r = ioc(fd, fake ? COMPOSE_WAIT_GPU : COMPOSE_WAIT, &f);
         if (r == -11) continue;                             /* nothing moved */
         if (r) { printf("composetest: WAIT: %ld after %u frames\n", r, frames); return 1; }
         uint64_t bytes = (uint64_t)f.width * f.height * 4;
@@ -249,6 +295,7 @@ int main(int argc, char **argv)
             generation = f.generation;
         }
         mirror(fd, &f, layer, (uint32_t *)buffers[1]);
+        if (fake) programs_sweep(&f);
         if (!out[0].px) {
             out[0] = output_new(gpu, bytes);
             out[1] = output_new(gpu, bytes);
@@ -268,11 +315,11 @@ int main(int argc, char **argv)
         if (!strcmp(mode, "animdie") && f.nlayers > 1) { puts("composetest: ending during a transition"); return 0; }
         if (!strcmp(mode, "animslow") && f.nlayers > 1 && !slowed) { puts("composetest: a slow transition"); slowed = true; nap(900); end = seconds() + 4; }
         const int32_t all[4] = { 0, 0, (int32_t)f.width, (int32_t)f.height };
-        if (frames < 2) compose(&f, buffers, out[which].px, all);
+        if (frames < 2) compose(fd, &f, buffers, out[which].px, all);
         else {
-            for (uint32_t i = 0; i < nbefore; i++) compose(&f, buffers, out[which].px, before[i]);
+            for (uint32_t i = 0; i < nbefore; i++) compose(fd, &f, buffers, out[which].px, before[i]);
             for (uint32_t i = 0; i < f.ndamage && i < COMPOSE_DAMAGE_MAX; i++)
-                compose(&f, buffers, out[which].px, f.damage[i]);
+                compose(fd, &f, buffers, out[which].px, f.damage[i]);
         }
         nbefore = f.ndamage < COMPOSE_DAMAGE_MAX ? f.ndamage : COMPOSE_DAMAGE_MAX;
         memcpy(before, f.damage, sizeof(before));

@@ -6,11 +6,22 @@
 #define COMPOSE_WAIT        0x4301u     /* ioctl(struct compose_frame *): sleep until a frame is wanted */
 #define COMPOSE_DONE        0x4302u     /* ioctl(const struct compose_done *): here it is */
 
+/* For a composer that can read the GPU buffers of other programs (layers with a buffer id of COMPOSE_GPU_FIRST and
+ * up). Its frames are struct compose_frame whole; COMPOSE_WAIT fills it up to 'ngpu'. */
+#define COMPOSE_WAIT_GPU    0x4303u     /* ioctl(struct compose_frame *): as COMPOSE_WAIT */
+#define COMPOSE_BUFFER      0x4304u     /* ioctl(id): a read-only dma-buf descriptor of a buffer in the last frame's
+                                         * list, or ENOENT: it is gone, and so is the frame that named it */
+#define COMPOSE_REFUSE      0x4305u     /* ioctl(id): the driver does not take it: no frame names it again */
+
 #define COMPOSE_DAMAGE_MAX  16
 #define COMPOSE_LAYERS_MAX  96
 #define COMPOSE_UPLOAD_MAX  32
 #define COMPOSE_COPY_MAX    32
 #define COMPOSE_WINDOWS_MAX 32          /* window buffers: ids 2 .. 2 + COMPOSE_WINDOWS_MAX - 1 */
+
+#define COMPOSE_GPU_MAX     32          /* GPU buffers at one time */
+#define COMPOSE_GPU_LAYERS  8           /* and those the layers of one frame name */
+#define COMPOSE_GPU_FIRST   0x10000u    /* their ids: never used for another buffer */
 
 #define COMPOSE_OPAQUE      255
 
@@ -44,6 +55,13 @@ struct compose_copy {
     int32_t  x, y, w, h;                    /* where in buffer 1 */
 };
 
+/* A GPU buffer that this frame or a later one reads. One that is no longer listed has to be let go. */
+struct compose_gpu {
+    uint32_t id, pad;
+    uint64_t bytes;                         /* of the whole buffer */
+    uint64_t offset;                        /* where the picture begins; a layer's src_x and src_y count from here */
+};
+
 struct compose_frame {
     uint32_t seq, width, height;            /* of the screen, and of the buffer to hand back (pitch width * 4) */
     uint32_t ndamage, nlayers;
@@ -57,6 +75,9 @@ struct compose_frame {
     struct compose_copy copy[COMPOSE_COPY_MAX];
     /* of every window buffer, 0: none. A mapping of another generation is stale: unmap it */
     uint32_t window_generation[COMPOSE_WINDOWS_MAX];
+    /* COMPOSE_WAIT_GPU only */
+    uint32_t ngpu, pad2;
+    struct compose_gpu gpu[COMPOSE_GPU_MAX];
 };
 
 struct compose_done {

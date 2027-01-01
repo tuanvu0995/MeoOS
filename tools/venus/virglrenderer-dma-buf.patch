@@ -1,0 +1,131 @@
+Lets programs of the guest share Vulkan memory on macOS: VK_EXT_external_memory_dma_buf, backed by the shm that the
+host pointer import uses. Applies to commit e7377ce of gitlab.freedesktop.org/miles.buckton/virglrenderer.
+virglrenderer is under the MIT licence, and so is this patch.
+
+diff --git a/src/venus/vkr_device.c b/src/venus/vkr_device.c
+index f196d87..c5f7be9 100644
+--- a/src/venus/vkr_device.c
++++ b/src/venus/vkr_device.c
+@@ -149,6 +149,12 @@ vkr_dispatch_vkCreateDevice(struct vn_dispatch_context *dispatch,
+       bool has_queue_family_foreign = false;
+       for (uint32_t i = 0; i < args->pCreateInfo->enabledExtensionCount; i++) {
+          const char *name = args->pCreateInfo->ppEnabledExtensionNames[i];
++         /* advertised to the guest without the host driver having them */
++         if ((!physical_dev->KHR_external_memory_fd &&
++              !strcmp(name, VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME)) ||
++             (!physical_dev->EXT_external_memory_dma_buf &&
++              !strcmp(name, VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME)))
++            continue;
+          if (!strcmp(name, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME))
+             has_external_memory_host = true;
+          else if (!strcmp(name, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME))
+diff --git a/src/venus/vkr_device_memory.c b/src/venus/vkr_device_memory.c
+index 162255e..688dd88 100644
+--- a/src/venus/vkr_device_memory.c
++++ b/src/venus/vkr_device_memory.c
+@@ -506,6 +506,8 @@ vkr_fix_import_info(struct vkr_context *ctx,
+       };
+       vkr_pnext_set_next(prev_of_res_info, &local_info->host_ptr);
+       alloc_info->allocationSize = shm->size;
++      /* a host pointer import takes no dedicated allocation */
++      vkr_sanitize_forced_import_info(alloc_info);
+       return true;
+    }
+    case VIRGL_RESOURCE_FD_INVALID: {
+diff --git a/src/venus/vkr_physical_device.c b/src/venus/vkr_physical_device.c
+index 7a2ab7e..7dcee48 100644
+--- a/src/venus/vkr_physical_device.c
++++ b/src/venus/vkr_physical_device.c
+@@ -519,6 +519,22 @@ vkr_physical_device_init_extensions(struct vkr_physical_device *physical_dev)
+       } else {
+          vkr_log("failed to inject VK_KHR_external_memory_fd");
+       }
++
++      /* The guest's Venus shares memory between its programs only where the
++       * renderer has VK_EXT_external_memory_dma_buf. The shm behind a host
++       * pointer import serves: its resource can be imported by another context.
++       * Neither extension is enabled on the host device (see vkr_device.c).
++       */
++      new_exts = realloc(exts, sizeof(*exts) * (advertised_count + 1));
++      if (new_exts) {
++         exts = new_exts;
++         strcpy(new_exts[advertised_count].extensionName,
++                VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME);
++         new_exts[advertised_count].specVersion = 1;
++         advertised_count++;
++      } else {
++         vkr_log("failed to inject VK_EXT_external_memory_dma_buf");
++      }
+    }
+ 
+    physical_dev->extensions = realloc(exts, sizeof(*exts) * advertised_count);
+@@ -923,6 +939,22 @@ vkr_dispatch_vkGetPhysicalDeviceFormatProperties2(
+                                           args->pFormatProperties);
+ }
+ 
++/* Is handle_type one of the guest's that a host pointer import stands in for? */
++static bool
++vkr_physical_device_emulates_dma_buf(const struct vkr_physical_device *physical_dev,
++                                     VkExternalMemoryHandleTypeFlagBits handle_type)
++{
++   return vkr_physical_device_should_use_host_memory_import(physical_dev) &&
++          handle_type == VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
++}
++
++static const VkExternalMemoryProperties vkr_shm_dma_buf_properties = {
++   .externalMemoryFeatures = VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT |
++                             VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT,
++   .exportFromImportedHandleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT,
++   .compatibleHandleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT,
++};
++
+ static void
+ vkr_dispatch_vkGetPhysicalDeviceImageFormatProperties2(
+    UNUSED struct vn_dispatch_context *dispatch,
+@@ -933,8 +965,32 @@ vkr_dispatch_vkGetPhysicalDeviceImageFormatProperties2(
+    struct vn_physical_device_proc_table *vk = &physical_dev->proc_table;
+ 
+    vn_replace_vkGetPhysicalDeviceImageFormatProperties2_args_handle(args);
++   const VkPhysicalDeviceExternalImageFormatInfo *external = vkr_find_struct(
++      args->pImageFormatInfo->pNext,
++      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO);
++   const bool emulated =
++      external &&
++      vkr_physical_device_emulates_dma_buf(physical_dev, external->handleType);
++   if (emulated) {
++      /* only linear images are known to work on imported host memory */
++      if (args->pImageFormatInfo->tiling != VK_IMAGE_TILING_LINEAR) {
++         args->ret = VK_ERROR_FORMAT_NOT_SUPPORTED;
++         return;
++      }
++      vkr_remove_struct(args->pImageFormatInfo,
++                        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO);
++   }
++
+    args->ret = vk->GetPhysicalDeviceImageFormatProperties2(
+       args->physicalDevice, args->pImageFormatInfo, args->pImageFormatProperties);
++
++   if (emulated && args->ret == VK_SUCCESS) {
++      VkExternalImageFormatProperties *props =
++         vkr_find_struct(args->pImageFormatProperties->pNext,
++                         VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES);
++      if (props)
++         props->externalMemoryProperties = vkr_shm_dma_buf_properties;
++   }
+ }
+ 
+ static void
+@@ -961,6 +1017,13 @@ vkr_dispatch_vkGetPhysicalDeviceExternalBufferProperties(
+    struct vn_physical_device_proc_table *vk = &physical_dev->proc_table;
+ 
+    vn_replace_vkGetPhysicalDeviceExternalBufferProperties_args_handle(args);
++   if (vkr_physical_device_emulates_dma_buf(physical_dev,
++                                            args->pExternalBufferInfo->handleType)) {
++      args->pExternalBufferProperties->externalMemoryProperties =
++         vkr_shm_dma_buf_properties;
++      return;
++   }
++
+    vk->GetPhysicalDeviceExternalBufferProperties(
+       args->physicalDevice, args->pExternalBufferInfo, args->pExternalBufferProperties);
+ }

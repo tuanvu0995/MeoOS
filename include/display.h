@@ -35,6 +35,14 @@ struct display_mode {
                                    Optional shortcut for simple callers; new code uses present(). */
 };
 
+/* A full-screen image in pages of memory: for flip_pages() */
+struct display_pages {
+    const void *(*page)(void *obj, uint64_t off);   /* the kernel address of the page at byte 'off', NULL: none */
+    void *obj;                  /* which buffer it is */
+    uint64_t bytes;             /* of the buffer */
+    int pitch;                  /* bytes per row, a multiple of 64 */
+};
+
 struct display {
     const char *name;
     uint32_t caps;
@@ -82,9 +90,25 @@ struct display {
      * screen has to be presented, as present()'s own memory has not seen what the buffer showed.
      * false: refused. */
     bool (*present_buffer)(const void *buffer, const struct display_rect *rects, int n);
-    /* Stop reading any buffer of present_buffer(). false: the device did not answer and may still read it, so
-     * it must never be freed. */
+    /* Stop reading any buffer of present_buffer() or flip_pages(). false: the device did not answer and may still
+     * read it, so it must never be freed. */
     bool (*release_buffer)(void);
+
+    /* Optional, else NULL (all three or none, with release_buffer()): present_buffer() for a full-screen image whose
+     * pages need not be contiguous, shown by a page flip and without a wait.
+     * flip_pages(): 1 accepted: the device reads it from the next vertical blank on, and the one before until then.
+     * 0 a flip is still pending: nothing was done, and wake() is called once when it is not. -1 refused, this buffer
+     * or any: copy instead. 'changed' is what differs from the image flipped to before; the driver may have to
+     * flush caches there.
+     * flip_done(): is the last accepted one on the screen, so that the one before is free to be drawn into? If not,
+     * wake() is called once when it is.
+     * The driver may keep a buffer mapped for the next time, by 'obj', at least three at once. forget_pages() ends
+     * that, for a buffer that is not on the screen. false: the device may still read it; its memory must never be
+     * freed. */
+    int  (*flip_pages)(const struct display_pages *image, const struct display_rect *changed, int n,
+                       void (*wake)(void));
+    bool (*flip_done)(void (*wake)(void));
+    bool (*forget_pages)(void *obj);
 
     /* Sleep until the next vertical blank or until timeout_ms has passed. Returns true for a vertical
      * blank. NULL (and no DISPLAY_CAP_VSYNC): the caller paces frames with its own timer. */

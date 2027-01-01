@@ -162,6 +162,10 @@ int win_buffer_drop(int id)
     return !r ? 0 : r == -C3_EBUSY ? WIN_BUF_BUSY : WIN_BUF_GONE;
 }
 
+int win_gpu_attach(int id, const struct win_gpu_buffer *b) { return (int)SC3(C3_win_ctl, id, 26, b); }
+int win_gpu_present(int id, const struct win_gpu_frame *f) { return (int)SC3(C3_win_ctl, id, 27, f); }
+int win_gpu_detach(int id, int slot) { return (int)SC3(C3_win_ctl, id, 28, slot); }
+
 int win_event_fd(void) { long r = SC0(C3_win_fd); return r < 0 ? -1 : (int)r; }
 
 int win_events_buffered(void)

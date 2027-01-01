@@ -60,11 +60,27 @@ static void *bo_page(struct gpu_bo *bo, uint64_t off, enum gpu_cache *cache)
     return (uint8_t *)((struct virtio_bo *)bo)->blob.ptr + off;
 }
 
+/* The renderer lets a context use the buffers attached to it. The one that made the buffer stays attached. */
+static int bo_import(void *priv, struct gpu_bo *bo)
+{
+    const struct virtio_file *v = priv;
+    const struct virtio_bo *b = (const struct virtio_bo *)bo;
+    if (v == b->file) return 0;
+    return v->ctx ? (int)error(vgpu_blob_share(v->ctx, &b->blob, true)) : -C3_EINVAL;
+}
+
+static void bo_close(void *priv, struct gpu_bo *bo)
+{
+    const struct virtio_file *v = priv;
+    const struct virtio_bo *b = (const struct virtio_bo *)bo;
+    if (v != b->file && v->ctx) vgpu_blob_share(v->ctx, &b->blob, false);
+}
+
 static long get_cap(void *priv, uint64_t capability, uint64_t *value)
 {
-    if (capability != DRM_CAP_PRIME && capability != DRM_CAP_SYNCOBJ && capability != DRM_CAP_SYNCOBJ_TIMELINE)
+    if (capability != DRM_CAP_SYNCOBJ && capability != DRM_CAP_SYNCOBJ_TIMELINE)
         return -C3_EINVAL;
-    *value = 0;                 /* none of the three yet: Venus then simulates syncobjs over sync files */
+    *value = 0;                 /* neither yet: Venus then simulates syncobjs over sync files */
     return 0;
 }
 
@@ -244,8 +260,9 @@ static long ioctl(struct gpu_file *f, void *priv, unsigned nr, void *arg, struct
 }
 
 static const struct gpu_driver driver = {
-    .name = "virtio_gpu", .major = 0, .ready = ready, .open = open, .close = close,
+    .name = "virtio_gpu", .major = 0, .features = GPU_FEATURE_PRIME, .ready = ready, .open = open, .close = close,
     .get_cap = get_cap, .ioctl = ioctl, .bo_free = bo_free, .bo_page = bo_page,
+    .bo_import = bo_import, .bo_close = bo_close,
 };
 
 void gpu_virtio_init(void) { gpu_register(&driver); }

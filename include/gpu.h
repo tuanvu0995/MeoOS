@@ -9,6 +9,7 @@
 struct proc;
 struct gpu_file;                        /* one open() of the device */
 struct gpu_fence;                       /* one submission's end */
+struct gpu_sync;                        /* a sync file: a set of fences */
 
 /* How the CPU caches the pages of a buffer in a program's mapping of it */
 enum gpu_cache {
@@ -63,6 +64,11 @@ struct gpu_driver {
      * same for every page of a buffer and for the buffer's whole life: a mapping is refused otherwise. With
      * GPU_FEATURE_PRIME a handle of one file can name a buffer that another file's ioctls made. */
     void *(*bo_page)(struct gpu_bo *bo, uint64_t off, enum gpu_cache *cache);
+    /* Optional, else NULL (both or neither), for a device that is told which context may use which buffer. An import
+     * gave the file with this 'priv' its handle for the buffer: 0, or -errno and the import fails. And the file's
+     * handle for it was closed, whoever made the buffer. May sleep. */
+    int  (*bo_import)(void *priv, struct gpu_bo *bo);
+    void (*bo_close)(void *priv, struct gpu_bo *bo);
 };
 
 /* Register the driver behind /dev/gpu0 and the device file itself; once, at boot. False: there is a driver already,
@@ -101,6 +107,7 @@ int  gpu_bo_add(struct gpu_file *f, struct gpu_bo *bo);
 long gpu_bo_set_cache(struct gpu_bo *bo, enum gpu_cache cache);
 /* The buffer of a handle with a reference for the caller, or NULL */
 struct gpu_bo *gpu_bo_get(struct gpu_file *f, uint32_t handle);
+void gpu_bo_ref(struct gpu_bo *bo);     /* one more, for a caller that has one; from any context */
 void gpu_bo_put(struct gpu_bo *bo);     /* may sleep: the last reference destroys it here */
 
 /* For the composer (proc/composer.c): the buffer 'handle' of the process's open GPU file 'fd', with a reference
@@ -111,6 +118,20 @@ const void *gpu_bo_memory(struct gpu_bo *bo);
 /* For a buffer whose pages need not be contiguous: the page at byte 'off' (a multiple of PAGE_SIZE) as the
  * kernel reads it, or NULL (beyond the buffer, or not cached write-back). It stays while the reference does. */
 const void *gpu_bo_page(struct gpu_bo *bo, uint64_t off);
+
+/* ---- buffers and fences of a program, for the display server (gui/gpuwin.c) ---- */
+/* The buffer behind a dma-buf descriptor of the process, with a reference for the caller, or NULL */
+struct gpu_bo *gpu_bo_of_fd(struct proc *p, int fd);
+/* A new dma-buf descriptor of the process for the buffer, read-only, or -errno */
+int  gpu_bo_fd(struct gpu_bo *bo, struct proc *p);
+/* As gpu_bo_put(), from any context: the clean-up task destroys it */
+void gpu_bo_put_later(struct gpu_bo *bo);
+/* A sync file of the process with a reference for the caller, or NULL. gpu_sync_done(): 1 once everything in it
+ * has signalled, -1 if something in it failed, 0 before. The last two from any context; win_gpu_signalled()
+ * (include/win.h) is called after every signal. */
+struct gpu_sync *gpu_sync_get(struct proc *p, int fd);
+int  gpu_sync_done(const struct gpu_sync *s);
+void gpu_sync_put(struct gpu_sync *s);
 
 /* A fence for a submission about to be made. Waits while the file has too many pending; NULL: the process is
  * being ended, no memory, or the driver was given up. Exactly one gpu_fence_signal() follows, from any context,

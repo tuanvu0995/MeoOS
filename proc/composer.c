@@ -54,6 +54,14 @@ struct window_buffer {
     uint32_t generation;            /* of the slot: a new buffer in it is a new generation */
 };
 
+/* A GPU buffer that layers may name (composer_gpu_live()) */
+struct gpu_source {
+    struct composer_gpu b;          /* b.bo: a reference, NULL: a free entry */
+    bool refused;                   /* the composer's driver does not take it */
+};
+
+#define FLIP_BUFFERS 3              /* the display driver keeps at least as many mapped (include/display.h) */
+
 static struct {
     struct rmutex lock;
     sem_t work;                             /* a frame may be wanted */
@@ -77,18 +85,24 @@ static struct {
     uint32_t desktop;
     struct display_rect upload[COMPOSE_UPLOAD_MAX];     /* of buffer 1, not told to the composer yet */
     int nupload;
-    bool windows_wanted;                    /* "composer mode windows": for the next composer */
+    bool windows_wanted;                    /* "composer mode windows", the default: for the next composer */
     struct window_buffer window[COMPOSE_WINDOWS_MAX];
     uint32_t window_generations;
     struct compose_copy copy[COMPOSE_COPY_MAX];         /* buffer: 2 + the slot */
     int ncopy;
+    bool takes_gpu;                         /* the composer asks with COMPOSE_WAIT_GPU */
+    struct gpu_source gpu[COMPOSE_GPU_MAX];
+    struct gpu_bo *flip[FLIP_BUFFERS];      /* the display driver may have these mapped: a reference each */
+    struct gpu_bo *flipped;                 /* the one of them that flip_pages() took last, NULL: none */
+    bool no_flip, unflipped;                /* refused once; the screen's own buffers have missed what was flipped */
+    uint32_t flips;
     uint64_t copied_px;                     /* told to the composer, for "composer status" */
     uint32_t room_full, resizes, generation;
     uint64_t uploaded_px, composed_px;      /* told to the composer, for "composer status" */
     struct gpu_bo *shown;                   /* the buffer the screen reads, NULL: the display server's own */
     /* a screen that cannot read the composer's buffer: the display server's task copies from it */
     struct gpu_bo *pending;                 /* composed, not copied to the screen yet */
-    bool copied;                            /* the screen holds a frame that was copied */
+    bool copied;                            /* the screen holds a frame that was copied, or flipped to */
     uint32_t *staging;                      /* for a display without draw_begin(): a linear screen to present */
     uint64_t staging_bytes;
     struct damage_history *history;         /* the display server's */
@@ -106,7 +120,7 @@ static struct {
 #ifdef C3_TESTS
     uint32_t *expected;                     /* every rectangle handed for the screen, for "composer check" */
 #endif
-} g = { .lock = RMUTEX_INIT };
+} g = { .lock = RMUTEX_INIT, .windows_wanted = true };
 
 static void enter(void) { task_nokill_enter(); rmutex_lock(&g.lock); }
 static void leave(void) { rmutex_unlock(&g.lock); task_nokill_leave(); }
@@ -154,10 +168,25 @@ static void drop_pending(void)
     g.pending = NULL;
 }
 
+/* The screen's driver forgets the buffers it was flipped to. Lock held. */
+static void unflip(void)
+{
+    bool off = !g.flipped || g.disp->release_buffer();
+    for (int i = 0; i < FLIP_BUFFERS; i++) {
+        if (!g.flip[i]) continue;
+        if (g.disp->forget_pages(g.flip[i]) && off) gpu_bo_put(g.flip[i]);
+        else kprintf("[compose] the screen may still read a buffer: it is kept\n");
+        g.flip[i] = NULL;
+    }
+    g.unflipped |= g.flipped != NULL;
+    g.flipped = NULL;
+}
+
 /* Stop the screen reading the composer's buffer, or showing what was copied from one. Lock held. */
 static void let_go(void)
 {
     drop_pending();
+    unflip();
     if (g.copied) {
         g.copied = false;
         g.stale = true;
@@ -334,9 +363,56 @@ static void window_drop(int i)
     g.window[i] = (struct window_buffer){ 0 };
 }
 
-/* Let go of every window buffer and copy. Lock held. */
+/* ---- buffers the GPU drew ---- */
+
+static struct gpu_source *gpu_source(uint32_t id)
+{
+    for (int i = 0; i < COMPOSE_GPU_MAX; i++)
+        if (g.gpu[i].b.bo && g.gpu[i].b.id == id) return &g.gpu[i];
+    return NULL;
+}
+
+static void gpu_source_drop(struct gpu_source *s)
+{
+    gpu_bo_put_later(s->b.bo);
+    *s = (struct gpu_source){ 0 };
+}
+
+bool composer_gpu_takes(void) { return g.takes_gpu; }       /* a hint: read without the lock */
+
+void composer_gpu_live(const struct composer_gpu *b, int n)
+{
+    enter();
+    for (int i = 0; i < COMPOSE_GPU_MAX; i++) {
+        bool live = false;
+        for (int k = 0; k < n && !live; k++) live = g.gpu[i].b.id == b[k].id;
+        if (g.gpu[i].b.bo && !live) gpu_source_drop(&g.gpu[i]);
+    }
+    for (int k = 0; k < n && g.open && !g.failed && !g.late; k++) {
+        if (gpu_source(b[k].id)) continue;
+        int i = 0;
+        while (i < COMPOSE_GPU_MAX && g.gpu[i].b.bo) i++;
+        if (i == COMPOSE_GPU_MAX) break;
+        gpu_bo_ref(b[k].bo);
+        g.gpu[i] = (struct gpu_source){ .b = b[k] };
+    }
+    leave();
+}
+
+bool composer_gpu_refused(uint32_t id)
+{
+    enter();
+    const struct gpu_source *s = gpu_source(id);
+    bool refused = s && s->refused;
+    leave();
+    return refused;
+}
+
+/* Let go of every window buffer and copy, and of the GPU's. Lock held. */
 static void windows_drop(void)
 {
+    for (int i = 0; i < COMPOSE_GPU_MAX; i++)
+        if (g.gpu[i].b.bo) gpu_source_drop(&g.gpu[i]);
     g.ncopy = 0;
     for (int i = 0; i < COMPOSE_WINDOWS_MAX; i++)
         if (g.window[i].px) window_drop(i);
@@ -384,7 +460,8 @@ void composer_windows_live(const void *const *front, const void *const *back, in
     g.ncopy = m;
     for (int i = 0; i < COMPOSE_WINDOWS_MAX; i++) {
         bool live = keep[i];
-        for (int k = 0; k < n && !live && g.window[i].px; k++) live = front[k] == g.window[i].px;
+        for (int k = 0; k < n && !live && g.window[i].px; k++)      /* the back too: it is the next front */
+            live = front[k] == g.window[i].px || back[k] == g.window[i].px;
         if (g.window[i].px && !live) window_drop(i);
     }
     leave();
@@ -404,7 +481,17 @@ static void set_over(const struct composer_layer *layers, int n)
                                    .src_stride = e->w, .clip = { 0, 0, e->w, e->h },
                                    .opacity = (uint16_t)(in->opacity > COMPOSE_OPAQUE ? COMPOSE_OPAQUE : in->opacity),
                                    .flags = (uint16_t)(in->radius < 0 ? 0 : (unsigned)in->radius & COMPOSE_RADIUS) };
-        if (!in->px && !in->room) {
+        if (in->gpu) {
+            const struct gpu_source *s = gpu_source(in->gpu);
+            if (!s || in->w <= 0 || in->h <= 0 || in->ax < 0 || in->ay < 0 || in->ax + in->w > in->stride ||
+                s->b.offset + (uint64_t)(in->ay + in->h) * (uint64_t)in->stride * 4 > s->b.bo->map_size) continue;
+            l.buffer = in->gpu;
+            l.src_x = in->ax;
+            l.src_y = in->ay;
+            l.src_w = in->w;
+            l.src_h = in->h;
+            l.src_stride = in->stride;
+        } else if (!in->px && !in->room) {
             l.flags |= COMPOSE_SCREEN;
         } else {
             int most = in->px ? e->h : room_h;
@@ -437,9 +524,16 @@ static bool on_screen(struct display_rect *r, int w, int h)
 
 bool composer_ready(void) { return g.open && !g.failed && !g.late && (g.shown || g.copied); }     /* a hint: read without the lock */
 
+#ifdef C3_TESTS
+static const struct display *flip_test_display(const struct display *real);
+#endif
+
 enum composer_taken composer_take(const struct display *disp, const struct composer_frame *f)
 {
     enter();
+#ifdef C3_TESTS
+    disp = flip_test_display(disp);
+#endif
     g.disp = disp;
     g.history = f->history;
     g.screen_wake = f->wake;
@@ -615,7 +709,7 @@ void composer_room_full(void) { g.room_full++; }        /* the display server al
 
 /* ---- the composer's side ---- */
 
-static long compose_wait(struct proc *p, uint64_t uarg)
+static long compose_wait(struct proc *p, uint64_t uarg, bool takes_gpu)
 {
     uint64_t t0 = platform_time_us();
     for (;;) {
@@ -627,6 +721,10 @@ static long compose_wait(struct proc *p, uint64_t uarg)
             g.resume = true;                /* from a screen drawn whole */
             kprintf("[compose] the composer is back\n");
             gui_redraw();
+        }
+        if (takes_gpu && !g.takes_gpu) {
+            g.takes_gpu = true;
+            gui_redraw();                   /* its windows' GPU pictures become layers */
         }
         if (g.wanted && !g.inflight) break;
         leave();
@@ -671,6 +769,10 @@ static long compose_wait(struct proc *p, uint64_t uarg)
     memcpy(f->copy, g.copy, (size_t)g.ncopy * sizeof(g.copy[0]));
     g.ncopy = 0;
     for (int i = 0; i < COMPOSE_WINDOWS_MAX; i++) f->window_generation[i] = g.window[i].generation;
+    for (int i = 0; i < COMPOSE_GPU_MAX; i++)
+        if (g.gpu[i].b.bo && !g.gpu[i].refused)
+            f->gpu[f->ngpu++] = (struct compose_gpu){ .id = g.gpu[i].b.id, .bytes = g.gpu[i].b.bo->size,
+                                                      .offset = g.gpu[i].b.offset };
     memcpy(g.sent, g.damage, sizeof(g.sent));
     g.nsent = g.ndamage;
     g.ndamage = 0;
@@ -678,7 +780,8 @@ static long compose_wait(struct proc *p, uint64_t uarg)
     g.asked_us = g.wanted_us;
     g.taken_us = platform_time_us();
     leave();
-    long r = copy_to_user(p, uarg, f, sizeof(*f)) ? -C3_EFAULT : 0;
+    size_t n = takes_gpu ? sizeof(*f) : offsetof(struct compose_frame, ngpu);
+    long r = copy_to_user(p, uarg, f, n) ? -C3_EFAULT : 0;
     kfree(f);
     return r;
 }
@@ -710,6 +813,92 @@ static bool readable(struct gpu_bo *bo, uint64_t bytes)
     return true;
 }
 
+#ifdef C3_TESTS
+/* "composer flip on": a display that flips, for the tests. What is flipped to is copied to the real one at its
+ * "vertical blank", three looks later. */
+static struct display flip_test;
+static bool flip_test_on;
+static struct {
+    struct display_pages image;
+    int looks;
+    void *known[FLIP_BUFFERS];
+    uint32_t refused;                       /* calls that broke the rules of include/display.h */
+} ft;
+
+static int ft_flip(const struct display_pages *image, const struct display_rect *changed, int n, void (*wake)(void))
+{
+    (void)changed; (void)n;
+    if (ft.looks) { wake(); return 0; }
+    int i = 0;
+    while (i < FLIP_BUFFERS && ft.known[i] != image->obj) i++;
+    for (int k = 0; k < FLIP_BUFFERS && i == FLIP_BUFFERS; k++) if (!ft.known[k]) ft.known[i = k] = image->obj;
+    if (i == FLIP_BUFFERS) { ft.refused++; return -1; }
+    ft.image = *image;
+    ft.looks = 3;
+    return 1;
+}
+static bool ft_done(void (*wake)(void))
+{
+    if (ft.looks && --ft.looks) { wake(); return false; }
+    const struct display_mode *m = &flip_test.mode;
+    uint32_t *px = screen_alloc((size_t)m->width * m->height * 4);
+    if (!px) return true;
+    if (screen_copy_pages(px, m->width * 4, ft.image.page, ft.image.obj, ft.image.bytes, m->width, m->height,
+                          &(struct display_rect){ 0, 0, m->width, m->height }, 1))
+        flip_test.present(px, m->width * 4, NULL, 0);
+    screen_free(px, (size_t)m->width * m->height * 4);
+    return true;
+}
+static bool ft_forget(void *obj)
+{
+    for (int i = 0; i < FLIP_BUFFERS; i++) if (ft.known[i] == obj) { ft.known[i] = NULL; return true; }
+    ft.refused++;
+    return false;
+}
+static bool ft_release(void) { ft.looks = 0; return true; }
+
+static const struct display *flip_test_display(const struct display *real)
+{
+    if (!flip_test_on) return real;
+    flip_test = *real;
+    flip_test.flip_pages = ft_flip;
+    flip_test.flip_done = ft_done;
+    flip_test.forget_pages = ft_forget;
+    flip_test.release_buffer = ft_release;
+    flip_test.present_buffer = NULL;
+    return &flip_test;
+}
+#endif
+
+/* The pending frame by a page flip, without a copy. 1: it is on the screen; 0: later, the display wakes the loop;
+ * -1: the display takes none, copy. Lock held, the display server's task. */
+static int flip_pending(void)
+{
+    const struct display *d = g.disp;
+    const int pitch = g.export->w * 4;
+    if (!d->flip_pages || g.by_copy || g.no_flip || pitch % 64) return -1;
+    if (g.flipped != g.pending) {
+        int at = -1;
+        for (int i = 0; i < FLIP_BUFFERS; i++) if (g.flip[i] == g.pending) at = i;
+        for (int i = 0; i < FLIP_BUFFERS && at < 0; i++) if (!g.flip[i]) at = i;
+        for (int i = 0; i < FLIP_BUFFERS && at < 0; i++)
+            if (g.flip[i] != g.flipped && d->forget_pages(g.flip[i])) { gpu_bo_put(g.flip[i]); g.flip[i] = NULL; at = i; }
+        const struct display_pages image = { .page = bo_page, .obj = g.pending, .bytes = g.pending->map_size, .pitch = pitch };
+        int r = at < 0 ? -1 : d->flip_pages(&image, g.sent, g.nsent, g.screen_wake);
+        if (!r) return 0;
+        if (r > 0 && !g.flip[at]) { gpu_bo_ref(g.pending); g.flip[at] = g.pending; }
+        if (r < 0) {
+            kprintf("[compose] the screen does not flip to the composer's buffer: it is copied\n");
+            g.no_flip = true;
+            unflip();
+            return -1;
+        }
+        g.flipped = g.pending;
+        g.flips++;
+    }
+    return d->flip_done(g.screen_wake) ? 1 : 0;     /* until then the buffer before is still being read */
+}
+
 /* The display server's task (include/composer.h). Every call into the display is made here, as for its own
  * frames, so no frame of the CPU path can come between: the lock screen and prompts drop a pending frame first. */
 void composer_show(void)
@@ -723,7 +912,13 @@ void composer_show(void)
     uint64_t bytes = (uint64_t)e->w * e->h * 4;
     uint32_t age = 1, *to = NULL;
     int pitch = e->w * 4;
-    if (g.nsent) {
+    int flipped = g.nsent ? flip_pending() : -1;
+    if (!flipped) { leave(); return; }
+    if (flipped < 0 && g.unflipped && g.nsent) {        /* the screen's own buffers have missed what was flipped */
+        g.sent[0] = (struct display_rect){ 0, 0, e->w, e->h };
+        g.nsent = 1;
+    }
+    if (flipped < 0 && g.nsent) {
         if (d->draw_begin) {
             to = d->draw_begin(&age, g.screen_wake);
             if (!to) { leave(); return; }               /* a flip is pending: woken when it is not */
@@ -747,6 +942,7 @@ void composer_show(void)
         }
         if (!copied) { fail("the composed buffer cannot be read"); leave(); return; }
         dh_record(g.history, g.sent, g.nsent);
+        g.unflipped = false;
         g.copies++;
         g.pending_took.copy_us += (uint32_t)(platform_time_us() - t0);
     }
@@ -782,8 +978,8 @@ static long compose_done(struct proc *p, uint64_t uarg)
     } else if (g.pending) {
         fail("a frame answered twice");
         r = -C3_EINVAL;
-    } else if (!g.disp->present_buffer || g.by_copy) {
-        /* the display server copies it (composer_show()): the composer goes on meanwhile, and is asked for no
+    } else if (g.disp->flip_pages || !g.disp->present_buffer || g.by_copy) {
+        /* the display server flips to it or copies it (composer_show()): the composer goes on meanwhile, and is asked for no
          * other frame until that is done */
         if (!bo || !readable(bo, (uint64_t)g.export->w * g.export->h * 4)) {
             fail("not a buffer of the screen's size");
@@ -816,13 +1012,42 @@ static long compose_done(struct proc *p, uint64_t uarg)
     return r;
 }
 
+static long compose_buffer(struct proc *p, uint32_t id, bool refuse)
+{
+    task_nokill_enter();
+    enter();
+    struct gpu_source *s = g.failed ? NULL : gpu_source(id);
+    struct gpu_bo *bo = NULL;
+    if (s && refuse) {
+        s->refused = true;
+        kprintf("[compose] the composer cannot read a program's GPU buffer: it is copied\n");
+        gui_redraw();
+    } else if (s) {
+        gpu_bo_ref(bo = s->b.bo);
+    }
+    leave();
+    long r = s ? 0 : -C3_ENOENT;
+    if (bo) {
+        r = gpu_bo_fd(bo, p);
+        gpu_bo_put(bo);
+    }
+    task_nokill_leave();
+    return r;
+}
+
 static long compose_ioctl(void *obj, unsigned long req, uint64_t arg, struct proc *p)
 {
     if (p != g.owner) return -C3_EPERM;
-    if (req == COMPOSE_WAIT) return compose_wait(p, arg);
+    if (req == COMPOSE_WAIT || req == COMPOSE_WAIT_GPU) return compose_wait(p, arg, req == COMPOSE_WAIT_GPU);
+    if (req == COMPOSE_BUFFER || req == COMPOSE_REFUSE) return compose_buffer(p, (uint32_t)arg, req == COMPOSE_REFUSE);
     if (req == COMPOSE_DONE) return compose_done(p, arg);
     return -C3_ENOTTY;
 }
+
+/* Nothing to count: each page mapped holds its own reference. But without operations the range would be taken for
+ * a window surface of the process, which munmap() refuses. */
+static void window_ref(void *obj) { (void)obj; }
+static const struct vma_ops window_ops = { .ref = window_ref, .unref = window_ref };
 
 /* A window buffer, read-only: its pages are referenced by the mapping, as an app's own mapping of them is
  * (proc/sys_c3.c), so they outlive the window if need be. Only the generation the frame named. */
@@ -830,7 +1055,7 @@ static long window_mmap(struct proc *p, uint64_t hint, uint64_t len, uint64_t fl
 {
     uint64_t slot = (off >> 32) - 2;
     uint32_t gen = (uint32_t)(off >> 12) & 0xFFFFFu;
-    if (slot >= COMPOSE_WINDOWS_MAX || (off & 0xFFF00000FFFull) != 0 || !len) return -C3_EINVAL;
+    if (slot >= COMPOSE_WINDOWS_MAX || (off & 0xFFFu) != 0 || !len) return -C3_EINVAL;
     task_nokill_enter();
     rmutex_lock(&g.lock);
     const struct window_buffer *b = &g.window[slot];
@@ -842,7 +1067,8 @@ static long window_mmap(struct proc *p, uint64_t hint, uint64_t len, uint64_t fl
         bool locked = proc_mm_lock(p);
         at = proc_mmap_place(p, hint, len, flags);
         unsigned n = pages_of(len);
-        if (at >= 0 && !vma_add(p, (uint64_t)at, (uint64_t)at + len, VMA_SHARED, MM_R | MM_NOWRITE)) at = -C3_ENOMEM;
+        if (at >= 0 && !vma_add_object(p, (uint64_t)at, (uint64_t)at + len, MM_R | MM_NOWRITE, &window_ops, NULL, 0))
+            at = -C3_ENOMEM;
         if (at < 0) page_free_n(px, n);
         for (unsigned i = 0; at >= 0 && i < n; i++)
             if (mm_map(&p->mem->mm, (uint64_t)at + (uint64_t)i * PAGE_SIZE, (uint8_t *)px + (size_t)i * PAGE_SIZE, MM_R)) {
@@ -935,6 +1161,7 @@ static int compose_open(void *ctx, const struct proc *p, int flags, void **obj)
         g.ndamage = g.nupload = 0;
         g.nover = 0;
         g.partial = false;
+        g.takes_gpu = g.no_flip = false;
         if (!g.opened) g.opened = 1;
         *obj = (void *)(uintptr_t)g.opened;
     }
@@ -1049,7 +1276,7 @@ static int screen_compare(bool save)
 }
 #endif
 
-APP_DEFINE(composer, "[status|reset|mode scene|mode windows|copy on|copy off|check|save|diff]",
+APP_DEFINE(composer, "[status|reset|mode scene|mode windows|copy on|copy off|flip on|flip off|check|save|diff]",
            "composing on the GPU: state, forget failures, a layer per window from the next composer on",
            CMD_ROOT, 0)
 {
@@ -1069,6 +1296,11 @@ APP_DEFINE(composer, "[status|reset|mode scene|mode windows|copy on|copy off|che
         leave();
         return 0;
     }
+    if (!strcmp(what, "flip")) {                /* before a composer starts: as on a screen that flips to any pages */
+        if (argc != 3 || (strcmp(argv[2], "on") && strcmp(argv[2], "off")) || g.open) return USAGE;
+        flip_test_on = !strcmp(argv[2], "on");
+        return 0;
+    }
 #endif
     if (argc > 2) return USAGE;
     if (!strcmp(what, "status")) {
@@ -1081,6 +1313,14 @@ APP_DEFINE(composer, "[status|reset|mode scene|mode windows|copy on|copy off|che
                g.frames ? (unsigned)(g.uploaded_px / g.frames) : 0, g.frames ? (unsigned)(g.copied_px / g.frames) : 0,
                g.frames ? (unsigned)(g.composed_px / g.frames) : 0);
         if (g.copies) printf("composer: %u frames copied to the screen by the kernel\n", (unsigned)g.copies);
+#ifdef C3_TESTS
+        if (ft.refused) printf("composer: %u CALLS OF THE TEST DISPLAY WERE WRONG\n", (unsigned)ft.refused);
+#endif
+        if (g.flips) printf("composer: %u frames shown by a flip, without a copy\n", (unsigned)g.flips);
+        int buffers = 0;
+        for (int i = 0; i < COMPOSE_GPU_MAX; i++) buffers += g.gpu[i].b.bo && !g.gpu[i].refused;
+        printf("composer: GPU buffers of programs are %s, %d now\n",
+               g.takes_gpu ? "read in place" : "copied", buffers);
         leave();
         if (g.frames)
             printf("composer: a frame reaches the screen after %u us on average, %u at most\n",
@@ -1093,7 +1333,7 @@ APP_DEFINE(composer, "[status|reset|mode scene|mode windows|copy on|copy off|che
         enter();
         g.fails = 0;
         g.why = NULL;
-        g.frames = g.copies = g.room_full = g.resizes = 0;  /* the counters of a measurement */
+        g.frames = g.copies = g.flips = g.room_full = g.resizes = 0;  /* the counters of a measurement */
         g.total_us = g.most_us = g.uploaded_px = g.composed_px = g.copied_px = 0;
         leave();
 #ifdef C3_TESTS

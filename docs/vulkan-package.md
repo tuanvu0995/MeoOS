@@ -348,15 +348,32 @@ no window: its frames go nowhere.
 | extent | the window's client size; there is no scaling, so it is also the smallest and largest |
 | formats | `B8G8R8A8_UNORM` (first) and `B8G8R8A8_SRGB`, both `SRGB_NONLINEAR`. A window holds 0xXXRRGGBB words that the screen shows as sRGB, and the layer copies the bytes as they are: with the sRGB format the GPU encodes while it draws, with UNORM the app writes encoded values itself |
 | composite alpha, transform | opaque (the fourth byte is ignored), identity |
-| images | 2 or 3 |
+| images | 2 or 3; always 3 when they are shown without a copy |
 | present modes | `FIFO` and `IMMEDIATE` |
 | window resized | `VK_ERROR_OUT_OF_DATE_KHR` from acquire and present |
 | window minimized | nothing changes for the app; presents are slowed to 10 a second |
 | window closed | `VK_ERROR_SURFACE_LOST_KHR` |
 
-### Presenting, version 1
+### Presenting
 
-`vkQueuePresentKHR` submits one copy of the image into a host buffer that waits for the app's semaphores, sleeps
+**`FIFO`: without a copy.** Each of the three images is a linear image in memory of its own that is exported as a
+dma-buf and attached to the window ([gpu-window-buffers.md](gpu-window-buffers.md)). A present submits no
+commands, only the wait for the app's semaphores, takes the sync file of that submission and calls
+`win_gpu_present()`: the window shows the image itself once the GPU is done with it. The present first waits for the
+answer to the one before, which is the pacing of `FIFO`, and the image that was replaced is free then. Changed parts
+are passed on as the damage. Width is rounded up so that a row is a multiple of 64 bytes.
+
+This needs `VK_EXT_external_memory_dma_buf` and host-visible, cached memory from the driver, a linear
+image that the format and usage allow, and a window that takes the buffer. Mesa's Venus refuses to say whether an
+image without a DRM format modifier can be shared, whatever the handle type; for that driver alone the layer asks for
+a buffer and for the plain linear image instead, and then tries; if an image cannot be
+made or given to the window, it copies. Without sync files the layer waits for the GPU before it hands the image on. It asks for the extensions itself,
+when the app's instance is version 1.1 or newer. If any of it is missing, for `IMMEDIATE`, and with `MEOOS_WSI_COPY=1`,
+the image is copied, as follows. If the window stops taking buffers, the swapchain is out of date and the next one copies.
+
+After such a present the window's own pixels (`win_surface()`) do not hold the picture.
+
+**Copied images.** `vkQueuePresentKHR` submits one copy of the image into a host buffer that waits for the app's semaphores, sleeps
 on its fence, copies the pixels into the window's shared memory and calls the window's present. No thread is
 added and nothing spins. An image is free again when present returns, so acquire only has to wait (and time
 out) when the app holds all of them. The layer signals the acquire semaphore and fence with an empty submission;
@@ -391,14 +408,19 @@ looked at when ANV is packaged.
 
 ### Checked and measured
 
-`tools/venus/wsitest.c` runs on Venus and compares the window's own pixels: the surface queries, both formats,
+`tools/venus/wsitest.c` runs on Venus and compares the window's own pixels, so with copied images: the surface queries, both formats,
 acquire with a semaphore, a fence, no timeout and a timeout, changed parts (also over the second buffer and cut
 at the edge), `FIFO` against `IMMEDIATE`, a resize with
 `oldSwapchain`, two windows in one present, a window closed between two presents and from another thread, and a
 headless surface. `pkg-test.py` adds 1000 swapchains one after the other, `kill` while presenting, and what a user
 does with `vk-triangle` (maximize, minimize, close, End task).
 
-2026-12-26, the same Mac and QEMU as [above](#measured), 800x600 screen, App Nap held off; other virtual machines
+`wsitest shared` checks the images that are shown without a copy: it makes the window let go of them, which leaves the
+last picture in its own pixels. It passes with Venus, on the patched host of
+[virtio-gpu.md](virtio-gpu.md#buffers-shared-by-programs). `wsi-host-test.sh` builds the layer on a Linux host and runs both ways
+on lavapipe, with the validation layers if they are installed; the test plays the display server.
+
+2026-12-26, copied images, the same Mac and QEMU as [above](#measured), 800x600 screen, App Nap held off; other virtual machines
 and compilers ran during every sample, so the rates are rough. Frames a second, three runs of 10 s each:
 
 | Window | Pause between frames | `tri`, the old copy by the app | `vk-triangle`, swapchain |
@@ -416,19 +438,9 @@ and compilers ran during every sample, so the rates are rough. Frames a second, 
 | CPU of `vk-triangle` with `FIFO`, one processor = 100 % | 1.2 % at 320x320, 1.5 % maximized, nothing measurable minimized |
 | 1000 swapchains | resident 22.5 MB after 510 and after 1010; free memory of the guest unchanged |
 
-**Not tested:** amd64 and ANV; a Vulkan conformance run or the validation layers; an app with more than one queue
+**Not tested:** amd64 and ANV; a Vulkan conformance run; an app with more than one queue
 or that submits from several threads; resizing by dragging the window's edge; the pixels on the screen (the checks
 read the window's memory).
-
-### Version 2 (**Planned**, design only)
-
-The seam is the three steps of a present in `wsi.c`: record the hand-over of an image, wait, show it. Version 2
-replaces them: linear images exported with `VK_EXT_external_memory_dma_buf` (no modifiers; a row pitch that is a
-multiple of 64), a PRIME file descriptor handed to the composer once, per present only "show image n" with a sync
-object, and the image is released when the composer has moved on
-([gpu-compositor.md](gpu-compositor.md#planned-no-copy-for-apps-that-draw-on-the-gpu)). It needs a system
-interface for a foreign buffer in a window, which does not exist. Surfaces and swapchain stay as they are for
-apps.
 
 ## Licences of what the package ships
 

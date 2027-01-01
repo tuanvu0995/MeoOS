@@ -129,6 +129,13 @@ static void bo_destroy(struct gpu_bo *bo)
     if (!g.lost) g.driver->bo_free(bo);
 }
 
+void gpu_bo_ref(struct gpu_bo *bo)
+{
+    irq_state_t s = arch_irq_save();
+    bo->refs++;
+    arch_irq_restore(s);
+}
+
 /* Drop a reference; true: it was the last */
 static bool bo_unref(struct gpu_bo *bo)
 {
@@ -143,8 +150,7 @@ void gpu_bo_put(struct gpu_bo *bo)
     if (bo_unref(bo)) bo_destroy(bo);
 }
 
-/* For a caller that must not sleep: the task destroys it */
-static void bo_put_later(struct gpu_bo *bo)
+void gpu_bo_put_later(struct gpu_bo *bo)
 {
     if (!bo_unref(bo)) return;
     irq_state_t s = arch_irq_save();
@@ -226,6 +232,7 @@ static long gem_close(struct gpu_file *f, uint32_t handle)
     }
     gpu_unlock();
     if (!bo) return -C3_EINVAL;
+    if (g.driver->bo_close && !g.lost) g.driver->bo_close(f->priv, bo);
     gpu_bo_put(bo);
     return 0;
 }
@@ -241,7 +248,7 @@ static void map_ref(void *obj)
     bo->refs++;
     arch_irq_restore(s);
 }
-static void map_unref(void *obj) { bo_put_later(obj); }
+static void map_unref(void *obj) { gpu_bo_put_later(obj); }
 /* No .page: a buffer is mapped whole at mmap(), and its pages stay the buffer's (include/proc.h) */
 static const struct vma_ops map_ops = { .ref = map_ref, .unref = map_unref };
 
@@ -326,7 +333,7 @@ static void dmabuf_unref(void *obj)
     bool last = !--d->refs;
     arch_irq_restore(s);
     if (!last) return;
-    bo_put_later(d->bo);
+    gpu_bo_put_later(d->bo);
     kfree(d);
 }
 
@@ -364,28 +371,49 @@ static long dmabuf_lseek(void *obj, int64_t off, int whence)
 static const struct fdops dmabuf_ops = { .close = dmabuf_unref, .ref = dmabuf_ref, .mmap = dmabuf_mmap,
                                          .ioctl = dmabuf_ioctl, .lseek = dmabuf_lseek };
 
-static long handle_to_fd(struct gpu_file *f, struct proc *p, struct drm_prime_handle *a)
+/* A descriptor of the process for the buffer. It takes the caller's reference, also when it fails. */
+static int dmabuf_fd(struct gpu_bo *bo, struct proc *p, uint32_t flags)
 {
-    if (a->flags & ~(uint32_t)(DRM_CLOEXEC | DRM_RDWR)) return -C3_EINVAL;
-    struct gpu_bo *bo = gpu_bo_get(f, a->handle);
-    if (!bo) return -C3_ENOENT;
     struct dmabuf *d = kmalloc_owner(sizeof(*d), OWNER_KERNEL);
     if (!d) {
         gpu_bo_put(bo);
         return -C3_ENOMEM;
     }
-    *d = (struct dmabuf){ .refs = 1, .bo = bo, .writable = a->flags & DRM_RDWR };
+    *d = (struct dmabuf){ .refs = 1, .bo = bo, .writable = flags & DRM_RDWR };
     gpu_lock();
     bo->shared = true;
     gpu_unlock();
     int fd = proc_fd_install(p, &dmabuf_ops, d);
-    if (fd < 0) {
-        dmabuf_unref(d);
-        return fd;
-    }
-    if (a->flags & DRM_CLOEXEC) proc_slot(p, fd)->flags |= PFD_CLOEXEC;
+    if (fd < 0) dmabuf_unref(d);
+    else if (flags & DRM_CLOEXEC) proc_slot(p, fd)->flags |= PFD_CLOEXEC;
+    return fd;
+}
+
+static long handle_to_fd(struct gpu_file *f, struct proc *p, struct drm_prime_handle *a)
+{
+    if (a->flags & ~(uint32_t)(DRM_CLOEXEC | DRM_RDWR)) return -C3_EINVAL;
+    struct gpu_bo *bo = gpu_bo_get(f, a->handle);
+    if (!bo) return -C3_ENOENT;
+    int fd = dmabuf_fd(bo, p, a->flags);
+    if (fd < 0) return fd;
     a->fd = fd;
     return 0;
+}
+
+struct gpu_bo *gpu_bo_of_fd(struct proc *p, int fd)
+{
+    struct dmabuf *d = gpu_fd_object(p, fd, &dmabuf_ops);
+    if (!d) return NULL;
+    struct gpu_bo *bo = d->bo;
+    gpu_bo_ref(bo);
+    dmabuf_unref(d);
+    return bo;
+}
+
+int gpu_bo_fd(struct gpu_bo *bo, struct proc *p)
+{
+    gpu_bo_ref(bo);
+    return dmabuf_fd(bo, p, DRM_CLOEXEC);
 }
 
 /* The same buffer imported again, or into the file that made it, gives the handle it has there already */
@@ -394,6 +422,8 @@ static long fd_to_handle(struct gpu_file *f, struct proc *p, struct drm_prime_ha
     struct dmabuf *d = gpu_fd_object(p, a->fd, &dmabuf_ops);
     if (!d) return -C3_EINVAL;
     int found = -1, unused = -1;
+    bool imported = false;
+    long r = 0;
     gpu_lock();
     for (int i = 0; i < GPU_HANDLES && found < 0; i++) {
         if (f->handle[i] == d->bo) found = i;
@@ -408,6 +438,7 @@ static long fd_to_handle(struct gpu_file *f, struct proc *p, struct drm_prime_ha
             bo->refs++;
             arch_irq_restore(s);
             f->handle[found = unused] = bo;
+            imported = true;
             if (!paid) {
                 uncharge(bo);
                 charge(f, bo);
@@ -415,7 +446,10 @@ static long fd_to_handle(struct gpu_file *f, struct proc *p, struct drm_prime_ha
         }
     }
     gpu_unlock();
+    if (imported && g.driver->bo_import && !g.lost) r = g.driver->bo_import(f->priv, d->bo);
+    if (r) gem_close(f, (uint32_t)found + 1);
     dmabuf_unref(d);
+    if (r) return r;
     if (found < 0) return -C3_ENOMEM;
     a->handle = (uint32_t)found + 1;
     return 0;

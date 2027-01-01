@@ -1,8 +1,10 @@
 /* The window-system layer of the package meo-vulkan: VK_KHR_surface, VK_KHR_swapchain and VK_MEOOS_surface on
  * MeoOS windows, between the Vulkan loader and any driver (docs/vulkan-package.md, "Window output"). MIT.
  *
- * Version 1 copies a finished image into the window's shared memory. The three steps that version 2 replaces are
- * record_copy(), the fence wait in present() and show(). */
+ * With FIFO, the app's images are buffers of the GPU that the window shows as they are (docs/gpu-window-buffers.md):
+ * linear images in memory shared as a dma-buf, and nothing copies them ("shared images" below). Where the driver or
+ * the window cannot do that, and with IMMEDIATE, a finished image is copied into the window's pixels: record_copy(),
+ * the fence wait in QueuePresentKHR() and show(). */
 #include <errno.h>
 #include <pthread.h>
 #include <stdbool.h>
@@ -32,7 +34,9 @@
     X(GetPhysicalDeviceMemoryProperties) X(CreateHeadlessSurfaceEXT) X(DestroySurfaceKHR) \
     X(GetPhysicalDeviceSurfaceSupportKHR) X(GetPhysicalDeviceSurfaceCapabilitiesKHR) \
     X(GetPhysicalDeviceSurfaceFormatsKHR) X(GetPhysicalDeviceSurfacePresentModesKHR) \
-    X(GetPhysicalDevicePresentRectanglesKHR)
+    X(GetPhysicalDevicePresentRectanglesKHR) X(GetPhysicalDeviceImageFormatProperties2) \
+    X(GetPhysicalDeviceExternalSemaphoreProperties) X(GetPhysicalDeviceExternalBufferProperties) \
+    X(GetPhysicalDeviceProperties2)
 #define DEVICE_FUNCTIONS(X) \
     X(DestroyDevice) X(GetDeviceQueue) X(QueueSubmit) X(QueueSubmit2) X(QueueSubmit2KHR) X(QueueBindSparse) \
     X(QueueWaitIdle) X(DeviceWaitIdle) X(CreateImage) X(DestroyImage) X(GetImageMemoryRequirements) \
@@ -42,7 +46,8 @@
     X(AllocateCommandBuffers) X(BeginCommandBuffer) X(EndCommandBuffer) X(CmdPipelineBarrier) \
     X(CmdCopyImageToBuffer) X(CreateSwapchainKHR) X(DestroySwapchainKHR) X(GetSwapchainImagesKHR) \
     X(AcquireNextImageKHR) X(AcquireNextImage2KHR) X(QueuePresentKHR) X(GetDeviceGroupPresentCapabilitiesKHR) \
-    X(GetDeviceGroupSurfacePresentModesKHR)
+    X(GetDeviceGroupSurfacePresentModesKHR) X(GetImageSubresourceLayout) X(GetMemoryFdKHR) X(GetSemaphoreFdKHR) \
+    X(CreateSemaphore) X(DestroySemaphore)
 #define MEMBER(name) PFN_vk##name name;
 
 struct instance {
@@ -50,6 +55,7 @@ struct instance {
     void *key;
     VkInstance handle;
     PFN_vkGetInstanceProcAddr gipa;
+    bool external;                      /* Vulkan 1.1 or newer: its questions about shared memory exist */
     INSTANCE_FUNCTIONS(MEMBER)
 };
 
@@ -63,6 +69,10 @@ struct device {
     struct { VkQueue handle; uint32_t family; } queues[MAX_QUEUES];
     uint32_t queue_count;
     bool swapchain;                     /* the app enabled VK_KHR_swapchain */
+    struct instance *instance;
+    VkPhysicalDevice physical;
+    bool share;                         /* memory can be given out as a dma-buf */
+    bool sync_file;                     /* a semaphore as a sync file: the window waits for the GPU, not the app */
     VkPhysicalDeviceMemoryProperties memory;
     DEVICE_FUNCTIONS(MEMBER)
 };
@@ -75,6 +85,8 @@ struct surface {
     int asked;                          /* FIFO: the serial of the frame request not yet answered, 0: none */
     bool two;                           /* the window has a second buffer of ours */
     VkExtent2D refused;                 /* the size at which it got none */
+    struct swapchain *shares;           /* whose images the window has, NULL: none */
+    VkExtent2D unshared;                /* the size at which the window did not take any */
 };
 
 struct rect { int32_t x, y, w, h; };            /* struct win_rect of include/win.h */
@@ -84,6 +96,8 @@ struct image {
     VkDeviceMemory memory;
     VkCommandBuffer copy;
     bool acquired;
+    VkSemaphore done;                   /* shared: the app's work on it, for the window */
+    int slot;                           /* shared: of the window */
 };
 
 /* The app synchronizes its own calls on a swapchain (the specification asks that), so there is no lock here */
@@ -94,6 +108,8 @@ struct swapchain {
     VkPresentModeKHR mode;
     bool retired;
     uint32_t count, last;
+    bool shared;                        /* the window shows the images themselves */
+    int front, pending;                 /* shared: the image on the screen and the one that follows it, -1: none */
     struct image images[MAX_IMAGES];
     VkBuffer buffer;                    /* one for all: a present is finished before the next one starts */
     VkDeviceMemory buffer_memory;
@@ -199,6 +215,63 @@ static bool wait_shown(struct surface *s)
     syscall(C3_win_ctl, s->window, 24, s->asked, SHOWN_NS / 1000);       /* sleeps until it is answered */
     s->asked = 0;
     return true;
+}
+
+/* ---- shared images ---- */
+
+/* struct win_gpu_buffer and struct win_gpu_frame of include/win.h */
+struct gpu_buffer { int32_t fd; uint32_t format; uint64_t offset; int32_t w, h, stride; uint32_t reserved; };
+struct gpu_frame { int32_t slot, fence_fd, x, y; struct rect changed; uint32_t ncover, reserved; struct rect cover[4]; };
+#define GPU_XRGB8888 0x34325258u
+#define GPU_STRIDE   64
+
+/* Once the frame asked for last is answered, the image before it is the app's again. Waits at most 'ns'. False: not
+ * yet. The answer always comes: the kernel gives up on a GPU that hangs. */
+static bool shared_answered(struct swapchain *sc, uint64_t ns)
+{
+    struct surface *s = sc->surface;
+    while (s->asked) {
+        uint64_t part = ns < 1000000000ull ? ns : 1000000000ull;
+        if (syscall(C3_win_ctl, s->window, 24, s->asked, part / 1000)) s->asked = 0;     /* or the window is gone */
+        else if (!(ns -= part)) return false;
+    }
+    if (sc->pending >= 0) sc->front = sc->pending;
+    sc->pending = -1;
+    return true;
+}
+
+/* The window lets go of every image it has. Its own pixels keep the last one. */
+static void unshare(struct surface *s)
+{
+    if (!s->shares) return;
+    shared_answered(s->shares, UINT64_MAX);
+    syscall(C3_win_ctl, s->window, 28, -1);
+    s->shares = NULL;
+}
+
+/* Show an image as soon as 'fence' signals (-1: it is finished). FIFO: after the frame before it is on the screen. */
+static VkResult show_shared(struct swapchain *sc, uint32_t index, int fence, struct rect changed)
+{
+    struct surface *s = sc->surface;
+    bool hidden;
+    pthread_mutex_lock(&s->lock);
+    shared_answered(sc, UINT64_MAX);
+    VkResult r = swapchain_state(sc, &hidden);
+    if (!r && s->shares != sc) r = VK_ERROR_OUT_OF_DATE_KHR;            /* retired: the window has the new one's */
+    if (!r) {
+        struct gpu_frame f = { .slot = sc->images[index].slot, .fence_fd = fence, .changed = changed };
+        long serial = syscall(C3_win_ctl, s->window, 27, &f);
+        if (serial > 0) {
+            s->asked = (int)serial;
+            sc->pending = (int)index;
+        } else if (!(r = swapchain_state(sc, &hidden))) {
+            s->unshared = sc->extent;                                   /* the next swapchain copies */
+            r = VK_ERROR_OUT_OF_DATE_KHR;
+        }
+    }
+    pthread_mutex_unlock(&s->lock);
+    if (fence >= 0) close(fence);
+    return r;
 }
 
 static void copy_frame(const struct c3_surface *to, const struct swapchain *sc, struct rect r)
@@ -367,17 +440,160 @@ static VkResult allocate(struct device *d, const VkMemoryRequirements *needs, Vk
     return d->AllocateMemory(d->handle, &info, NULL, memory);
 }
 
+static void free_images(struct device *d, struct swapchain *sc)
+{
+    for (uint32_t i = 0; i < MAX_IMAGES; i++) {
+        struct image *image = &sc->images[i];
+        if (image->image) d->DestroyImage(d->handle, image->image, NULL);
+        if (image->memory) d->FreeMemory(d->handle, image->memory, NULL);
+        if (image->done) d->DestroySemaphore(d->handle, image->done, NULL);
+        *image = (struct image){ 0 };
+    }
+}
+
 static void free_swapchain(struct device *d, struct swapchain *sc)
 {
     if (sc->pool) d->DestroyCommandPool(d->handle, sc->pool, NULL);
-    for (uint32_t i = 0; i < sc->count; i++) {
-        if (sc->images[i].image) d->DestroyImage(d->handle, sc->images[i].image, NULL);
-        if (sc->images[i].memory) d->FreeMemory(d->handle, sc->images[i].memory, NULL);
-    }
+    free_images(d, sc);
     if (sc->buffer) d->DestroyBuffer(d->handle, sc->buffer, NULL);
     if (sc->buffer_memory) d->FreeMemory(d->handle, sc->buffer_memory, NULL);
     if (sc->fence) d->DestroyFence(d->handle, sc->fence, NULL);
     free(sc);
+}
+
+#ifndef DMA_BUF                         /* wsi-host-test.sh: another type, where the driver has no dma-bufs */
+#define DMA_BUF VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT
+#endif
+
+/* Mesa's Venus (26.3.2, vn_physical_device.c:2815) refuses every question about a shared image without a DRM format
+ * modifier once its host has dma-bufs, whatever handle type is asked for, and our hosts have no modifiers. There the
+ * answer for a buffer stands in. It is not what the specification says, and safe here because the image is linear,
+ * in host-visible memory of its own, which another Vulkan device has been seen to read on the host (MoltenVK). */
+static bool venus_can_share(const struct device *d, const VkImageCreateInfo *image)
+{
+    const struct instance *i = d->instance;
+    if (!i->GetPhysicalDeviceProperties2 || !i->GetPhysicalDeviceExternalBufferProperties) return false;
+    VkPhysicalDeviceDriverProperties driver = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES };
+    VkPhysicalDeviceProperties2 properties = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+                                               .pNext = &driver };
+    i->GetPhysicalDeviceProperties2(d->physical, &properties);
+    if (driver.driverID != VK_DRIVER_ID_MESA_VENUS) return false;
+    const VkPhysicalDeviceExternalBufferInfo buffer = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_BUFFER_INFO,
+        .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT, .handleType = DMA_BUF };
+    VkExternalBufferProperties shared = { .sType = VK_STRUCTURE_TYPE_EXTERNAL_BUFFER_PROPERTIES };
+    i->GetPhysicalDeviceExternalBufferProperties(d->physical, &buffer, &shared);
+    const VkPhysicalDeviceImageFormatInfo2 info = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2,
+        .format = image->format, .type = image->imageType, .tiling = image->tiling, .usage = image->usage };
+    VkImageFormatProperties2 can = { .sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2 };
+    return !i->GetPhysicalDeviceImageFormatProperties2(d->physical, &info, &can) &&
+           can.imageFormatProperties.maxExtent.width >= image->extent.width &&
+           can.imageFormatProperties.maxExtent.height >= image->extent.height &&
+           shared.externalMemoryProperties.externalMemoryFeatures & VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT;
+}
+
+/* Can the driver share linear images of this use? */
+static bool can_share(const struct device *d, const VkImageCreateInfo *image)
+{
+    const VkPhysicalDeviceExternalImageFormatInfo external = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO, .handleType = DMA_BUF };
+    const VkPhysicalDeviceImageFormatInfo2 info = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2,
+        .pNext = &external, .format = image->format, .type = image->imageType, .tiling = image->tiling,
+        .usage = image->usage };
+    VkExternalImageFormatProperties shared = { .sType = VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES };
+    VkImageFormatProperties2 can = { .sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2, .pNext = &shared };
+    if (d->instance->GetPhysicalDeviceImageFormatProperties2(d->physical, &info, &can))
+        return venus_can_share(d, image);
+    return can.imageFormatProperties.maxExtent.width >= image->extent.width &&
+           can.imageFormatProperties.maxExtent.height >= image->extent.height &&
+           shared.externalMemoryProperties.externalMemoryFeatures & VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT;
+}
+
+/* One linear image in memory of its own that can be given out. 'b' describes it for the window, its descriptor open. */
+static bool share_image(struct device *d, const VkImageCreateInfo *info, struct image *out, struct gpu_buffer *b)
+{
+    if (d->CreateImage(d->handle, info, NULL, &out->image)) return false;
+    VkMemoryRequirements needs;
+    d->GetImageMemoryRequirements(d->handle, out->image, &needs);
+    /* the display server has to be able to read it with the CPU, through its cache */
+    uint32_t type = memory_type(d, needs.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT);
+    if (type == UINT32_MAX) return false;
+    const VkMemoryDedicatedAllocateInfo own = { .sType = VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO,
+                                                .image = out->image };
+    const VkExportMemoryAllocateInfo given = { .sType = VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO, .pNext = &own,
+                                               .handleTypes = DMA_BUF };
+    const VkMemoryAllocateInfo memory = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .pNext = &given,
+                                          .allocationSize = needs.size, .memoryTypeIndex = type };
+    if (d->AllocateMemory(d->handle, &memory, NULL, &out->memory) ||
+        d->BindImageMemory(d->handle, out->image, out->memory, 0)) return false;
+    const VkImageSubresource plane = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0 };
+    VkSubresourceLayout at;
+    d->GetImageSubresourceLayout(d->handle, out->image, &plane, &at);
+    if (at.rowPitch % GPU_STRIDE || at.rowPitch > INT32_MAX) return false;
+    const VkMemoryGetFdInfoKHR get = { .sType = VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR, .memory = out->memory,
+                                       .handleType = DMA_BUF };
+    int fd;
+    if (d->GetMemoryFdKHR(d->handle, &get, &fd)) return false;
+    *b = (struct gpu_buffer){ .fd = fd, .format = GPU_XRGB8888, .offset = at.offset, .stride = (int32_t)at.rowPitch };
+    return true;
+}
+
+/* A swapchain whose images the window shows themselves. False: nothing is left of it, and the images are copied. */
+static bool build_shared(struct device *d, struct swapchain *sc, const VkSwapchainCreateInfoKHR *info)
+{
+    struct surface *s = sc->surface;
+    if (!d->share || !s->window || sc->mode != VK_PRESENT_MODE_FIFO_KHR || info->imageArrayLayers != 1 ||
+        getenv("MEOOS_WSI_COPY") || (s->unshared.width == sc->extent.width && s->unshared.height == sc->extent.height))
+        return false;
+    const VkExternalMemoryImageCreateInfo external = { .sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO,
+                                                       .handleTypes = DMA_BUF };
+    /* as wide as makes a row a multiple of GPU_STRIDE bytes: a few columns may be to the right of what is shown */
+    const VkImageCreateInfo image = { .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .pNext = &external,
+        .imageType = VK_IMAGE_TYPE_2D, .format = info->imageFormat, .mipLevels = 1, .arrayLayers = 1,
+        .extent = { (sc->extent.width + GPU_STRIDE / 4 - 1) / (GPU_STRIDE / 4) * (GPU_STRIDE / 4), sc->extent.height, 1 },
+        .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_LINEAR, .usage = info->imageUsage,
+        .sharingMode = info->imageSharingMode, .queueFamilyIndexCount = info->queueFamilyIndexCount,
+        .pQueueFamilyIndices = info->pQueueFamilyIndices };
+    if (!can_share(d, &image)) return false;
+
+    /* one on the screen, one on its way there and one for the app to draw into */
+    sc->count = MAX_IMAGES;
+    struct gpu_buffer b[MAX_IMAGES];
+    uint32_t n = 0;
+    bool ok = true;
+    while (ok && n < sc->count && (ok = share_image(d, &image, &sc->images[n], &b[n]))) n++;
+    const VkExportSemaphoreCreateInfo file = { .sType = VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO,
+                                               .handleTypes = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT };
+    const VkSemaphoreCreateInfo done = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, .pNext = &file };
+    for (uint32_t i = 0; ok && d->sync_file && i < n; i++)
+        ok = !d->CreateSemaphore(d->handle, &done, NULL, &sc->images[i].done);
+    const VkFenceCreateInfo fence = { .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+    if (ok) ok = !d->CreateFence(d->handle, &fence, NULL, &sc->fence);
+
+    pthread_mutex_lock(&s->lock);
+    if (ok) {
+        unshare(s);                                                 /* those of the swapchain before */
+        if (s->two) { wait_shown(s); syscall(C3_win_ctl, s->window, 23); s->two = false; }
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        b[i].w = (int32_t)sc->extent.width;
+        b[i].h = (int32_t)sc->extent.height;
+        ok = ok && (sc->images[i].slot = (int)syscall(C3_win_ctl, s->window, 26, &b[i])) >= 0;
+        close(b[i].fd);
+    }
+    if (ok) s->shares = sc;
+    else syscall(C3_win_ctl, s->window, 28, -1);
+    pthread_mutex_unlock(&s->lock);
+    if (ok) {
+        sc->shared = true;
+        return true;
+    }
+    s->unshared = sc->extent;
+    free_images(d, sc);
+    if (sc->fence) d->DestroyFence(d->handle, sc->fence, NULL);
+    sc->fence = VK_NULL_HANDLE;
+    return false;
 }
 
 static VkResult build_swapchain(struct device *d, struct swapchain *sc, const VkSwapchainCreateInfoKHR *info)
@@ -434,10 +650,17 @@ static VKAPI_ATTR VkResult VKAPI_CALL CreateSwapchainKHR(VkDevice device, const 
     sc->surface = surface;
     sc->extent = info->imageExtent;
     sc->mode = info->presentMode;
-    sc->count = info->minImageCount < MIN_IMAGES ? MIN_IMAGES
-              : info->minImageCount > MAX_IMAGES ? MAX_IMAGES : info->minImageCount;
+    sc->front = sc->pending = -1;
+    VkResult r = VK_SUCCESS;
+    if (!build_shared(d, sc, info)) {
+        pthread_mutex_lock(&surface->lock);
+        unshare(surface);
+        pthread_mutex_unlock(&surface->lock);
+        sc->count = info->minImageCount < MIN_IMAGES ? MIN_IMAGES
+                  : info->minImageCount > MAX_IMAGES ? MAX_IMAGES : info->minImageCount;
+        r = build_swapchain(d, sc, info);
+    }
     sc->last = sc->count - 1;
-    VkResult r = build_swapchain(d, sc, info);
     if (r) { free_swapchain(d, sc); return r; }
     ADD(swapchains, sc);
     *out = (VkSwapchainKHR)(uintptr_t)sc;
@@ -454,9 +677,10 @@ static VKAPI_ATTR void VKAPI_CALL DestroySwapchainKHR(VkDevice device, VkSwapcha
         return;
     }
     REMOVE(swapchains, sc);
-    /* the window's second buffer goes with the last swapchain that used it */
+    /* the window's second buffer goes with the last swapchain that used it, and so do shared images */
     struct surface *s = sc->surface;
     pthread_mutex_lock(&s->lock);
+    if (s->shares == sc) unshare(s);
     if (s->two && !has_swapchain(s)) {
         wait_shown(s);
         syscall(C3_win_ctl, s->window, 23);
@@ -476,18 +700,35 @@ static VKAPI_ATTR VkResult VKAPI_CALL GetSwapchainImagesKHR(VkDevice device, VkS
     return give(all, sc->count, sizeof(*all), count, images);
 }
 
+/* The next image that neither the app holds nor the window shows or is about to show */
+static bool free_image(const struct swapchain *sc, uint32_t *index)
+{
+    for (uint32_t i = 0; i < sc->count; i++) {
+        uint32_t next = (sc->last + 1 + i) % sc->count;
+        if (sc->images[next].acquired || (int)next == sc->front || (int)next == sc->pending) continue;
+        *index = next;
+        return true;
+    }
+    return false;
+}
+
 static VkResult acquire(struct device *d, struct swapchain *sc, uint64_t timeout, VkSemaphore semaphore,
                         VkFence fence, uint32_t *index)
 {
     bool hidden;
     VkResult state = sc->retired ? VK_ERROR_OUT_OF_DATE_KHR : swapchain_state(sc, &hidden);
     if (state) return state;
-    uint32_t i = 0, next = 0;
-    for (; i < sc->count; i++) {
-        next = (sc->last + 1 + i) % sc->count;
-        if (!sc->images[next].acquired) break;
+    uint32_t next = 0;
+    bool found = free_image(sc, &next);
+    if (!found && sc->pending >= 0) {
+        /* shared: the image on the screen is free once the next one is there */
+        pthread_mutex_lock(&sc->surface->lock);
+        bool answered = shared_answered(sc, timeout);
+        pthread_mutex_unlock(&sc->surface->lock);
+        if (!answered) return timeout ? VK_TIMEOUT : VK_NOT_READY;
+        found = free_image(sc, &next);
     }
-    if (i == sc->count) {
+    if (!found) {
         /* The app holds every image, and only its own present gives one back, which it may not call on this
          * swapchain while it is here: nothing can happen but the time passing */
         if (!timeout) return VK_NOT_READY;
@@ -653,6 +894,15 @@ static uint32_t family_of(const struct device *d, VkQueue queue)
 
 #define MAX_PRESENTED 16
 
+static VkResult present_shared(struct device *d, struct swapchain *sc, uint32_t index, struct rect changed)
+{
+    int fence = -1;
+    const VkSemaphoreGetFdInfoKHR get = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_GET_FD_INFO_KHR,
+        .semaphore = sc->images[index].done, .handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT };
+    VkResult r = get.semaphore ? d->GetSemaphoreFdKHR(d->handle, &get, &fence) : VK_SUCCESS;
+    return r ? r : show_shared(sc, index, fence, changed);
+}
+
 static VKAPI_ATTR VkResult VKAPI_CALL QueuePresentKHR(VkQueue queue, const VkPresentInfoKHR *info)
 {
     struct device *d = device_of(queue);
@@ -673,17 +923,22 @@ static VKAPI_ATTR VkResult VKAPI_CALL QueuePresentKHR(VkQueue queue, const VkPre
         if (e->sType == VK_STRUCTURE_TYPE_PRESENT_REGIONS_KHR) regions = (const VkPresentRegionsKHR *)e;
     if (regions && regions->swapchainCount != n) regions = NULL;
     VkResult results[MAX_PRESENTED], r = VK_SUCCESS;
-    uint32_t copied = 0;
+    uint32_t copied = 0, signalled = 0;
+    VkSemaphore done[MAX_PRESENTED];
     VkFence fence = VK_NULL_HANDLE;
     for (uint32_t i = 0; i < n; i++) {
         struct swapchain *sc = chains[i] = swapchain_of(info->pSwapchains[i]);
         bool hidden;
         results[i] = sc ? swapchain_state(sc, &hidden) : VK_ERROR_SURFACE_LOST_KHR;
-        if (results[i]) continue;
-        results[i] = record_copies(d, sc, family_of(d, queue));
+        if (!results[i] && !sc->shared) results[i] = record_copies(d, sc, family_of(d, queue));
         if (results[i]) continue;
         changed[i] = changed_of(sc, regions && regions->pRegions ? &regions->pRegions[i] : NULL);
         struct image *image = &sc->images[info->pImageIndices[i]];
+        if (sc->shared) {       /* no commands: the app's own change to the presentation layout makes it readable */
+            if (image->done) done[signalled++] = image->done;
+            else if (!fence) fence = sc->fence;
+            continue;
+        }
         record_copy(d, sc, image, changed[i]);
         copies[copied++] = image->copy;
         if (!fence) fence = sc->fence;
@@ -697,10 +952,10 @@ static VKAPI_ATTR VkResult VKAPI_CALL QueuePresentKHR(VkQueue queue, const VkPre
     for (uint32_t i = 0; i < info->waitSemaphoreCount; i++) wait[i] = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
     VkSubmitInfo submit = { .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .waitSemaphoreCount = info->waitSemaphoreCount,
         .pWaitSemaphores = info->pWaitSemaphores, .pWaitDstStageMask = wait, .commandBufferCount = copied,
-        .pCommandBuffers = copies };
+        .pCommandBuffers = copies, .signalSemaphoreCount = signalled, .pSignalSemaphores = done };
     if (fence) d->ResetFences(d->handle, 1, &fence);
     pthread_mutex_lock(&d->queue_lock);
-    if (copied || info->waitSemaphoreCount) r = d->QueueSubmit(queue, 1, &submit, fence);
+    if (copied || signalled || fence || info->waitSemaphoreCount) r = d->QueueSubmit(queue, 1, &submit, fence);
     pthread_mutex_unlock(&d->queue_lock);
     if (wait != stages) free(wait);
     /* step 2 */
@@ -708,7 +963,8 @@ static VKAPI_ATTR VkResult VKAPI_CALL QueuePresentKHR(VkQueue queue, const VkPre
     if (r) return r;
 
     for (uint32_t i = 0; i < n; i++) {
-        if (!results[i]) results[i] = show(d, chains[i], changed[i]);
+        if (!results[i] && chains[i]->shared) results[i] = present_shared(d, chains[i], info->pImageIndices[i], changed[i]);
+        else if (!results[i]) results[i] = show(d, chains[i], changed[i]);
         if (chains[i]) chains[i]->images[info->pImageIndices[i]].acquired = false;
         if (info->pResults) info->pResults[i] = results[i];
         if (results[i] < 0 && (r >= 0 || results[i] == VK_ERROR_SURFACE_LOST_KHR)) r = results[i];
@@ -784,6 +1040,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL CreateInstance(const VkInstanceCreateInfo 
     i->handle = *out;
     i->key = key_of(*out);
     i->gipa = gipa;
+    i->external = info->pApplicationInfo && info->pApplicationInfo->apiVersion >= VK_API_VERSION_1_1;
 #define LOAD(name) i->name = (PFN_vk##name)gipa(*out, "vk" #name);
     INSTANCE_FUNCTIONS(LOAD)
 #undef LOAD
@@ -846,6 +1103,22 @@ static bool has_extension(struct instance *i, VkPhysicalDevice physical, const c
     return found;
 }
 
+static const char *const sharing[] = { VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME,
+    VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME, VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME /* can be missing */ };
+#define SHARING (sizeof(sharing) / sizeof(*sharing))
+
+/* Can a semaphore of this device be given out as a sync file? */
+static bool gives_sync_files(const struct instance *i, VkPhysicalDevice physical)
+{
+    const VkPhysicalDeviceExternalSemaphoreInfo info = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_INFO,
+        .handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT };
+    VkExternalSemaphoreProperties can = { .sType = VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES };
+    if (i->GetPhysicalDeviceExternalSemaphoreProperties)
+        i->GetPhysicalDeviceExternalSemaphoreProperties(physical, &info, &can);
+    return can.externalSemaphoreFeatures & VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT;
+}
+
 static VKAPI_ATTR VkResult VKAPI_CALL CreateDevice(VkPhysicalDevice physical, const VkDeviceCreateInfo *info,
     const VkAllocationCallbacks *allocator, VkDevice *out)
 {
@@ -860,7 +1133,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL CreateDevice(VkPhysicalDevice physical, co
     link->u.pLayerInfo = link->u.pLayerInfo->pNext;
 
     /* the driver may not know VK_KHR_swapchain: it is ours, so it does not go down */
-    const char **names = malloc((info->enabledExtensionCount + 1) * sizeof(*names));
+    const char **names = malloc((info->enabledExtensionCount + 1 + SHARING) * sizeof(*names));
     if (!names) return VK_ERROR_OUT_OF_HOST_MEMORY;
     VkDeviceCreateInfo down = *info;
     uint32_t n = 0;
@@ -875,6 +1148,15 @@ static VKAPI_ATTR VkResult VKAPI_CALL CreateDevice(VkPhysicalDevice physical, co
     /* Venus turns an image's hand-over to the presentation layout into one to the "foreign" queue family */
     if (swapchain && !foreign && has_extension(i, physical, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME))
         names[n++] = VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME;
+    /* what shared images need, and the app did not ask for */
+    bool share = swapchain && i->external && i->GetPhysicalDeviceImageFormatProperties2, sync_file = share;
+    for (uint32_t e = 0; share && e < SHARING; e++) {
+        bool there = has_extension(i, physical, sharing[e]), asked = false;
+        for (uint32_t k = 0; k < n; k++) asked |= !strcmp(names[k], sharing[e]);
+        if (there && !asked) names[n++] = sharing[e];
+        if (!there && e < SHARING - 1) share = false;
+        sync_file &= there;
+    }
     down.ppEnabledExtensionNames = names;
     down.enabledExtensionCount = n;
     PFN_vkCreateDevice create = (PFN_vkCreateDevice)gipa(i->handle, "vkCreateDevice");
@@ -894,6 +1176,10 @@ static VKAPI_ATTR VkResult VKAPI_CALL CreateDevice(VkPhysicalDevice physical, co
 #define LOAD(name) d->name = (PFN_vk##name)gdpa(*out, "vk" #name);
     DEVICE_FUNCTIONS(LOAD)
 #undef LOAD
+    d->instance = i;
+    d->physical = physical;
+    d->share = share && d->GetMemoryFdKHR;
+    d->sync_file = sync_file && d->GetSemaphoreFdKHR && gives_sync_files(i, physical);
     for (uint32_t q = 0; q < info->queueCreateInfoCount; q++) {
         const VkDeviceQueueCreateInfo *queues = &info->pQueueCreateInfos[q];
         for (uint32_t index = 0; !queues->flags && index < queues->queueCount && d->queue_count < MAX_QUEUES; index++) {

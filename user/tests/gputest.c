@@ -365,12 +365,12 @@ static void syncobjs(long fd)
 /* ---- buffers as descriptors: given to the file by the test call, like syncobjs ---- */
 static void prime(long fd)
 {
-    struct drm_prime_handle none = { .handle = 1 };
-    check(ioc(fd, DRM_IOCTL_PRIME_HANDLE_TO_FD, &none) == -25, "no PRIME on virtio-gpu");
     struct drm_test_features on = { GPU_FEATURE_PRIME_TEST }, on2 = on;
     long other = gpu_open();
-    check(other >= 0 && !ioc(fd, DRM_IOCTL_TEST_FEATURES, &on) && !ioc(other, DRM_IOCTL_TEST_FEATURES, &on2),
-          "give two files PRIME");
+    check(other >= 0 && !ioc(fd, DRM_IOCTL_TEST_FEATURES, &on) && !ioc(other, DRM_IOCTL_TEST_FEATURES, &on2) &&
+          !context(other), "give two files PRIME");
+    struct drm_prime_handle none = { .handle = 0xFFFF };
+    check(ioc(fd, DRM_IOCTL_PRIME_HANDLE_TO_FD, &none) == -2, "no descriptor of a buffer that is none");
 
     uint32_t h = blob(fd, VIRTGPU_BLOB_FLAG_USE_MAPPABLE, BLOB, NULL, 0, NULL);
     long at = map_bo(fd, h, BLOB);

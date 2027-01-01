@@ -1,6 +1,8 @@
 /* Checks of the window-system layer (wsi.c, docs/vulkan-package.md "Window output") on a MeoOS window.
  *   wsitest              surfaces, swapchains, pixels in the window, resize, two windows, closed windows;
- *                        ends with "wsitest: passed"
+ *                        ends with "wsitest: passed". With frames that are copied (MEOOS_WSI_COPY): only those
+ *                        are in the window's own pixels, where a program can look
+ *   wsitest shared       the same for images that the window shows itself, without a copy
  *   wsitest leak [n]     makes a swapchain anew n times (default 1000), with pauses around it to read the memory
  *   wsitest loop         presents until the window is closed or the program is ended
  *   wsitest region       times IMMEDIATE frames of a window of up to 1280x720, whole and with a 64x32 changed part
@@ -448,6 +450,41 @@ static void closed_while_presenting(void)
     chain_free(&c);
 }
 
+/* Does the window show this chain's own images, and is the last one `rgb`? The window lets go of its buffers, which
+ * leaves the last picture in its own pixels; the chain needs a new swapchain after it. */
+static bool shared_is(struct chain *c, uint32_t rgb)
+{
+    for (int i = 0; i < 20; i++) usleep(5000);                  /* the frame may still wait for the display's turn */
+    if (looks(c, rgb, false)) { puts("wsitest: the picture was copied"); return false; }
+    return !syscall(C3_win_ctl, c->window, 28, 1L) && !syscall(C3_win_ctl, c->window, 28, -1L) && looks(c, rgb, true);
+}
+
+/* A window that opens or changes its size is animated, and the display server copies its picture meanwhile */
+static void settle(void) { sleep(1); }
+
+static void shared(void)
+{
+    struct chain c = chain_new(window_new(320, 240), VK_PRESENT_MODE_FIFO_KHR);
+    settle();
+    CHECK(frame(&c, red) == VK_SUCCESS && frame(&c, blue) == VK_SUCCESS && shared_is(&c, 0x2040c0),
+          "the window shows the image itself");
+    MUST(make(&c, VK_FORMAT_B8G8R8A8_SRGB, VK_PRESENT_MODE_FIFO_KHR));
+    CHECK(frame(&c, half) == VK_SUCCESS && shared_is(&c, 0xbcbcbc), "the sRGB format is encoded by the GPU");
+    MUST(make(&c, VK_FORMAT_B8G8R8A8_UNORM, VK_PRESENT_MODE_FIFO_KHR));
+    timeouts(&c);
+    double fifo = sixty_frames(&c);
+    printf("wsitest: 60 shared frames %.0f ms\n", fifo * 1000);
+    CHECK(fifo >= 0.9, "FIFO waits for a frame's time");
+    syscall(C3_win_ctl, c.window, 4, 400, 300);
+    CHECK(frame(&c, red) == VK_ERROR_OUT_OF_DATE_KHR, "a resize ends the swapchain");
+    settle();
+    MUST(make(&c, VK_FORMAT_B8G8R8A8_UNORM, VK_PRESENT_MODE_FIFO_KHR));
+    CHECK(frame(&c, red) == VK_SUCCESS && shared_is(&c, 0xc02010), "an image of the new size");
+    MUST(make(&c, VK_FORMAT_B8G8R8A8_UNORM, VK_PRESENT_MODE_IMMEDIATE_KHR));
+    CHECK(frame(&c, blue) == VK_SUCCESS && shows(&c, 0x2040c0), "IMMEDIATE copies");
+    chain_free(&c);
+}
+
 static void headless(void)
 {
     struct chain c = chain_new(0, VK_PRESENT_MODE_FIFO_KHR);
@@ -474,11 +511,15 @@ static void leak(int times)
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IOLBF, 0);
+    bool sharing = argc > 1 && (!strcmp(argv[1], "shared") || !strcmp(argv[1], "loop"));
+    if (!sharing) setenv("MEOOS_WSI_COPY", "1", 1);
     set_up();
     if (argc > 1 && !strcmp(argv[1], "leak")) {
         leak(argc > 2 ? atoi(argv[2]) : 1000);
     } else if (argc > 1 && !strcmp(argv[1], "region")) {
         region_timing();
+    } else if (argc > 1 && !strcmp(argv[1], "shared")) {
+        shared();
     } else if (argc > 1 && !strcmp(argv[1], "loop")) {
         struct chain c = chain_new(window_new(320, 240), VK_PRESENT_MODE_FIFO_KHR);
         puts("wsitest: presenting");

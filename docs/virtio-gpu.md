@@ -144,6 +144,13 @@ desktop. `hostmem` is at most 256M: the guest reaches PCI memory below 1 GB only
 `Failed to create sync opengl context` once; Vulkan works. (With ramfb added **before** the GPU, QEMU stops
 with an assertion: virglrenderer needs the first console.)
 
+### Buffers shared by programs
+
+For windows that show a program's buffer without a copy ([gpu-window-buffers.md](gpu-window-buffers.md)) the program's
+Vulkan context has to give memory to the composer's. virglrenderer on macOS does not offer that as it is: apply
+`tools/venus/virglrenderer-dma-buf.patch` to the version above, install it in a directory of its own and start QEMU with
+that library. Without it everything works, with copies.
+
 The make targets start every ARM64 machine with `-M virt,highmem-ecam=off`, so that the kernel can reach PCI
 configuration space. On a hand-written QEMU command line without it, the boot log has one extra line
 (`[pci] configuration space ... is out of reach`); nothing else changes, and no GPU is found.
