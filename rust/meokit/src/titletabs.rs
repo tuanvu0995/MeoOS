@@ -237,22 +237,32 @@ fn layout(count: usize, pinned: usize, active: usize, window_w: i32, held: Optio
         l.used = (SEP + NEW_W).min(max);
         return l;
     }
-    // The pinned tabs, as many as there is room for; the arrow lists the rest.
     let space = max - SEP - NEW_W;
     let pins = (pinned as i32).min(count);
-    let pins_shown = pins.min((space / PINNED_W).max(0));
+    let others = count - pins;
+    let front_is_other = active >= pins;
+    // The pinned tabs stand first, all of them unless that leaves no room for the others: then as many as leave
+    // it, among them the active one, and the arrow lists the rest.
+    let big = if front_is_other { TAB_ACTIVE_MIN_W } else { TAB_MIN_W };
+    let need = if others == 0 { 0 } else { (big + (others - 1) * TAB_MIN_W).min(big + ARROW_W + SEP) };
+    let mut pins_shown = pins;
+    if pins * PINNED_W + need > space {
+        let room = space - ARROW_W - SEP - if front_is_other { big } else { 0 };
+        let least = i32::from(!front_is_other && space >= PINNED_W);
+        pins_shown = (room / PINNED_W).clamp(least, pins.max(least));
+    }
+    let first_pin = if front_is_other { 0 } else { (active - pins_shown / 2).clamp(0, pins - pins_shown) };
     let mut x = STRIP_X + SEP;
-    for i in 0..pins_shown {
+    for i in first_pin..first_pin + pins_shown {
         l.cells.push(Cell { tab: i as usize, x, w: PINNED_W - SEP, pinned: true });
         x += PINNED_W;
     }
-    // The other tabs share what is left.
-    let space = space - pins_shown * PINNED_W;
-    let others = count - pins;
-    let front_is_other = active >= pins;
+    // The other tabs share what is left. With pinned tabs hidden the arrow is there already.
+    let hidden = if pins_shown < pins { ARROW_W + SEP } else { 0 };
+    let space = (space - pins_shown * PINNED_W - hidden).max(if pins == 0 { i32::MIN } else { 0 });
     let (mut tab, mut front) = (TAB_W, TAB_W);
-    let (mut first, mut shown) = (pins, if pins_shown < pins { 0 } else { others });
-    let fits = |h: &Held| h.active + (others - 1) * h.tab <= space;
+    let (mut first, mut shown) = (pins, others);
+    let fits = |h: &Held| others > 0 && h.active + (others - 1) * h.tab <= space;
     let held = held.filter(fits);
     if let Some(h) = held {
         (tab, front) = (h.tab, h.active);
@@ -266,20 +276,30 @@ fn layout(count: usize, pinned: usize, active: usize, window_w: i32, held: Optio
         }
         if others > 1 && tab < TAB_MIN_W {
             // those around the active one, and the arrow lists all
-            let space = space - ARROW_W - SEP;
-            let big = if front_is_other { TAB_ACTIVE_MIN_W } else { TAB_MIN_W };
-            shown = (1 + (space - big).max(0) / TAB_MIN_W).min(others);
-            first = (active - shown / 2).clamp(pins, count - shown);
-            tab = if shown > 1 { (space - big) / (shown - 1) } else { TAB_MIN_W };
-            front = if shown > 1 { big } else { space.clamp(0, big) };
+            let space = if hidden > 0 { space } else { space - ARROW_W - SEP };
+            if front_is_other {
+                shown = (1 + (space - big).max(0) / TAB_MIN_W).min(others);
+                first = (active - shown / 2).clamp(pins, count - shown);
+                tab = if shown > 1 { (space - big) / (shown - 1) } else { TAB_MIN_W };
+                front = if shown > 1 { big } else { space.clamp(0, big) };
+            } else {
+                // a pinned tab is the active one: all of these are alike
+                shown = (space / TAB_MIN_W).clamp(0, others);
+                first = pins;
+                tab = if shown > 0 { space / shown } else { 0 };
+                front = tab;
+            }
         }
+    }
+    if pins > 0 && (space == 0 || !front_is_other && space < TAB_MIN_W) {
+        shown = 0;
     }
     for i in first..first + shown {
         let w = (if i == active { front } else { tab } - SEP).max(0);
         l.cells.push(Cell { tab: i as usize, x, w, pinned: false });
         x += w + SEP;
     }
-    if pins_shown + shown < count {
+    if pins_shown + shown < count && (pins == 0 || x + ARROW_W <= STRIP_X + max) {
         l.arrow = Some(x);
         x += ARROW_W + SEP;
     }
@@ -379,14 +399,20 @@ impl Strip {
         matches!(self.press, Some(Press { part: Part::Body(i), dragging: true, .. }) if i == tab)
     }
 
-    /// Where a dragged tab would go: the index it is put before, among the tabs as they are.
-    fn drop_before(&self, x: i32) -> usize {
-        for cell in &self.layout.cells {
-            if x < cell.x + cell.w / 2 {
-                return cell.tab;
-            }
+    /// Where a dragged tab would go: the index it is put before, among the tabs as they are. It stays in the
+    /// group it is in, the `pins` pinned tabs or the others.
+    fn drop_before(&self, x: i32, from: usize, pins: usize, count: usize) -> usize {
+        let before = self
+            .layout
+            .cells
+            .iter()
+            .find(|cell| x < cell.x + cell.w / 2)
+            .map_or_else(|| self.layout.cells.last().map_or(0, |c| c.tab + 1), |cell| cell.tab);
+        if from < pins {
+            before.min(pins)
+        } else {
+            before.max(pins).min(count)
         }
-        self.layout.cells.last().map_or(0, |c| c.tab + 1)
     }
 
     /// Lay the tabs out and take the pointer of this frame. Call it once a frame, before `draw`; an app that
@@ -424,20 +450,20 @@ impl Strip {
             if let Some(press) = self.press.take() {
                 match press.part {
                     Part::Body(from) if press.dragging && from < tabs.len() => {
-                        let before = self.drop_before(input.x);
+                        let before = self.drop_before(input.x, from, pins(tabs), tabs.len());
                         let to = if before > from { before - 1 } else { before };
-                        // a tab stays among its own kind
-                        let pinned = pins(tabs);
-                        let to = if from < pinned { to.min(pinned - 1) } else { to.max(pinned) };
                         if to != from {
                             event = Event::Move { from, to };
                         }
                     }
                     part if at == Some(part) => match part {
                         Part::Close(i) => {
-                            let width = |active_one: bool| self.layout.cells.iter().find(|c| !c.pinned && (c.tab == active) == active_one).map(|c| c.w);
-                            let front = width(true).map_or(TAB_W, |w| w + SEP);
-                            let tab = width(false).map_or(front, |w| w + SEP);
+                            // the pinned tabs never change; with one of them active, no other is wider
+                            let width = |active_one: bool| self.layout.cells.iter().find(|c| !c.pinned && (c.tab == active) == active_one).map(|c| c.w + SEP);
+                            let (front, tab) = match (width(true), width(false)) {
+                                (Some(front), tab) => (front, tab.unwrap_or(front)),
+                                (None, tab) => (tab.unwrap_or(TAB_W), tab.unwrap_or(TAB_W)),
+                            };
                             self.held = Some(Held { tab, active: front, used: self.layout.used });
                             event = Event::Close(i);
                         }
@@ -527,6 +553,14 @@ impl Strip {
         self.draw_drag(p, tabs, active, front, colors, own);
     }
 
+    /// Where the line stands that marks the place before the tab `before`: at that tab's left edge, or after
+    /// the last tab shown that comes before it.
+    fn line_at(&self, before: usize) -> Option<i32> {
+        let cells = &self.layout.cells;
+        let after = cells.iter().rev().find(|c| c.tab < before).map(|c| c.x + c.w);
+        cells.iter().find(|c| c.tab == before).map(|c| c.x - SEP).or(after)
+    }
+
     fn draw_tab<P: Paint>(&self, p: &mut P, cell: &Cell, tab: &Tab, look: &Look, at: Option<Part>, active: usize) {
         let c = look.colors;
         let down = self.press.map(|s| s.part);
@@ -595,11 +629,10 @@ impl Strip {
         let look = Look { area: inner, active: false, hover: true, pressed: false, front, title: tab.title, picture: tab.picture, colors };
         match own {
             Some(draw) => draw(p, &look),
-            None => self.draw_tab(p, &Cell { tab: from, x, w, pinned: tab.pinned }, tab, &Look { area, ..look }, None, active),
+            None => self.draw_tab(p, &Cell { tab: from, x, w, pinned: from < pins(tabs) }, tab, &Look { area, ..look }, None, active),
         }
-        let before = self.drop_before(self.pointer.0);
-        let line_x = self.layout.cells.iter().find(|c| c.tab == before).map(|c| c.x - SEP);
-        if let Some(line_x) = line_x.or_else(|| self.layout.cells.last().map(|c| c.x + c.w)) {
+        let before = self.drop_before(self.pointer.0, from, pins(tabs), tabs.len());
+        if let Some(line_x) = self.line_at(before) {
             p.fill(Area { x: line_x, y: 0, w: MARK, h: BAR_H }, colors.accent);
         }
     }
@@ -766,5 +799,56 @@ mod tests {
                 assert!(l.used <= (w - STRIP_X - FREE_END).max(0), "{pinned} pinned in {w}");
             }
         }
+    }
+
+    #[test]
+    fn the_active_tab_always_has_a_place() {
+        for w in [200, 320, 480, 720, 1920] {
+            for count in 1..=MAX_TABS {
+                for pinned in 0..=count {
+                    for active in 0..count {
+                        let l = layout(count, pinned, active, w, None);
+                        assert!(l.cells.iter().any(|c| c.tab == active && c.w > 0), "{pinned} of {count}, {active} shown in {w}: {l:?}");
+                        assert!(l.used <= w - STRIP_X - FREE_END, "{pinned} of {count} in {w}");
+                        let end = l.arrow.map_or(0, |a| a + ARROW_W).max(l.cells.iter().map(|c| c.x + c.w).max().unwrap_or(0));
+                        assert!(pinned == 0 || end <= STRIP_X + l.used, "{pinned} of {count}, {active} in {w}: {l:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_drop_and_its_line_keep_to_the_group() {
+        let mut list = tabs(4);
+        list[0].pinned = true;
+        list[1].pinned = true;
+        let mut s = Strip::new();
+        s.update(Input { x: -1, y: -1, ..Input::default() }, &list, 0, 720);
+        let cells = s.layout().cells.clone();
+        let boundary = cells[2].x - SEP;
+        let past_the_end = cells[3].x + cells[3].w;
+        assert_eq!(s.line_at(s.drop_before(past_the_end, 0, 2, 4)), Some(boundary));
+        assert_eq!(s.line_at(s.drop_before(STRIP_X, 3, 2, 4)), Some(boundary));
+        // a flag on a tab after an unpinned one does not make it part of the group
+        list[0].pinned = false;
+        list[1].pinned = false;
+        list[3].pinned = true;
+        assert_eq!(pins(&list), 0);
+    }
+
+    #[test]
+    fn widths_stay_after_closing_while_a_pinned_tab_is_active() {
+        let mut list = tabs(5);
+        list[0].pinned = true;
+        let mut s = Strip::new();
+        s.update(Input { x: -1, y: -1, ..Input::default() }, &list, 0, 720);
+        let before = s.layout().clone();
+        let close = close_area(&before.cells[1]);
+        assert_eq!(click(&mut s, close.x + 8, close.y + 8, &list, 0, 720).1, Event::Close(1));
+        list.pop();
+        s.update(Input { x: close.x + 8, y: close.y + 8, ..Input::default() }, &list, 0, 720);
+        assert_eq!(s.layout().cells[1].w, before.cells[1].w);
+        assert_eq!(s.strip_width(), before.used);
     }
 }
