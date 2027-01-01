@@ -5,6 +5,7 @@
  *                                prompt: lock admin permission, appearing in the middle of the change
  *   animtest close-during | resize-during   the window goes, or changes size, while it moves
  *   animtest off                 with ui.animations off nothing moves
+ *   animtest many                more windows than the composer has layers for: they still move
  *   animtest gone <change>       the composer ends or is late during the change (composetest animdie|animslow) */
 #ifdef C3_TESTS
 #include "c3os.h"
@@ -12,6 +13,7 @@
 #include "session.h"
 #include "settings.h"
 #include "composer.h"
+#include "winlayers.h"
 #include "frame_test.h"
 #include "gui_session.h"
 #include "../include/confirm.h"
@@ -169,6 +171,26 @@ static void off(void)
     setting_set_int("ui.animations", was);
 }
 
+/* One window more than there are layers, opened while the one before still moves: the CPU takes over */
+static void many(void)
+{
+    int id[WINLAYERS_MAX + 1];
+    for (int i = 0; i < WINLAYERS_MAX; i++) id[i] = window();
+    task_sleep(MIDWAY);
+    id[WINLAYERS_MAX] = window();
+    task_sleep(MIDWAY);
+    check("many: a window opens with a movement", win_test_anims() > 0);
+    task_sleep(600);
+    check("many: the screen is whole", screen_is_scene());
+    win_close(id[WINLAYERS_MAX]);
+    task_sleep(MIDWAY);
+    check("many: closing moves too", win_test_anims() > 0);
+    for (int i = 0; i < WINLAYERS_MAX; i++) win_close(id[i]);
+    task_sleep(600);
+    check("many: nothing moves any more", win_test_anims() == 0);
+    check("many: the screen is whole afterwards", screen_is_scene());
+}
+
 static void gone(const char *change)
 {
     int id = start(change);
@@ -179,7 +201,7 @@ static void gone(const char *change)
     if (strcmp(change, "close")) win_close(id);
 }
 
-APP(animtest, "<change> <prompt> [user] | close-during | resize-during | off | gone <change>",
+APP(animtest, "<change> <prompt> [user] | close-during | resize-during | off | many | gone <change>",
     "test: window transitions and what interrupts them (docs/animations.md)")
 {
     failed = 0;
@@ -187,6 +209,7 @@ APP(animtest, "<change> <prompt> [user] | close-during | resize-during | off | g
     else {
         check("a composer draws the screen", composer_ready && composer_ready());
         if (argc == 2 && !strcmp(argv[1], "off")) off();
+        else if (argc == 2 && !strcmp(argv[1], "many")) many();
         else if (argc == 2) during(!strcmp(argv[1], "close-during"));
         else if (argc >= 3) interrupted(argv[1], argv[2], argc > 3 ? argv[3] : "tester");
         else return USAGE;
