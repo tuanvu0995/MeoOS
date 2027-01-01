@@ -97,7 +97,7 @@ void dockview_draw(struct gfx_surface *s, const struct dockview *v)
         bool open = i == v->open;
         if (open || i == v->hot) gfx_rrect(s, c->r.x, c->r.y, c->r.w, c->r.h, UI_DS_RADIUS, open ? UI_DS_PINK : DS(HOVER));
         if (c->kind == DOCK_APP) {
-            icon(s, &c->r, c->app == v->bubble ? v->bubble_size : size, &v->app[c->app]);
+            icon(s, &c->r, c->app == v->pushed ? v->pushed_size : size, &v->app[c->app]);
             marks(s, v, &c->r, v->app[c->app].windows, open ? DS(ON_ACCENT) : DS(TEXT_PINK));
         } else if (c->kind == DOCK_TRASH) {
             int grown = dock_trash_size(v->trash_items, p->cell_px != DOCK_CELL);

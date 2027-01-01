@@ -34,9 +34,9 @@ task of its own (`gui/trashcount.c`) looks every 2 s, so the display server neve
 
 ## An app that is starting
 
-From the moment the display server starts a program until its window is there, the app's icon swells to the size
-of its cell and back, every 0.6 s, always in whole swells and for 8 s at most. An app that is not kept gets its
-cell at once. Off with the setting `ui.animations`. A hidden dock shows nothing.
+From the moment the display server starts a program until its window is there, the app's icon is pushed like a
+button: down to 26 px, up to 38 and back to its size, every 0.6 s, always in whole pushes and for 8 s at most. A small icon (16 px) cannot be
+drawn smaller, so it only rises (to 22 px). An app that is not kept gets its cell at once. Off with the setting `ui.animations`. A hidden dock shows nothing.
 
 ## What the pointer and keys do
 

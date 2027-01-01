@@ -26,10 +26,11 @@ int main(void)
     CHECK(dock_trash_size(0, true) == 16 && dock_trash_size(1, true) == 18 && dock_trash_size(50, true) == 24);
     for (int i = 1; i <= TRASH_FULL; i++) CHECK(dock_trash_size(i, false) >= dock_trash_size(i - 1, false));
 
-    /* the bubble of an app that starts: from the icon to the cell and back */
-    CHECK(dock_bubble_size(0, false) == 32 && dock_bubble_size(DOCK_BUBBLE_US / 2, false) == 40);
-    CHECK(dock_bubble_size(DOCK_BUBBLE_US, false) == 32 && dock_bubble_size(DOCK_BUBBLE_US * 3 / 2, true) == 24);
-    CHECK(dock_bubble_size(DOCK_BUBBLE_US / 4, false) > 32 && dock_bubble_size(DOCK_BUBBLE_US / 4, false) < 40);
+    /* the push of an app that starts: down, up past its size, back, rest */
+    CHECK(dock_push_size(0, false) == 32 && dock_push_size(120000, false) == 26);
+    CHECK(dock_push_size(300000, false) == 38 && dock_push_size(420000, false) == 32);
+    CHECK(dock_push_size(500000, false) == 32 && dock_push_size(DOCK_PUSH_US + 120000, false) == 26);
+    CHECK(dock_push_size(120000, true) == 16 && dock_push_size(300000, true) == 22);
 
     /* left and right: against the edge, centred below the bar; no app: only the Trash */
     dock_layout(&p, 2, 2, DOCK_LEFT, true, 800, 600, 24);

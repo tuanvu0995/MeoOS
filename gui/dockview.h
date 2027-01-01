@@ -20,7 +20,7 @@ struct dockview {
     int hot;                    /* the cell under the pointer, or -1 */
     int open;                   /* the cell whose menu is open, or -1 */
     int drop;                   /* a drag: the insertion line before this kept app, or -1 */
-    int bubble, bubble_size;    /* the app that is starting (or -1) and the size of its icon now */
+    int pushed, pushed_size;    /* the app that is starting (or -1) and the size of its icon now */
     int trash_items;            /* in the Trash, as far as TRASH_FULL counts */
     int ghost, gx, gy;          /* a drag: the dragged app (or -1) and where the pointer is */
     bool dark;

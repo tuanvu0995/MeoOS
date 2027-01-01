@@ -20,7 +20,7 @@ The effects chosen for MeoOS. Opening takes 200 ms, everything else 160 ms.
 | Maximize, put back | a snapshot of the window is stretched from one rectangle to the other; the app redraws at the final size | ease in-out |
 | Menus and panels | instant | |
 | Notification toasts | instant | |
-| An app is starting | its dock icon swells and shrinks ([dock.md](dock.md#an-app-that-is-starting)) | ease out |
+| An app is starting | its dock icon is pushed down and pops up ([dock.md](dock.md#an-app-that-is-starting)) | ease out |
 | Toggle switch knob, list selection highlight | slides. **Planned**, in the Rust toolkit | |
 
 The last row is inside an app's own window, so it belongs to the toolkit (`rust/c3apps/src/ui.rs`), not to the

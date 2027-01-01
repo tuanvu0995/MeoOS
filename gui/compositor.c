@@ -345,11 +345,11 @@ static struct { int pid; uint32_t at; } launching;
 static struct { int x, y; uint32_t ms; } click;
 #define CLICK_OPENS_MS  5000u
 /* The dock's icon of the app that is starting (docs/dock.md). app empty: none. stop: when it may end, 0 until
- * a window of the app is there; it always runs whole bubbles. */
-static struct { char app[INST_APP_MAX]; int pid; uint64_t t0, stop; } bubble;
-#define BUBBLE_MAX_US   8000000u                /* a program that never opens a window */
+ * a window of the app is there; it always runs whole pushes. */
+static struct { char app[INST_APP_MAX]; int pid; uint64_t t0, stop; } push;
+#define PUSH_MAX_US   8000000u                /* a program that never opens a window */
 static void launch_started(int pid, const char *app);
-static void bubble_end(void);
+static void push_end(void);
 static int launch(const char *line, bool delivering);
 static int drag_x0, drag_y0;        /* where the dragged window was when the drag began */
 static bool drag_moves;             /* the pointer has left the place of the press (ptr_dragged): the window or the edge follows it */
@@ -916,7 +916,7 @@ int win_create_ex(const struct win_opts *opts)
     win->owner = me->id;
     win->owner_serial = me->serial;
     if (win->owner == launching.pid) launching.pid = 0;
-    if (win->owner == bubble.pid || (pr && !strcmp(pr->app_id, bubble.app))) bubble_end();
+    if (win->owner == push.pid || (pr && !strcmp(pr->app_id, push.app))) push_end();
     if (pr) {
         strlcpy(win->app, pr->app_id, sizeof(win->app));
         if (pr->is_system && !pr->restrict_level) win->helper_of = pr->over_win;     /* who may, see sys_win_ctl */
@@ -1709,11 +1709,11 @@ static struct win *document_window(const char *app, int uid, const char *arg)
     return NULL;
 }
 
-/* The app has a window now: its bubble ends when it is back at rest */
-static void bubble_end(void)
+/* The app has a window now: its push ends when it is back at rest */
+static void push_end(void)
 {
-    uint64_t t = platform_time_us() - bubble.t0;
-    if (bubble.app[0] && !bubble.stop) bubble.stop = bubble.t0 + (t / DOCK_BUBBLE_US + 1) * DOCK_BUBBLE_US;
+    uint64_t t = platform_time_us() - push.t0;
+    if (push.app[0] && !push.stop) push.stop = push.t0 + (t / DOCK_PUSH_US + 1) * DOCK_PUSH_US;
 }
 
 /* With the lock held, after a program was started: unless it has opened a window already */
@@ -1721,15 +1721,15 @@ static void launch_started(int pid, const char *app)
 {
     if (pid <= 0) return;
     if (setting_get_int("ui.animations", 1)) {
-        strlcpy(bubble.app, app, sizeof(bubble.app));
-        bubble.pid = pid;
-        bubble.t0 = platform_time_us();
-        bubble.stop = 0;
+        strlcpy(push.app, app, sizeof(push.app));
+        push.pid = pid;
+        push.t0 = platform_time_us();
+        push.stop = 0;
         scene_dirty = true;                     /* an app that is not kept gets its cell now */
     }
     for (int i = 0; i < norder; i++) {
         const struct win *w = by_id(order[i]);
-        if (w && w->owner == pid) { bubble_end(); return; }
+        if (w && w->owner == pid) { push_end(); return; }
     }
     launching.pid = pid;
     launching.at = millis();
@@ -2569,9 +2569,9 @@ static void dock_now(struct dockview *v)
         int n = app_windows(app_of(w), &oldest);
         dock_add(v, app_of(w), oldest, n);
     }
-    if (bubble.app[0] && !dock_has(v, bubble.app)) dock_add(v, bubble.app, NULL, 0);   /* starting, no window yet */
+    if (push.app[0] && !dock_has(v, push.app)) dock_add(v, push.app, NULL, 0);   /* starting, no window yet */
     dock_layout(&v->plan, v->napps, v->nkept, dk.edge, dk.small, GUI_W, GUI_H, PANEL_H);
-    v->hot = v->open = v->drop = v->ghost = v->bubble = -1;
+    v->hot = v->open = v->drop = v->ghost = v->pushed = -1;
     v->trash_items = trash_count_items();
     v->dark = dark;
 }
@@ -2634,20 +2634,20 @@ static void dock_state(struct dockview *v)
         v->gx = mx; v->gy = my;
         if (dock_at(&v->plan, mx, my) >= 0) v->drop = dock_drop_at(&v->plan, v->nkept, mx, my);
     } else if (pop.kind == P_NONE) v->hot = dock_at(&v->plan, mx, my);
-    for (int i = 0; bubble.app[0] && i < v->napps; i++)
-        if (!strcmp(v->app[i].id, bubble.app)) {
-            v->bubble = i;
-            v->bubble_size = dock_bubble_size((uint32_t)(platform_time_us() - bubble.t0), dk.small);
+    for (int i = 0; push.app[0] && i < v->napps; i++)
+        if (!strcmp(v->app[i].id, push.app)) {
+            v->pushed = i;
+            v->pushed_size = dock_push_size((uint32_t)(platform_time_us() - push.t0), dk.small);
         }
 }
 
-/* One frame of the bubble: its cell changes, and at the end the dock may lose the cell */
-static void bubble_frame(uint64_t now_us)
+/* One frame of the push: its cell changes, and at the end the dock may lose the cell */
+static void push_frame(uint64_t now_us)
 {
-    if (!bubble.app[0]) return;
-    if ((bubble.stop && now_us >= bubble.stop) || now_us - bubble.t0 >= BUBBLE_MAX_US) {
-        bubble.app[0] = 0;
-        bubble.pid = 0;
+    if (!push.app[0]) return;
+    if ((push.stop && now_us >= push.stop) || now_us - push.t0 >= PUSH_MAX_US) {
+        push.app[0] = 0;
+        push.pid = 0;
         scene_dirty = true;
     } else if (dk.area.x1 > dk.area.x0) {
         damage(dk.area.x0, dk.area.y0, dk.area.x1 - dk.area.x0, dk.area.y1 - dk.area.y0);
@@ -8464,7 +8464,7 @@ static uint64_t loop_wait(uint64_t next_frame, bool input_irq, bool shield)
         ms = sooner(ms, at >= now ? at + 1000 : now + POLL_MS * 1000, now); /* past due: the app is behind */
     }
     bool frame = ndmg || scene_dirty || present_waiting || winanim_active() || winswitch_wants_panel(now_ms()) ||
-                 (bubble.app[0] && !shield);
+                 (push.app[0] && !shield);
     for_each_win(w) {
         if (w->stand) {                                                 /* a resized window is waited for */
             int32_t left = (int32_t)(w->stand_until - millis());
@@ -8712,7 +8712,7 @@ APP_DEFINE(gui, "", "display server (compositor)", CMD_ROOT | CMD_SERVICE, GUI_S
             if (collect_presents()) app_pixels = true;
         }
         if (due && winanim_active()) transition_frame(platform_time_us());  /* one step per frame */
-        if (due && !shield) bubble_frame(platform_time_us());
+        if (due && !shield) push_frame(platform_time_us());
         fullscreen_tick();
         if (winswitch_tick(now_ms())) switcher_damage();
         windows_flush(scene_dirty || ndmg);                         /* before the frame takes the damage */
