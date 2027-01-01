@@ -251,8 +251,9 @@ builds can give a file the feature (`DRM_IOCTL_TEST_FEATURES`); `gputest` uses t
 
 For drivers with `GPU_FEATURE_PRIME`. The Intel driver and virtio-gpu offer it. A device that has to
 be told which context may use a buffer has two hooks (`bo_import()`, `bo_close()` in `struct gpu_driver`): virtio-gpu
-attaches the buffer to the importing file's context and detaches it when that file's handle goes. What
-the host needs for that: [virtio-gpu.md](virtio-gpu.md#buffers-shared-by-programs).
+attaches the buffer to the importing file's context and detaches it when that file's handle goes. A file
+without a context may import too, as on Linux (GBM only looks the handle up); `CONTEXT_INIT` attaches what it holds.
+What the host needs for that: [virtio-gpu.md](virtio-gpu.md#buffers-shared-by-programs).
 
 - `PRIME_HANDLE_TO_FD` gives a descriptor of a buffer (`DRM_CLOEXEC`, `DRM_RDWR`). It can be passed to another
   program, and `mmap(MAP_SHARED)` on it maps the buffer at an offset into it; writing needs `DRM_RDWR`.
