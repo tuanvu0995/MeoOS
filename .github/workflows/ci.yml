@@ -1,0 +1,81 @@
+# Every pull request: `make check`, then the amd64 test image boots in QEMU and runs a short set of cases
+# (docs/ci.md). A change to documentation alone is not built.
+name: ci
+
+on:
+  pull_request:
+
+# a new push to a pull request cancels the run of the previous one
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# pull requests come from strangers too: read only, no secrets
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: 1.100.1
+
+jobs:
+  amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2              # the merge commit and the base branch's side of it
+          persist-credentials: false
+
+      - name: Is there anything to build?
+        id: changes
+        run: |
+          git diff --check HEAD^1 -- . ':!third_party' ':!*.patch'
+          if git diff --name-only HEAD^1 | grep -qvE '^(docs/.*|[^/]*\.md|LICENSE|\.github/(ISSUE_TEMPLATE/.*|[^/]*\.md|CODEOWNERS))$'; then
+              echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+              echo "only documentation changed: nothing to build"
+          fi
+
+      - name: Set up the build machine
+        if: steps.changes.outputs.code
+        run: tools/ci/setup.sh amd64
+
+      - name: make check
+        if: steps.changes.outputs.code
+        run: make check CHECK_BASE=HEAD^1
+
+      - name: Tests that need no QEMU
+        if: steps.changes.outputs.code
+        run: |
+          python3 tools/appreuse-test.py
+          python3 tools/sysapp-test.py
+          python3 tools/genapps_test.py
+
+      - name: Build the test image
+        if: steps.changes.outputs.code
+        run: make -j"$(nproc)" SOC=qemu-pc BUILD=build-test-amd64 TEST=1 TESTS=1 SANDBOX_DEMO=1
+
+      - name: Boot it and run the short set
+        if: steps.changes.outputs.code
+        env:
+          ARCH: amd64
+          C3_SKIP_BUILD: "1"
+          C3_SKIP_FRESH: "1"
+          C3_SMP: "4"
+          C3_TIMEOUT_SCALE: "3"
+          C3_OUT: ${{ runner.temp }}/test-out
+        run: |
+          # KVM is not promised on GitHub's runners: use it when it is there, otherwise QEMU emulates
+          if [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm; then export C3_QEMU_EXTRA="-accel kvm"; fi
+          echo "QEMU: ${C3_QEMU_EXTRA:-emulation}"
+          tests/run.sh 01_boot 03_files 14_lifecycle
+
+      - name: Keep the logs of a failed run
+        if: failure() && steps.changes.outputs.code
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-logs
+          path: ${{ runner.temp }}/test-out
+          if-no-files-found: ignore
+          retention-days: 7

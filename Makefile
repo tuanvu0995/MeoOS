@@ -358,6 +358,8 @@ endif
 # Installable apps: signed .c3pkg files (docs/packages.md)
 include tools/c3pkg/c3pkg.mk
 include tools/kmod.mk
+# make check: the type check before a push, and in CI
+include tools/check.mk
 
 FORCE:
 .PHONY: FORCE

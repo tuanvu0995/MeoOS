@@ -19,6 +19,7 @@ That history is not part of the public repository.
 | [coding-style.md](coding-style.md) | you are about to write or review code: hard rules, layers, C and Rust style, recipes |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | you are about to commit: worktrees, branches, rebase, checks before merge |
 | [../AGENTS.md](../AGENTS.md) | you are an AI agent working in this repository |
+| [ci.md](ci.md) | you are about to push (`make check`), or change what CI runs on a pull request or a tag |
 | [releases.md](releases.md) | you cut a release or a fix release, or need the version numbering and what the code does with versions today |
 | [docs-site.md](docs-site.md) | you build the documentation site, or change how it is generated |
 | [code-audit.md](code-audit.md) | you look for cleanup work, or wonder whether an oddity is already known |
