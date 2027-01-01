@@ -7,7 +7,7 @@
 set -e
 cd "$(dirname "$0")/.."
 BUILD=${1:-build-relink}
-SOURCE=user/lib/start.c
+SOURCE=sdk/user/lib/start.c
 MARK=c3-relink-probe
 mkdir -p "$BUILD"
 saved=$BUILD/relink-test.saved

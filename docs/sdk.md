@@ -18,7 +18,7 @@ JSON, every error says how to fix it, and an agent can see and operate its own a
 | [apps.md](apps.md), [syscall-design.md](syscall-design.md), [sandbox-design.md](sandbox-design.md) | the system underneath: the app model, programs and system calls, permissions |
 
 Names: the operating system is MeoOS. Identifiers that already exist in the code keep the older name `c3os`
-(`C3_APPDATA`, the `c3os` ELF note, `rust/meokit`).
+(`C3_APPDATA`, the `c3os` ELF note, `sdk/rust/meokit`).
 
 ## What is in the SDK
 
@@ -30,10 +30,10 @@ sdk/templates/        minimal, widgets, files: complete small apps, also the exa
 sdk/selftest.py       test of the SDK itself: runs every template in QEMU
 ```
 
-**Licence.** The copy of the SDK in this repository (`sdk/`) is under the GNU AGPL like the rest of MeoOS and is
-for working on MeoOS. **For an app of your own, take the SDK from <https://github.com/tuanvu0995/meoos-sdk>**: there it is under the
-MIT licence, and the project `meoapp new` creates is yours, under the licence you choose
-([licensing.md](licensing.md#files-the-app-sdk-also-publishes)).
+**Where it lives.** `sdk/` is a git submodule: the App SDK's own repository,
+<https://github.com/tuanvu0995/meoos-sdk>, under the MIT licence. MeoOS builds from it, and **an app of your own needs only
+that repository**. The project `meoapp new` creates is yours, under the licence you choose
+([licensing.md](licensing.md#the-app-sdk-sdk)). A change to the SDK is made there.
 
 ## Setup (macOS, Homebrew)
 

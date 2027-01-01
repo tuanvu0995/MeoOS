@@ -14,7 +14,7 @@ shows it ([ui-guide.md](ui-guide.md), "Files and Editor"). **Planned**, not buil
 |---|---|---|
 | Names, info text, refusal rules (C, pure) | `lib/trashinfo.c`, `include/trashinfo.h` | host-tested |
 | Putting an item in: `trash_put`, `vfs_trash` | `fs/trash.c`, `include/trash.h`, steps under the VFS lock in `fs/vfs_locked.h` | tested in QEMU |
-| `C3_trash(path)` system call, number `0x10A0` | `proc/sys_trash.c`, `user/lib/fs.c` (`vfs_trash`), `fs::trash` in `rust/c3apps/src/fs.rs` | tested in QEMU |
+| `C3_trash(path)` system call, number `0x10A0` | `proc/sys_trash.c`, `sdk/user/lib/fs.c` (`vfs_trash`), `fs::trash` in `rust/c3apps/src/fs.rs` | tested in QEMU |
 | List, restore, delete, empty, purge, total size (Rust) | `rust/c3apps/src/trash/{mod,info,storage}.rs` | host-tested, tested in QEMU |
 | In-memory file system and tests | `rust/c3apps/src/trash/{memfs,tests*}.rs`, `tools/test_trashinfo.c` | run by `tools/test-trash.sh` |
 | Test on a running system | `tools/trash-qemu-test.py`, probe: `sandboxdemo trash...` (test image only) | passes |
@@ -83,7 +83,7 @@ without ever getting access to the trash folders, and so that the steps happen u
 lock.
 
 `C3_trash(const char *path)` has number `0x10A0`; `0x10A0`-`0x10A3` are kept for the Trash
-([syscall-design.md](syscall-design.md)). Apps call `vfs_trash(path)` (C, `user/lib/fs.c`) or
+([syscall-design.md](syscall-design.md)). Apps call `vfs_trash(path)` (C, `sdk/user/lib/fs.c`) or
 `trash::trash(path)` (Rust). Kernel code calls `vfs_trash(path)` or `trash_put(abs)` (`include/trash.h`),
 which do the same for the calling task without the sandbox check.
 

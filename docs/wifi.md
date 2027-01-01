@@ -40,7 +40,7 @@ flowchart TB
 | `drivers/usb/usb_mt7601u*.c` | the MT7601U driver, a [module](driver-modules.md) |
 | `drivers/wifi/bwfm*.c`, `drivers/wifi/bwfm.h` | the BCM43602 driver, a [module](driver-modules.md) |
 | `gui/wifi.c` | the sign on the bar, its popup and the Quick controls tile |
-| `rust/meokit/src/wifi.rs`, `rust/c3apps/src/apps/prefs/wifi.rs` | the Wi-Fi page of System Settings |
+| `sdk/rust/meokit/src/wifi.rs`, `rust/c3apps/src/apps/prefs/wifi.rs` | the Wi-Fi page of System Settings |
 | `tests/host/wifi_test.c`, `tests/host/mt7601u_test.c`, `tests/host/bwfm_test.c` | the simulated adapter and access point; the drivers' pure parts |
 
 The core has no tasks, locks, timers or allocation. One task owns a host and calls `wifi_tick()` at least every

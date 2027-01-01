@@ -26,7 +26,7 @@ height of a button; every control is then taken relative to it, from the sizes o
 (see Page). The file is chosen with the arrow keys. Every click is checked by what it changed on the screen
 or in the kernel log, so a layout change fails a step instead of passing unnoticed. What the text on the
 page says cannot be read by the script: look at the screenshots for that. The colors are read from
-include/uitheme.h; the test expects the light theme, the default.
+sdk/include/uitheme.h; the test expects the light theme, the default.
 
 Exit status as tools/update-test.py: 0 every case passed, 1 a case failed, 2 the run could not be set
 up or had to stop early ("SETUP FAILED: <step>").
@@ -44,8 +44,8 @@ LARGE_MB = 12       # size of the update file that is installed only to watch an
 skipped = []        # cases that could not be observed in this run: reported, neither passed nor failed
 
 def theme_color(name):
-    """The RGB of a color token of include/uitheme.h."""
-    text = open(os.path.join(ROOT, "include", "uitheme.h"), encoding="utf-8").read()
+    """The RGB of a color token of sdk/include/uitheme.h."""
+    text = open(os.path.join(ROOT, "sdk", "include", "uitheme.h"), encoding="utf-8").read()
     v = int(re.search(r"#define UI_DS_%s\s+0x([0-9A-Fa-f]{8})u" % name, text).group(1), 16)
     return ((v >> 16) & 255, (v >> 8) & 255, v & 255)
 

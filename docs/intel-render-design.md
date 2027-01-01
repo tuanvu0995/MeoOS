@@ -85,7 +85,7 @@ classDiagram
 A file may have mappable buffers of half the machine's RAM, and 192 MB at least (`max_file_bytes`; the RAM size
 is `struct igd_mem.ram`).
 
-The structures are in `include/gpu_abi.h`.
+The structures are in `sdk/include/gpu_abi.h`.
 
 ## What the chip is
 

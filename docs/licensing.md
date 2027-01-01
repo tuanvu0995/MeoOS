@@ -54,50 +54,40 @@ Everything that is neither in `senfs/` nor third-party.
 
 ### Third-party: their own licence
 
-Everything under `third_party/`; `gui/gfx_fontdata.c` and `gui/gfx_fontdata_scaled.inc` (glyph bitmaps generated from
+Everything under `third_party/`; `sdk/gui/gfx_fontdata.c` and `gui/gfx_fontdata_scaled.inc` (glyph bitmaps generated from
 JetBrains Mono, SIL OFL 1.1); and `data/ca/cacert.pem` and `data/ca/roots.c3ca` (Mozilla's root CA set, MPL-2.0). The two width tables
-in `lib/utf8.c` are derived from the Unicode Character Database (Unicode License V3,
+in `sdk/lib/utf8.c` are derived from the Unicode Character Database (Unicode License V3,
 [text](../third_party/licenses/Unicode-3.0.txt)). The list with versions and licences is in [NOTICE.md](../NOTICE.md).
 
 Linked in from the toolchain, not in the repository: the GCC runtime library (GPL-3.0-or-later with the GCC
 Runtime Library Exception) and Rust's `core`, `alloc` and `compiler_builtins` (MIT OR Apache-2.0).
 
-## Files the App SDK also publishes
+## The App SDK: `sdk/`
 
-The App SDK repository, <https://github.com/tuanvu0995/meoos-sdk>, carries what an app outside the system links or
-copies, under the MIT licence. In this repository the same files are under the AGPL like everything else. The
-copyright holder publishes them twice; which licence you have depends on where you took the file from.
+`sdk/` is the App SDK, a git submodule with its own repository, <https://github.com/tuanvu0995/meoos-sdk>. It holds
+what an app outside the system links or copies: the Rust toolkit (`sdk/rust/meokit`, `sdk/rust/meovk`), the C
+library, the headers, shared helper code, the `meoapp` command and the app templates. Everything there that is not
+third-party is under the **MIT licence** ([sdk/LICENSE](../sdk/LICENSE); third-party parts: `sdk/NOTICE.md` and
+`sdk/third_party/`). The system builds from these files, so there is one copy of them. MeoOS as a whole stays under
+the AGPL, which MIT code may be part of.
 
-MeoOS does not build from the SDK as a submodule yet (**Planned**), so the copies here and there are maintained
-side by side and can differ. Until the switch:
+- **An app of your own** needs the SDK repository only.
+- **A change to a file under `sdk/`** is sent to the SDK repository, under the MIT licence; this repository then
+  moves the submodule to it ([CONTRIBUTING.md](../CONTRIBUTING.md#licence)).
+- **Files in `sdk/` depend only on each other** and on third-party code that allows it, never on a file of this
+  repository.
 
-- **An app of your own** takes every file from the SDK repository, never from this one.
-- **A change to a file in the table below** is also licensed under the MIT licence, so that it can move to the
-  SDK ([CONTRIBUTING.md](../CONTRIBUTING.md#licence)).
-- **These files depend only on each other** and on third-party code that allows it. A header that apps include is
-  added to the table in the same commit.
-- **Not in the SDK yet:** `lib/ssh/`, `user/ssh/`, `user/libssh.mk` and the Vulkan test programs in `tools/venus/`
-  (`vktest.c`, `tri.*`, `composer.*`, `shaders.h`). They are under the AGPL only until the SDK has them.
+Some of what apps link is **not in the SDK yet** and is under the AGPL here, for the copyright holder to publish
+there later under the MIT licence too:
 
 | Path | What it is |
 |---|---|
-| `user/` except `user/tests/` | the C library for apps (`user/lib`), start-up code (`user/arch/*/crt0.S`), the linker script `user/app.ld`, app headers (`user/include`), the SSH port for programs (`user/ssh`), make fragments |
-| `rust/meokit/` | the Rust toolkit and system bindings for apps |
-| `rust/meovk/` | Vulkan for those apps: bindings, window and the C layer on glibc |
-| `sdk/meosdk/`, `sdk/templates/` | the SDK crate and the app templates |
-| `lib/string.c`, `lib/printf.c`, `lib/sha256.c`, `lib/utf8.c`, `lib/avatars.c`, `lib/appicon.c`, `lib/repo_list.c` | helper code built for the kernel and for apps |
 | `lib/ssh/` | the SSH library, built for the kernel and as `libssh.a` for programs |
-| `gui/avatars/`, `gui/appicons/` | the art sources of the account pictures and app icons, which end up inside apps |
-| `tools/design/genicons.py` | the icon shapes; they end up inside apps through `gui/icons12.c` (whose logo tables are [the logo](#the-meoos-name-and-logo)) |
-| `gui/gfx.c`, `gui/icons12.c`, `gui/appicons.c` | drawing library and icon data, built for the kernel and for apps |
-| `kernel/sandbox_core.c` | manifest and permission-set code, built for the kernel and for apps |
-| `include/alarm.h`, `app_origin.h`, `appid.h`, `appicon.h`, `audio.h`, `avatar.h`, `camera.h`, `c3os_syscall.h`, `compose_abi.h`, `display.h`, `filepick.h`, `fw_names.h`, `gfx.h`, `gpu_abi.h`, `handoff.h`, `helper_name.h`, `icons.h`, `keyapp.h`, `netapi.h`, `netinfo.h`, `notify.h`, `pkg.h`, `pty_syscall.h`, `repo_list.h`, `sandbox.h`, `session_syscall.h`, `settings.h`, `sha256.h`, `ssh.h`, `svc_syscall.h`, `uitheme.h`, `utf8.h`, `win.h`, `win_scale.h` | the headers that the app library and app-side sources include, directly or through another header |
-| `tools/libdrm/` | how the libdrm that Vulkan programs load finds the device, and its test (libdrm itself is third-party, `third_party/libdrm`) |
-| `tools/venus/vktest.c`, `tri.c`, `tri.vert`, `tri.frag`, `composer.c`, `composer.comp`, `shaders.h`, `meoos.h` | the Vulkan test programs |
-| `audio/dsp_core.h` | the sound device requests, included by programs |
-| `arch/arm64/abi.h`, `arch/x86_64/abi.h` | the Linux ABI of each architecture, included by the app library |
+| `user/ssh/`, `user/libssh.mk` | the SSH port for programs |
+| `gui/appicons/` | the art sources of the app icons, which end up inside apps |
+| `tools/venus/vktest.c`, `tri.c`, `tri.vert`, `tri.frag`, `composer.c`, `composer.comp`, `shaders.h` | the Vulkan test programs |
 
-The Rust declarations in `rust/meokit` mirror kernel headers (`vfs.h`, `kernel.h`, `notify.h`, `icons.h`,
+The Rust declarations in `sdk/rust/meokit` mirror kernel headers (`vfs.h`, `kernel.h`, `notify.h`, `icons.h`,
 `appicon.h`, `c3os.h`, `clock.h`, `users.h`). Headers among them that are not in the table move into it once the
 parts apps use are split off (**Planned**, [code-audit.md](code-audit.md)).
 
@@ -113,7 +103,7 @@ logo. The terms, the list of files that contain the logo and how a fork replaces
 ## What is inside an app
 
 An app is linked statically against the app library (`libc3.a`, and `libssh.a` when it uses SSH), built from
-the files above plus Monocypher (`third_party/monocypher`, BSD-2-Clause or CC0). A Rust app also contains
+the files above plus Monocypher (`sdk/third_party/monocypher`, BSD-2-Clause or CC0). A Rust app also contains
 `meokit`, the SDK crate if it uses it, and Rust's runtime. The font atlas is not copied into apps: the kernel maps
 one read-only copy into every process.
 
@@ -124,14 +114,14 @@ package format. Using these interfaces does not make an app a part of the system
 
 - The header list in the table follows the `#include` lines of the app build, and was checked against the link
   maps and dependency files of C programs, apps outside the system and a system app.
-- Some files in the table are built into the kernel as well (`lib/string.c`, `lib/ssh/`, `gui/gfx.c`) and include
-  kernel headers in that build only (`kernel.h` is `user/include/kernel.h` in the app build). `senfs/` and
-  `kernel/sandbox_core.c` include `<string.h>`, which the kernel build takes from `include/libc/`.
+- Some files in the table are built into the kernel as well (`sdk/lib/string.c`, `lib/ssh/`, `sdk/gui/gfx.c`) and include
+  kernel headers in that build only (`kernel.h` is `sdk/user/include/kernel.h` in the app build). `senfs/` and
+  `sdk/kernel/sandbox_core.c` include `<string.h>`, which the kernel build takes from `include/libc/`.
 - Code that a tool in `tools/` generates takes the licence of the place it is written to.
 - The crates in `rust/` other than `meokit` and `meovk` are libraries of the system's own apps and are not part
   of the SDK. An app outside the system that wants one of them needs it published there first; ask.
-- **Art and the C generated from it** (`gui/avatars/` to `lib/avatars.c`, `gui/appicons/` to `gui/appicons.c`,
-  the icon shapes in `tools/design/genicons.py` to `gui/icons12.c`): source and generated file are published
+- **Art and the C generated from it** (`sdk/gui/avatars/` to `sdk/lib/avatars.c`, `gui/appicons/` to `gui/appicons.c`,
+  the icon shapes in `sdk/tools/design/genicons.py` to `sdk/gui/icons12.c`): source and generated file are published
   together. The logo is not covered by this.
 - Contributions: see [CONTRIBUTING.md](../CONTRIBUTING.md#licence).
 

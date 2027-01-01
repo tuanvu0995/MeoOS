@@ -11,7 +11,7 @@ checked against them (proc/sysimg.c).
        mksysimg.py --packages out.S a.c3pkg b.c3pkg ...
 
 The packages of /system/packages: plain read-only data, listed by file name in the table `pkg_shipped`
-(struct pkg_shipped in include/pkg.h). With no package the table is just its end.
+(struct pkg_shipped in sdk/include/pkg.h). With no package the table is just its end.
 
        mksysimg.py --modules out.S a.kmod b.kmod ...
 

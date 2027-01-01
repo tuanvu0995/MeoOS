@@ -4,7 +4,7 @@ extern crate alloc;
 mod files_rules;
 #[path = "../rust/c3apps/src/assoc_rules.rs"]
 mod assoc_rules;
-#[path = "../rust/meokit/src/cmdline.rs"]
+#[path = "../sdk/rust/meokit/src/cmdline.rs"]
 mod cmdline;
 use assoc_rules::*;
 

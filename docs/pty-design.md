@@ -2,7 +2,7 @@
 
 A pty lets a program be the terminal of a shell session. The Terminal app uses one; before it, the shell
 was reachable only on the serial console and over SSH. Code: `include/pty.h`, `kernel/pty.c` (the pty),
-`kernel/pty_sys.c` (the file-descriptor and syscall face for processes), `user/lib/pty.c` (the same calls
+`kernel/pty_sys.c` (the file-descriptor and syscall face for processes), `sdk/user/lib/pty.c` (the same calls
 for apps). Tests: `tools/pty-test.py`, see [Testing](#testing).
 
 ## Model
@@ -92,7 +92,7 @@ resizes, runs a command, reads and closes over and over and checks that no pty s
 ## For processes
 
 Each app is a process of its own and reaches the pty only through system calls. `kernel/pty_sys.c` makes
-the master end a file descriptor; numbers are in `include/pty_syscall.h`.
+the master end a file descriptor; numbers are in `sdk/include/pty_syscall.h`.
 
 | Call | Number | Meaning |
 |---|---|---|
@@ -107,7 +107,7 @@ the master end a file descriptor; numbers are in `include/pty_syscall.h`.
 
 The private range of the pty is 0x1040 to 0x104F; two numbers are used, and 0x104F exists in test kernels
 only (see [Testing](#testing)). Spawn is an ioctl because an fd's
-operations receive the pty directly. `user/lib/pty.c` wraps these calls in the master-end functions of
+operations receive the pty directly. `sdk/user/lib/pty.c` wraps these calls in the master-end functions of
 `include/pty.h`, so the Terminal's code is the same as when apps were linked into the kernel.
 
 * **Permission.** A shell runs outside the sandbox with the user's full rights, so opening a pty and
@@ -126,7 +126,7 @@ operations receive the pty directly. `user/lib/pty.c` wraps these calls in the m
   `crypto_wipe()` (a clear the compiler cannot remove): the 1 KB buffer of `SYS_PTY_READ` (the bytes that
   were used) and the command line of a spawn before their functions return, and both rings and the stored
   command line when the pty is hung up, before the rings are freed. `read` and `write` copy straight
-  between the ring and the pages of the process, and `user/lib/pty.c` keeps no copy. The Terminal's own
+  between the ring and the pages of the process, and `sdk/user/lib/pty.c` keeps no copy. The Terminal's own
   buffers are memory of its process, returned when it ends.
 * **Blocking `read`** looks at the pty at least once a second, so it returns 0 within a second after the
   session's task was killed, and a process that is killed while it sits in `read` is cleaned up like any

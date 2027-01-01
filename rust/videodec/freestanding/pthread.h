@@ -5,7 +5,7 @@
 #pragma once
 #include <errno.h>
 #include <stddef.h>
-#include "../../../include/c3thread.h"
+#include "../../../sdk/include/c3thread.h"
 
 typedef struct c3_thread *pthread_t;
 typedef struct { size_t stack; } pthread_attr_t;

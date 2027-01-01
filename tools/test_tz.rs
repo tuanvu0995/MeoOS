@@ -1,7 +1,7 @@
 // Host test for the Rust time zone reader (rust/meokit/src/tz.rs). Run by tools/tz-test.py with the same
 // table and vector file as tools/test_tz.c, where the vector lines are described.
 // Usage: test_tz <table> <vectors>
-#[path = "../rust/meokit/src/tz.rs"]
+#[path = "../sdk/rust/meokit/src/tz.rs"]
 mod tz;
 
 use tz::{DateTime, Table};

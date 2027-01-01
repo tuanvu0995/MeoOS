@@ -90,7 +90,7 @@ flowchart TB
 
 The display server describes a frame; the composer only draws it.
 
-A frame (`struct compose_frame`, `include/compose_abi.h`) is a list of up to 96 layers, the rectangles of
+A frame (`struct compose_frame`, `sdk/include/compose_abi.h`) is a list of up to 96 layers, the rectangles of
 buffer 1 to upload and the rectangles of the screen to compose. A layer is a plain colour, a rectangle of
 buffer 1 or a cut-out of the scene, with a place on the screen, a size (to scale), a clip, an opacity and a
 corner radius. The pointer stays the device's hardware cursor where there is one. **Planned:** client pixels as
@@ -98,7 +98,7 @@ the window's own pages, mapped read only by the composer, so that the kernel cop
 
 ### Colour arithmetic
 
-The shader is a compute shader on integers, with the formulas of `gui/gfx.c`: `mix()` rounds as
+The shader is a compute shader on integers, with the formulas of `sdk/gui/gfx.c`: `mix()` rounds as
 `(v + 127) / 255`, the rounded client corners (`blit_corner_row`) as `v / 255`. At scale 1 and opacity 255 the
 result equals the CPU path's pixel for pixel; the test compares them on the fixed scenes of `guiperf shots`.
 Scaled layers have no CPU counterpart and are not compared.
@@ -494,7 +494,7 @@ after a pause.
 
 | | |
 |---|---|
-| Device | `/dev/compose` (`proc/composer.c`, `include/compose_abi.h`): `COMPOSE_WAIT`, `COMPOSE_DONE`, `mmap` of buffer 1, read only |
+| Device | `/dev/compose` (`proc/composer.c`, `sdk/include/compose_abi.h`): `COMPOSE_WAIT`, `COMPOSE_DONE`, `mmap` of buffer 1, read only |
 | Who | the composer of the signed package `meo-vulkan`, started by the kernel ([above](#who-may-compose)), one at a time; a test build (`TESTS=1`) also takes any root program, and a test image built with `COMPOSER_ROOT=1` takes the set of "Test images" below |
 | Layers | the scene and the [window transitions](#window-transitions); in `composer mode windows`, the default, [a layer per window](#a-layer-per-window) |
 | Output | a mappable buffer of `/dev/gpu0` that the composer hands back; the screen reads it without a copy (`present_buffer`) |

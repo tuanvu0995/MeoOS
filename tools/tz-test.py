@@ -6,7 +6,7 @@
    (the host's compiled tzdata; it must be the same release as third_party/tzdata, or the test stops).
 3. Writes expected results from zoneinfo for every name in the table (around every change, at random
    instants, inside every gap and overlap) and runs them through lib/tz.c (tools/test_tz.c, built with the
-   address and undefined-behaviour sanitizers) and rust/meokit/src/tz.rs (tools/test_tz.rs).
+   address and undefined-behaviour sanitizers) and sdk/rust/meokit/src/tz.rs (tools/test_tz.rs).
 
 Usage: tools/tz-test.py [--links common|all|none] [--keep DIR]
 """
@@ -256,7 +256,7 @@ def main():
         rustc = os.environ.get("RUSTC") or shutil.which("rustc") or os.path.expanduser("~/.cargo/bin/rustc")
         builds = [
             ("C reader", [cc, "-std=gnu11", "-O1", "-g", "-Wall", "-Wextra", "-Werror",
-                          "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-Iinclude",
+                          "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-Isdk/include", "-Iinclude",
                           "tools/test_tz.c", "lib/tz.c", "-o", os.path.join(out, "test_tz_c")]),
             ("Rust reader", [rustc, "--edition", "2021", "-O", "-C", "overflow-checks=on", "-D", "warnings",
                              "-A", "dead_code", "tools/test_tz.rs", "-o", os.path.join(out, "test_tz_rs")]),

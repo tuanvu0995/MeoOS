@@ -11,6 +11,7 @@ import os, shutil, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qemu_test as q  # noqa: E402  (the machine, and the build and output directories from the command line)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'sdk', 'tools'))   # the SDK's tools
 import c3pkg  # noqa: E402
 
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(q.BUILD, "pkgtest-big")

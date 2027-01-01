@@ -5,7 +5,7 @@ ROOT  := ../..
 OUT   ?= $(ROOT)/build-hosttests
 include $(ROOT)/tools/hostsdk.mk
 HOSTCC ?= cc
-HOSTCFLAGS := -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -I$(ROOT)/include
+HOSTCFLAGS := -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -I$(ROOT)/sdk/include -I$(ROOT)/include
 # display_open() refers to its backends weakly; the macOS linker wants to be told that they may be missing
 ifeq ($(shell uname),Darwin)
 HOSTCFLAGS += -Wl,-undefined,dynamic_lookup
@@ -55,7 +55,7 @@ $(OUT)/bt_test: bt_test.c bt_sim.c bt_sim.h test.h $(BT_SRCS) $(BT_HDRS)
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) bt_test.c bt_sim.c $(BT_SRCS) -o $@
 
-$(OUT)/display_test: display_test.c test.h $(ROOT)/drivers/display_core.c $(ROOT)/include/display.h
+$(OUT)/display_test: display_test.c test.h $(ROOT)/drivers/display_core.c $(ROOT)/sdk/include/display.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) display_test.c $(ROOT)/drivers/display_core.c -o $@
 
@@ -67,7 +67,7 @@ $(OUT)/cmos_time_test: cmos_time_test.c test.h $(ROOT)/soc/qemu-pc/cmos_time.c $
 RENDER_SRCS := $(ROOT)/drivers/intel/ppgtt.c $(ROOT)/drivers/intel/ggtt_range.c $(ROOT)/drivers/intel/render.c $(ROOT)/drivers/intel/turns.c \
                $(ROOT)/drivers/intel/query.c $(ROOT)/drivers/intel/context.c $(ROOT)/drivers/intel/execbuf.c $(ROOT)/drivers/intel/lrc.c $(ROOT)/drivers/intel/gt.c $(ROOT)/drivers/intel/chip.c
 $(OUT)/render_test: render_test.c test.h $(RENDER_SRCS) $(wildcard $(ROOT)/drivers/intel/*.h) $(ROOT)/include/gpu.h \
-                    $(ROOT)/include/gpu_abi.h
+                    $(ROOT)/sdk/include/gpu_abi.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/drivers/intel render_test.c $(RENDER_SRCS) -o $@
 
@@ -155,16 +155,16 @@ $(OUT)/page_test: page_test.c test.h $(wildcard pagestub/*.h) $(ROOT)/proc/page.
 	@mkdir -p $(OUT)
 	$(HOSTCC) -Ipagestub $(filter-out -fsanitize=%,$(HOSTCFLAGS)) -O2 page_test.c -o $@
 
-$(OUT)/test_handoff: test_handoff.c $(ROOT)/gui/handoff_match.c $(ROOT)/gui/handoff_match.h $(ROOT)/include/handoff.h
+$(OUT)/test_handoff: test_handoff.c $(ROOT)/gui/handoff_match.c $(ROOT)/gui/handoff_match.h $(ROOT)/sdk/include/handoff.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/gui test_handoff.c $(ROOT)/gui/handoff_match.c -o $@
 
-$(OUT)/notify_test: notify_test.c test.h $(ROOT)/gui/notify_core.c $(ROOT)/gui/notify_core.h $(ROOT)/include/notify.h
+$(OUT)/notify_test: notify_test.c test.h $(ROOT)/gui/notify_core.c $(ROOT)/gui/notify_core.h $(ROOT)/sdk/include/notify.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/gui notify_test.c $(ROOT)/gui/notify_core.c -o $@
 
 $(OUT)/fullscreen_test: fullscreen_test.c test.h $(ROOT)/gui/fullscreen.c $(ROOT)/gui/fullscreen.h \
-                        $(ROOT)/include/gfx.h $(ROOT)/include/icons.h
+                        $(ROOT)/sdk/include/gfx.h $(ROOT)/sdk/include/icons.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/gui fullscreen_test.c $(ROOT)/gui/fullscreen.c -o $@
 
@@ -176,15 +176,15 @@ $(OUT)/rowspan_test: rowspan_test.c test.h $(ROOT)/gui/rowspan.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/gui rowspan_test.c -o $@
 
-$(OUT)/screencopy_test: screencopy_test.c test.h $(ROOT)/gui/screencopy.c $(ROOT)/gui/screencopy.h $(ROOT)/include/display.h
+$(OUT)/screencopy_test: screencopy_test.c test.h $(ROOT)/gui/screencopy.c $(ROOT)/gui/screencopy.h $(ROOT)/sdk/include/display.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/gui screencopy_test.c $(ROOT)/gui/screencopy.c -o $@
 
-$(OUT)/gpuwin_test: gpuwin_test.c test.h $(ROOT)/gui/gpuwin.c $(ROOT)/gui/gpuwin.h $(ROOT)/include/gpu.h $(ROOT)/include/win.h
+$(OUT)/gpuwin_test: gpuwin_test.c test.h $(ROOT)/gui/gpuwin.c $(ROOT)/gui/gpuwin.h $(ROOT)/include/gpu.h $(ROOT)/sdk/include/win.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/gui gpuwin_test.c $(ROOT)/gui/gpuwin.c -o $@
 
-$(OUT)/frameshown_test: frameshown_test.c test.h $(ROOT)/gui/frameshown.c $(ROOT)/gui/frameshown.h $(ROOT)/include/win.h
+$(OUT)/frameshown_test: frameshown_test.c test.h $(ROOT)/gui/frameshown.c $(ROOT)/gui/frameshown.h $(ROOT)/sdk/include/win.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/gui frameshown_test.c $(ROOT)/gui/frameshown.c -o $@
 
@@ -198,17 +198,17 @@ $(OUT)/compose_gate_root_test: compose_gate_test.c test.h $(ROOT)/include/compos
 	$(HOSTCC) $(HOSTCFLAGS) -DCOMPOSER_ROOT compose_gate_test.c -o $@
 
 $(OUT)/restrict_test: restrict_test.c test.h $(ROOT)/proc/restrict.c $(ROOT)/include/restrict.h \
-                     $(ROOT)/include/c3os_syscall.h $(ROOT)/include/share.h $(ROOT)/include/confine.h $(ROOT)/audio/dsp_core.h
+                     $(ROOT)/sdk/include/c3os_syscall.h $(ROOT)/sdk/include/share.h $(ROOT)/sdk/include/confine.h $(ROOT)/sdk/audio/dsp_core.h
 	@mkdir -p $(OUT)
-	$(HOSTCC) $(HOSTCFLAGS) restrict_test.c $(ROOT)/proc/restrict.c -o $@
+	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/sdk/audio restrict_test.c $(ROOT)/proc/restrict.c -o $@
 
 $(OUT)/devmark_test: devmark_test.c test.h $(ROOT)/proc/devmark_path.c $(ROOT)/include/devmark.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) devmark_test.c $(ROOT)/proc/devmark_path.c -o $@
 
-$(OUT)/keyapp_rules_test: keyapp_rules_test.c test.h $(ROOT)/lib/keyapp_rules.c $(ROOT)/lib/utf8.c $(ROOT)/include/keyapp.h
+$(OUT)/keyapp_rules_test: keyapp_rules_test.c test.h $(ROOT)/lib/keyapp_rules.c $(ROOT)/sdk/lib/utf8.c $(ROOT)/sdk/include/keyapp.h
 	@mkdir -p $(OUT)
-	$(HOSTCC) $(HOSTCFLAGS) keyapp_rules_test.c $(ROOT)/lib/keyapp_rules.c $(ROOT)/lib/utf8.c -o $@
+	$(HOSTCC) $(HOSTCFLAGS) keyapp_rules_test.c $(ROOT)/lib/keyapp_rules.c $(ROOT)/sdk/lib/utf8.c -o $@
 
 $(OUT)/helper_test: helper_test.c test.h $(ROOT)/proc/helper.c $(ROOT)/include/helper.h
 	@mkdir -p $(OUT)
@@ -219,13 +219,13 @@ $(OUT)/rootdisk_test: rootdisk_test.c test.h $(ROOT)/lib/rootdisk.c $(ROOT)/incl
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/soc/qemu-virt -Ishim/arch rootdisk_test.c $(ROOT)/lib/rootdisk.c -o $@
 
 $(OUT)/diskguard_test: diskguard_test.c ntfs_img.h test.h $(ROOT)/lib/diskguard.c $(ROOT)/lib/diskscan.c \
-                       $(ROOT)/include/diskguard.h $(ROOT)/lib/gpt.c $(ROOT)/lib/utf8.c $(ROOT)/include/gpt.h
+                       $(ROOT)/include/diskguard.h $(ROOT)/lib/gpt.c $(ROOT)/sdk/lib/utf8.c $(ROOT)/include/gpt.h
 	@mkdir -p $(OUT)
-	$(HOSTCC) $(HOSTCFLAGS) diskguard_test.c $(ROOT)/lib/diskguard.c $(ROOT)/lib/diskscan.c $(ROOT)/lib/gpt.c $(ROOT)/lib/utf8.c -o $@
+	$(HOSTCC) $(HOSTCFLAGS) diskguard_test.c $(ROOT)/lib/diskguard.c $(ROOT)/lib/diskscan.c $(ROOT)/lib/gpt.c $(ROOT)/sdk/lib/utf8.c -o $@
 
-$(OUT)/gpt_test: gpt_test.c test.h $(ROOT)/lib/gpt.c $(ROOT)/lib/utf8.c $(ROOT)/include/gpt.h
+$(OUT)/gpt_test: gpt_test.c test.h $(ROOT)/lib/gpt.c $(ROOT)/sdk/lib/utf8.c $(ROOT)/include/gpt.h
 	@mkdir -p $(OUT)
-	$(HOSTCC) $(HOSTCFLAGS) gpt_test.c $(ROOT)/lib/gpt.c $(ROOT)/lib/utf8.c -o $@
+	$(HOSTCC) $(HOSTCFLAGS) gpt_test.c $(ROOT)/lib/gpt.c $(ROOT)/sdk/lib/utf8.c -o $@
 
 $(OUT)/privacy_test: privacy_test.c test.h privstub/kernel.h $(ROOT)/kernel/privacy.c $(ROOT)/include/privacy.h
 	@mkdir -p $(OUT)
@@ -282,7 +282,7 @@ $(OUT)/writeback_test: test_writeback.c test.h $(wildcard wbstub/*.h) $(ROOT)/fs
                        $(ROOT)/fs/fsd_wb.h $(ROOT)/include/vfs.h $(ROOT)/include/pagecache.h $(ROOT)/include/page.h
 	@mkdir -p $(OUT)/wbinc
 	cp $(ROOT)/include/vfs.h $(ROOT)/include/pagecache.h $(ROOT)/include/page.h $(OUT)/wbinc/
-	$(HOSTCC) -Iwbstub -I$(OUT)/wbinc -I. -I$(ROOT)/fs $(filter-out -I$(ROOT)/include,$(HOSTCFLAGS)) -DC3_TESTS \
+	$(HOSTCC) -Iwbstub -I$(OUT)/wbinc -I. -I$(ROOT)/fs $(filter-out -I$(ROOT)/include -I$(ROOT)/sdk/include,$(HOSTCFLAGS)) -DC3_TESTS \
 	    test_writeback.c $(ROOT)/fs/pagecache.c -o $@
 
 $(OUT)/igd_test: igd_test.c test.h $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/display_core.c \
@@ -300,20 +300,20 @@ $(OUT)/utimens_test: test_utimens.c test.h vfsstub/arch.h vfsstub/stubs.c $(ROOT
 
 $(OUT)/igd_test: igd_test.c test.h $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/intel/igd_gen12.c $(ROOT)/drivers/intel/ggtt.c \
                  $(ROOT)/drivers/display_core.c \
-                 $(wildcard $(ROOT)/drivers/intel/*.h) $(ROOT)/include/display.h
+                 $(wildcard $(ROOT)/drivers/intel/*.h) $(ROOT)/sdk/include/display.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/drivers/intel -DIGD_MOCK igd_test.c $(ROOT)/drivers/intel/igd.c \
 	    $(ROOT)/drivers/intel/igd_gen12.c $(ROOT)/drivers/intel/ggtt.c \
 	    $(ROOT)/drivers/display_core.c -o $@
 
 # The kernel's formatter
-$(OUT)/printf_test: printf_test.c test.h stubs/printf/kernel.h $(ROOT)/lib/printf.c
+$(OUT)/printf_test: printf_test.c test.h stubs/printf/kernel.h $(ROOT)/sdk/lib/printf.c
 	@mkdir -p $(OUT)
-	$(HOSTCC) -Istubs/printf $(HOSTCFLAGS) printf_test.c $(ROOT)/lib/printf.c -o $@
+	$(HOSTCC) -Istubs/printf $(HOSTCFLAGS) printf_test.c $(ROOT)/sdk/lib/printf.c -o $@
 
 # The same display core with the Gen8 table instead, as the intel_gen8 module links it, against a Broadwell mock
 $(OUT)/igd8_test: igd8_test.c test.h $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/intel/igd_gen8.c $(ROOT)/drivers/intel/ggtt.c \
-                  $(ROOT)/drivers/display_core.c $(wildcard $(ROOT)/drivers/intel/*.h) $(ROOT)/include/display.h
+                  $(ROOT)/drivers/display_core.c $(wildcard $(ROOT)/drivers/intel/*.h) $(ROOT)/sdk/include/display.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/drivers/intel -DIGD_MOCK igd8_test.c $(ROOT)/drivers/intel/igd.c \
 	    $(ROOT)/drivers/intel/igd_gen8.c $(ROOT)/drivers/intel/ggtt.c $(ROOT)/drivers/display_core.c -o $@
@@ -329,7 +329,7 @@ $(OUT)/igd_gen_test: igd_gen_test.c test.h $(ROOT)/drivers/intel/igd_gen12.c $(w
 GLUE_SRCS := glue_test.c $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/intel/igd_gen12.c $(ROOT)/drivers/intel/ggtt.c $(ROOT)/drivers/intel/igd_c3os.c $(ROOT)/drivers/video/bootfb.c \
              $(ROOT)/drivers/display_core.c $(ROOT)/drivers/iommu.c
 GLUE_PARTS := -DCONFIG_IGD -DCONFIG_IGD_RENDER
-GLUE_DEPS := $(GLUE_SRCS) test.h $(wildcard $(ROOT)/drivers/intel/*.h stubs/glue/*.h) $(ROOT)/include/display.h \
+GLUE_DEPS := $(GLUE_SRCS) test.h $(wildcard $(ROOT)/drivers/intel/*.h stubs/glue/*.h) $(ROOT)/sdk/include/display.h \
              $(ROOT)/include/pci.h $(ROOT)/include/bootfb.h $(ROOT)/include/iommu.h
 $(OUT)/glue_test: $(GLUE_DEPS)
 	@mkdir -p $(OUT)
@@ -346,13 +346,13 @@ $(OUT)/glue_test_nohook: $(GLUE_DEPS)
 # ends the test
 DUMP_SRCS := dump_test.c $(ROOT)/drivers/intel/igd_dump.c $(ROOT)/drivers/display_core.c $(ROOT)/drivers/iommu.c
 $(OUT)/dump_test: $(DUMP_SRCS) test.h $(wildcard $(ROOT)/drivers/intel/*.h stubs/glue/*.h) $(ROOT)/include/pci.h \
-                  $(ROOT)/include/bootfb.h $(ROOT)/include/display.h
+                  $(ROOT)/include/bootfb.h $(ROOT)/sdk/include/display.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) -Istubs/glue $(HOSTCFLAGS) -I$(ROOT)/drivers/intel -DIGD_DUMP=1 $(DUMP_SRCS) -o $@
 
 # The same mock machine (dump_test.c) with a Broadwell MacBook's screen
 $(OUT)/dump8_test: dump8_test.c $(DUMP_SRCS) test.h $(wildcard $(ROOT)/drivers/intel/*.h stubs/glue/*.h) $(ROOT)/include/pci.h \
-                   $(ROOT)/include/bootfb.h $(ROOT)/include/display.h
+                   $(ROOT)/include/bootfb.h $(ROOT)/sdk/include/display.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) -Istubs/glue $(HOSTCFLAGS) -I$(ROOT)/drivers/intel -DIGD_DUMP=1 dump8_test.c $(filter-out dump_test.c,$(DUMP_SRCS)) -o $@
 
@@ -360,7 +360,7 @@ $(OUT)/dump8_test: dump8_test.c $(DUMP_SRCS) test.h $(wildcard $(ROOT)/drivers/i
 # framebuffer over (none in this tree yet). Compile them with the kernel's flags, for both architectures,
 # so that an error shows before such a platform exists. Needs both cross compilers; not part of 'run'.
 KCFLAGS := -DIGD_GUARD=1 -DCONFIG_IGD -DCONFIG_IGD_RENDER -DCONFIG_IGD_AUDIO -ffreestanding -nostdlib -mgeneral-regs-only -O2 -Wall -Wextra -Wno-unused-parameter -Werror \
-           -I$(ROOT)/include -I$(ROOT)/include/libc -I$(ROOT)/drivers -I$(ROOT)/drivers/intel -c -o /dev/null
+           -I$(ROOT)/sdk/include -I$(ROOT)/include -I$(ROOT)/include/libc -I$(ROOT)/sdk/include/libc -I$(ROOT)/drivers -I$(ROOT)/drivers/intel -c -o /dev/null
 KSRCS := $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/intel/igd_gen12.c $(ROOT)/drivers/intel/igd_gen8.c $(ROOT)/drivers/intel/igd_c3os.c $(ROOT)/drivers/intel/igd_flipcmd.c \
          $(ROOT)/drivers/intel/ggtt.c $(ROOT)/drivers/video/bootfb.c \
          $(ROOT)/drivers/display_core.c $(ROOT)/drivers/intel/igd_dump.c $(ROOT)/drivers/iommu.c \
@@ -370,8 +370,8 @@ KSRCS := $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/intel/igd_gen12.c $(ROOT)/d
          $(ROOT)/drivers/intel/execlists.c $(ROOT)/drivers/intel/clock.c $(ROOT)/drivers/intel/render_guard.c \
          $(ROOT)/drivers/intel/igd_guard.c $(ROOT)/drivers/intel/intel_gpu.c
 check-kernel:
-	for f in $(KSRCS); do aarch64-elf-gcc $(KCFLAGS) -I$(ROOT)/arch/arm64 $$f || exit 1; done
-	for f in $(KSRCS); do x86_64-elf-gcc -mno-red-zone $(KCFLAGS) -I$(ROOT)/arch/x86_64 $$f || exit 1; done
+	for f in $(KSRCS); do aarch64-elf-gcc $(KCFLAGS) -I$(ROOT)/arch/arm64 -I$(ROOT)/sdk/arch/arm64 $$f || exit 1; done
+	for f in $(KSRCS); do x86_64-elf-gcc -mno-red-zone $(KCFLAGS) -I$(ROOT)/arch/x86_64 -I$(ROOT)/sdk/arch/x86_64 $$f || exit 1; done
 	@echo "check-kernel: ok"
 
 # The graphics side of HDMI sound, and the check the sound driver makes on the ELD it builds
@@ -384,7 +384,7 @@ $(OUT)/hdmi_audio_test: $(HDMI_SRCS) test.h $(wildcard $(ROOT)/drivers/intel/*.h
 
 # The boot screen through the hand-over from the early display to a native driver
 $(OUT)/splash_test: splash_test.c test.h $(ROOT)/gui/splash.c $(ROOT)/gui/splash_logo.c $(wildcard stubs/splash/*.h) $(ROOT)/include/splash.h \
-                    $(ROOT)/include/display.h
+                    $(ROOT)/sdk/include/display.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) -Istubs/splash $(HOSTCFLAGS) -I$(ROOT)/gui splash_test.c $(ROOT)/gui/splash_logo.c -o $@
 
@@ -395,25 +395,25 @@ $(OUT)/realpath_test: test_realpath.c test.h $(ROOT)/fs/realpath.c $(ROOT)/fs/re
 	$(HOSTCC) -I$(OUT)/vfsinc -Ishim $(HOSTCFLAGS) -I$(ROOT)/fs test_realpath.c $(ROOT)/fs/realpath.c -o $@
 
 $(OUT)/sshd_keys_test: test_sshd_keys.c test.h sshdstub/kernel.h $(ROOT)/net/sshd_auth.c $(ROOT)/net/sshd_auth.h \
-                        $(ROOT)/include/vfs.h $(ROOT)/include/users.h $(ROOT)/include/ssh.h $(ROOT)/include/pathbuf.h
+                        $(ROOT)/include/vfs.h $(ROOT)/include/users.h $(ROOT)/sdk/include/ssh.h $(ROOT)/include/pathbuf.h
 	@mkdir -p $(OUT)/sshdinc
-	cp $(ROOT)/include/pathbuf.h $(ROOT)/include/vfs.h $(ROOT)/include/users.h $(ROOT)/include/ssh.h $(ROOT)/include/sha256.h $(OUT)/sshdinc/
-	$(HOSTCC) -I$(OUT)/sshdinc -Isshdstub $(HOSTCFLAGS) -I$(ROOT)/net -I$(ROOT)/third_party/monocypher \
-	    test_sshd_keys.c $(ROOT)/net/sshd_auth.c $(ROOT)/third_party/monocypher/monocypher.c -o $@
+	cp $(ROOT)/include/pathbuf.h $(ROOT)/include/vfs.h $(ROOT)/include/users.h $(ROOT)/sdk/include/ssh.h $(ROOT)/sdk/include/sha256.h $(OUT)/sshdinc/
+	$(HOSTCC) -I$(OUT)/sshdinc -Isshdstub $(HOSTCFLAGS) -I$(ROOT)/net -I$(ROOT)/sdk/third_party/monocypher \
+	    test_sshd_keys.c $(ROOT)/net/sshd_auth.c $(ROOT)/sdk/third_party/monocypher/monocypher.c -o $@
 
 $(OUT)/firewall_test: firewall_test.c test.h $(ROOT)/net/fw_core.c $(ROOT)/net/fw_core.h $(ROOT)/net/fw_ask.c \
-                       $(ROOT)/net/fw_ask.h $(ROOT)/include/appid.h
+                       $(ROOT)/net/fw_ask.h $(ROOT)/sdk/include/appid.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/net firewall_test.c $(ROOT)/net/fw_core.c $(ROOT)/net/fw_ask.c -o $@
 
 $(OUT)/diskscan_test: diskscan_test.c ntfs_img.h test.h $(ROOT)/lib/diskscan.c $(ROOT)/lib/gpt.c $(ROOT)/include/diskscan.h \
                        $(ROOT)/include/gpt.h
 	@mkdir -p $(OUT)
-	$(HOSTCC) $(HOSTCFLAGS) diskscan_test.c $(ROOT)/lib/diskscan.c $(ROOT)/lib/gpt.c $(ROOT)/lib/utf8.c -o $@
+	$(HOSTCC) $(HOSTCFLAGS) diskscan_test.c $(ROOT)/lib/diskscan.c $(ROOT)/lib/gpt.c $(ROOT)/sdk/lib/utf8.c -o $@
 
-$(OUT)/volname_test: volname_test.c test.h $(ROOT)/lib/volname.c $(ROOT)/lib/utf8.c $(ROOT)/include/volname.h
+$(OUT)/volname_test: volname_test.c test.h $(ROOT)/lib/volname.c $(ROOT)/sdk/lib/utf8.c $(ROOT)/include/volname.h
 	@mkdir -p $(OUT)
-	$(HOSTCC) $(HOSTCFLAGS) volname_test.c $(ROOT)/lib/volname.c $(ROOT)/lib/utf8.c -o $@
+	$(HOSTCC) $(HOSTCFLAGS) volname_test.c $(ROOT)/lib/volname.c $(ROOT)/sdk/lib/utf8.c -o $@
 
 $(OUT)/fatread_test: fatread_test.c test.h $(ROOT)/lib/fatread.c $(ROOT)/include/fatread.h
 	@mkdir -p $(OUT)
@@ -421,16 +421,16 @@ $(OUT)/fatread_test: fatread_test.c test.h $(ROOT)/lib/fatread.c $(ROOT)/include
 
 $(OUT)/espfs_test: espfs_test.c test.h $(ROOT)/lib/espfs.c $(ROOT)/include/espfs.h $(ROOT)/lib/diskscan.c $(ROOT)/lib/gpt.c
 	@mkdir -p $(OUT)
-	$(HOSTCC) $(HOSTCFLAGS) espfs_test.c $(ROOT)/lib/espfs.c $(ROOT)/lib/diskscan.c $(ROOT)/lib/gpt.c $(ROOT)/lib/utf8.c -o $@
+	$(HOSTCC) $(HOSTCFLAGS) espfs_test.c $(ROOT)/lib/espfs.c $(ROOT)/lib/diskscan.c $(ROOT)/lib/gpt.c $(ROOT)/sdk/lib/utf8.c -o $@
 
 # The writer of an installed disk and its loader: the slots, the image checks of lib/ab.c, the choice of a slot
-INSTALL_SRCS := $(addprefix $(ROOT)/,lib/installwrite.c lib/espfs.c lib/diskscan.c lib/gpt.c lib/utf8.c lib/ab.c \
-                  lib/sha256.c lib/abboot.c arch/x86_64/slotload.c third_party/monocypher/monocypher.c \
-                  third_party/monocypher/monocypher-ed25519.c)
+INSTALL_SRCS := $(addprefix $(ROOT)/,lib/installwrite.c lib/espfs.c lib/diskscan.c lib/gpt.c sdk/lib/utf8.c lib/ab.c \
+                  sdk/lib/sha256.c lib/abboot.c arch/x86_64/slotload.c sdk/third_party/monocypher/monocypher.c \
+                  sdk/third_party/monocypher/monocypher-ed25519.c)
 $(OUT)/installwrite_test: installwrite_test.c test.h stubs/ab/kernel.h stubs/ab/update_pubkey.h $(INSTALL_SRCS) \
                            $(ROOT)/include/installwrite.h $(ROOT)/arch/x86_64/slotload.h $(ROOT)/include/abboot.h $(ROOT)/include/ab.h
 	@mkdir -p $(OUT)
-	$(HOSTCC) -Istubs/ab $(HOSTCFLAGS) -I$(ROOT)/soc/qemu-pc -I$(ROOT)/third_party/monocypher installwrite_test.c \
+	$(HOSTCC) -Istubs/ab $(HOSTCFLAGS) -I$(ROOT)/soc/qemu-pc -I$(ROOT)/sdk/third_party/monocypher installwrite_test.c \
 	    $(INSTALL_SRCS) -o $@
 
 # Driver modules: which of them are for the devices of this machine
@@ -438,41 +438,41 @@ $(OUT)/driver_match_test: driver_match_test.c test.h $(ROOT)/kernel/driver_match
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) driver_match_test.c $(ROOT)/kernel/driver_match.c -o $@
 
-$(OUT)/driver_missing_test: driver_missing_test.c test.h $(ROOT)/kernel/driver_missing.c $(ROOT)/include/driver_notice.h
+$(OUT)/driver_missing_test: driver_missing_test.c test.h $(ROOT)/sdk/kernel/driver_missing.c $(ROOT)/sdk/include/driver_notice.h
 	@mkdir -p $(OUT)
-	$(HOSTCC) $(HOSTCFLAGS) driver_missing_test.c $(ROOT)/kernel/driver_missing.c -o $@
+	$(HOSTCC) $(HOSTCFLAGS) driver_missing_test.c $(ROOT)/sdk/kernel/driver_missing.c -o $@
 
 $(OUT)/firmware_name_test: firmware_name_test.c test.h $(ROOT)/lib/firmware_name.c $(ROOT)/include/firmware.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) firmware_name_test.c $(ROOT)/lib/firmware_name.c -o $@
 
 # Driver modules: the check of a file and its relocation (docs/driver-modules.md)
-KMOD_SRCS := $(addprefix $(ROOT)/,kernel/kmod_check.c lib/sha256.c third_party/monocypher/monocypher.c \
-               third_party/monocypher/monocypher-ed25519.c)
-$(OUT)/kmod_test: kmod_test.c test.h $(KMOD_SRCS) $(ROOT)/include/kmod.h $(ROOT)/include/pkg.h
+KMOD_SRCS := $(addprefix $(ROOT)/,kernel/kmod_check.c sdk/lib/sha256.c sdk/third_party/monocypher/monocypher.c \
+               sdk/third_party/monocypher/monocypher-ed25519.c)
+$(OUT)/kmod_test: kmod_test.c test.h $(KMOD_SRCS) $(ROOT)/include/kmod.h $(ROOT)/sdk/include/pkg.h
 	@mkdir -p $(OUT)
-	$(HOSTCC) -Istubs/ab $(HOSTCFLAGS) -I$(ROOT)/third_party/monocypher kmod_test.c $(KMOD_SRCS) -o $@
+	$(HOSTCC) -Istubs/ab $(HOSTCFLAGS) -I$(ROOT)/sdk/third_party/monocypher kmod_test.c $(KMOD_SRCS) -o $@
 
 # The files of a new data volume and the reinstallation that keeps them
 KEEP_SRCS := $(addprefix $(ROOT)/,lib/installwrite.c lib/installkeep.c lib/installfiles.c lib/espfs.c lib/diskscan.c \
-               lib/gpt.c lib/utf8.c lib/ab.c lib/sha256.c third_party/monocypher/monocypher.c \
-               third_party/monocypher/monocypher-ed25519.c) $(wildcard $(ROOT)/senfs/src/*.c)
+               lib/gpt.c sdk/lib/utf8.c lib/ab.c sdk/lib/sha256.c sdk/third_party/monocypher/monocypher.c \
+               sdk/third_party/monocypher/monocypher-ed25519.c) $(wildcard $(ROOT)/senfs/src/*.c)
 $(OUT)/installkeep_test: installkeep_test.c test.h stubs/ab/kernel.h stubs/ab/update_pubkey.h $(KEEP_SRCS) \
                           $(ROOT)/include/installwrite.h $(ROOT)/include/installkeep.h $(ROOT)/include/installfiles.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) -Istubs/ab $(HOSTCFLAGS) -DCONFIG_SENFS -I$(ROOT)/senfs/include -I$(ROOT)/senfs/src -I$(ROOT)/soc/qemu-pc \
-	    -I$(ROOT)/third_party/monocypher installkeep_test.c $(KEEP_SRCS) -o $@
+	    -I$(ROOT)/sdk/third_party/monocypher installkeep_test.c $(KEEP_SRCS) -o $@
 
 $(OUT)/diskreport_test: diskreport_test.c test.h ntfs_img.h $(ROOT)/include/diskreport.h \
-                        $(addprefix $(ROOT)/lib/,diskreport.c diskguard.c diskscan.c gpt.c utf8.c)
+                        $(addprefix $(ROOT)/lib/,diskreport.c diskguard.c diskscan.c gpt.c) $(ROOT)/sdk/lib/utf8.c
 	@mkdir -p $(OUT)
-	$(HOSTCC) $(HOSTCFLAGS) diskreport_test.c $(addprefix $(ROOT)/lib/,diskreport.c diskguard.c diskscan.c gpt.c utf8.c) -o $@
+	$(HOSTCC) $(HOSTCFLAGS) diskreport_test.c $(addprefix $(ROOT)/lib/,diskreport.c diskguard.c diskscan.c gpt.c) $(ROOT)/sdk/lib/utf8.c -o $@
 
 $(OUT)/diskseen_test: diskseen_test.c test.h stubs/ab/kernel.h $(ROOT)/include/diskseen.h \
-                      $(addprefix $(ROOT)/lib/,diskseen.c gpt.c utf8.c sha256.c)
+                      $(addprefix $(ROOT)/lib/,diskseen.c gpt.c) $(ROOT)/sdk/lib/utf8.c $(ROOT)/sdk/lib/sha256.c
 	@mkdir -p $(OUT)
-	$(HOSTCC) -Istubs/ab $(HOSTCFLAGS) -I$(ROOT)/third_party/monocypher diskseen_test.c \
-	    $(addprefix $(ROOT)/lib/,diskseen.c gpt.c utf8.c sha256.c) $(ROOT)/third_party/monocypher/monocypher.c -o $@
+	$(HOSTCC) -Istubs/ab $(HOSTCFLAGS) -I$(ROOT)/sdk/third_party/monocypher diskseen_test.c \
+	    $(addprefix $(ROOT)/lib/,diskseen.c gpt.c) $(ROOT)/sdk/lib/utf8.c $(ROOT)/sdk/lib/sha256.c $(ROOT)/sdk/third_party/monocypher/monocypher.c -o $@
 
 $(OUT)/diskmount_test: diskmount_test.c test.h $(wildcard diskstub/*.h) $(ROOT)/kernel/disk_mount.c \
                        $(ROOT)/include/disks.h $(ROOT)/include/disk_service.h $(ROOT)/include/vfs.h

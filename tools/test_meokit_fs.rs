@@ -2,18 +2,18 @@
 //! from a temporary folder of the host, links and all, so that what it removes, copies and reads can be checked
 //! on real files. A call that no test makes panics.
 extern crate alloc;
-#[path = "../rust/meokit/src/entryname.rs"]
+#[path = "../sdk/rust/meokit/src/entryname.rs"]
 pub mod entryname;
-#[path = "../rust/meokit/src/filekind.rs"]
+#[path = "../sdk/rust/meokit/src/filekind.rs"]
 pub mod filekind;
-#[path = "../rust/meokit/src/partname.rs"]
+#[path = "../sdk/rust/meokit/src/partname.rs"]
 pub mod partname;
-#[path = "../rust/meokit/src/pathparts.rs"]
+#[path = "../sdk/rust/meokit/src/pathparts.rs"]
 pub mod pathparts;
 pub mod sys {
     pub fn sleep_ms(_: u32) {}
 }
-#[path = "../rust/meokit/src/fs.rs"]
+#[path = "../sdk/rust/meokit/src/fs.rs"]
 mod fs;
 
 use std::collections::BTreeMap;

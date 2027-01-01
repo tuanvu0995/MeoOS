@@ -1,6 +1,6 @@
 // Host test wrapper for the answer of the file chooser (run by tools/test-input.sh).
 extern crate alloc;
-#[path = "../rust/meokit/src/chooserproto.rs"]
+#[path = "../sdk/rust/meokit/src/chooserproto.rs"]
 mod proto;
 use proto::*;
 

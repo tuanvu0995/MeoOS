@@ -11,7 +11,7 @@ test = false
 bench = false
 
 [dependencies]
-meokit = { path = "../meokit" }
+meokit = { path = "../../sdk/rust/meokit" }
 
 [profile.release]
 opt-level = "s"

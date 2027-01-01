@@ -1,4 +1,4 @@
-"""The Open dialog of a sandboxed app (include/filepick.h, docs/sandbox-design.md "A file the user picks"): the app
+"""The Open dialog of a sandboxed app (sdk/include/filepick.h, docs/sandbox-design.md "A file the user picks"): the app
 gets the chosen file read-only and its name, never a path, and every other end of the dialog is a cancel. The app
 is the test program pickprobe, installed like any app, without any permission."""
 import time

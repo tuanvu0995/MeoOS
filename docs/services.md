@@ -296,7 +296,7 @@ bytes), so a full table is never cut short.
 |---|---|---|
 | services | 32 | `SVC_MAX` |
 | name | 15 characters; 47 for a task of an app (`<app id>.<task>`) | `SVC_NAME_MAX`, `SVC_FULL_NAME_MAX` |
-| tasks of one app | 4 | `PKG_TASKS_MAX` (`include/pkg.h`) |
+| tasks of one app | 4 | `PKG_TASKS_MAX` (`sdk/include/pkg.h`) |
 | command line (`exec` and `args`) | 95 characters | `SVC_CMD_MAX` |
 | names in `after` | 4 | `SVC_AFTER_MAX` |
 | services that hold a port | 4 | `SVC_LISTEN_MAX` |

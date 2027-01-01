@@ -21,11 +21,11 @@ Default branch: `main`.
 1. **English only** in the repository: code, comments, docs, commit messages, text in the interface.
 2. **No personal data** in files: no personal names, e-mail addresses, private IP addresses or home-directory
    paths. Examples use `<your-computer>`, `127.0.0.1` or QEMU's `10.0.2.x`.
-3. **Licences.** Everything here is under the GNU AGPL version 3 or later, except SenFS (LGPL-2.1-or-later) and
-   third-party code, which keeps its own notices. Add no MIT mark or licence file of our own. The files that the
-   App SDK also publishes are listed in [docs/licensing.md](docs/licensing.md): a new header that apps include is
-   added to that list in the same commit, and they never depend on a file outside it. Do not add licence headers
-   yet.
+3. **Licences.** Everything here is under the GNU AGPL version 3 or later, except SenFS (LGPL-2.1-or-later), the
+   App SDK in `sdk/` (MIT) and third-party code, which keeps its own notices. Add no MIT mark or licence file of our
+   own outside the submodules. A header or source that apps link or include belongs in the SDK repository, and
+   nothing there depends on a file of this one ([docs/licensing.md](docs/licensing.md#the-app-sdk-sdk)). Do not add
+   licence headers yet.
 4. **Describe what exists.** Docs are written from the code. Anything not built is marked **Planned**.
 5. **Docs change with code.** Whoever changes behaviour, an interface or a structure updates the matching
    page and its diagram in the same feature, before asking for a merge. Which page belongs to which folder:
@@ -82,15 +82,16 @@ While working on an app use `ONLY=<app>`; do a full build before you hand the br
 | `soc/qemu-pc/` | amd64 PC: 8259, PIT, TSC, COM1, PCI host hook, linker script | C |
 | `drivers/` | virtio blk/net/rng/input (transports in `bus/`), PCI core, ramfb, virtio-gpu | C |
 | `kernel/` | scheduler, heap, init, apps, users, settings, clock, cron, updates, logs | C |
-| `lib/` | string, printf, SHA-256, CSPRNG, A/B state, time zone table reader; `lib/ssh/`: the SSH library (`include/ssh.h`) | C |
+| `lib/` | string, printf, SHA-256, CSPRNG, A/B state, time zone table reader; `lib/ssh/`: the SSH library (`sdk/include/ssh.h`) | C |
 | `fs/` | VFS, `/proc` | C |
+| `sdk/` | the App SDK, a git submodule (its own repository, MIT): the app toolkit and C library, the headers of the system interface, shared helper code, `meoapp`, templates. The system builds from it; change it there | Rust, C, Python |
 | `senfs/` | SenFS, a git submodule (its own repository): library, host tool, tests and docs; self-contained, includes nothing from outside; host-built with `make senfs-test` | C |
 | `net/` | lwIP port, netdev layer, sshd, scp, httpd, ntp, firewall | C |
 | `shell/` | shell, commands, vi | C |
 | `gui/` | display server, gfx library, notifications | C |
 | `proc/` | user processes: page pool, ELF loader, file descriptors, system calls, permission hooks | C |
 | `user/` | what a program is linked with: the C library for apps (`libc3.a`), `crt0`, the app linker script; C test programs | C, assembly |
-| `rust/meokit/src/` | what an app is built from: entry point, bindings (`sys fs gfx net settings notify alarm random sandbox ssh process`), time zone table reader (`tz`), toolkit (`ui.rs`, `editor.rs`) | Rust `no_std` |
+| `sdk/rust/meokit/src/` | what an app is built from: entry point, bindings (`sys fs gfx net settings notify alarm random sandbox ssh process`), time zone table reader (`tz`), toolkit (`ui.rs`, `editor.rs`) | Rust `no_std` |
 | `rust/c3https/src/` | HTTPS for programs: TLS and an HTTP/1.1 client ([docs/https.md](docs/https.md)) | Rust `no_std` |
 | `rust/c3apps/src/` | the system apps: `apps/`, one entry file per program in `bin/`, the `pty` binding | Rust `no_std` |
 | `lara/` | Lara, the web browser (submodule of the development tree, its own repository, LGPL-2.1-or-later; <https://github.com/tuanvu0995/Lara>): its window and WebKit engine process; not in the image (`lara/docs/browser.md`) | Rust `std`; C with GLib and WPE WebKit |
@@ -114,7 +115,7 @@ Things that surprise newcomers:
   system call: see [docs/apps.md](docs/apps.md) and [docs/syscall-design.md](docs/syscall-design.md).
 - The kernel never dereferences a pointer that came from a process: `copy_from_user` / `copy_to_user`.
 - No floating point anywhere: C is built with `-mgeneral-regs-only`, Rust for the soft-float target. The one
-  exception is `user/lib/gfx_simd.c` (user space only): integer vector loops of the drawing library.
+  exception is `sdk/user/lib/gfx_simd.c` (user space only): integer vector loops of the drawing library.
 - There is no libc. `include/libc/` holds a few headers for third-party code; use `kernel.h` functions.
 - In the kernel, `kmalloc` memory belongs to the calling task and is freed when the task ends; use
   `kmalloc_owner(n, OWNER_KERNEL)` for anything that must outlive it. In an app, `kmalloc` is the heap of

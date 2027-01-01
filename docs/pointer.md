@@ -36,7 +36,7 @@ An app cannot change the pointer anywhere but over its own content.
 
 ### Apps
 
-`int win_set_cursor(int id, int shape)` (`include/win.h`, `enum win_cursor`; `C3_win_ctl` operation 15) holds
+`int win_set_cursor(int id, int shape)` (`sdk/include/win.h`, `enum win_cursor`; `C3_win_ctl` operation 15) holds
 until the next call. In Rust, a `ui::run` app calls `ui.set_pointer_shape(Pointer::..)` in every frame in
 which the shape applies; an app with its own event loop calls `meokit::win::set_pointer(id, shape)`.
 
@@ -70,7 +70,7 @@ drawn ones are made in `cursor_scale` (bilinear, colours weighed by alpha).
 The sources are `tools/pointers/*.svg`, 24 x 24, with the hot spot in the first comment. All of them are drawn
 for this system. `python3 tools/pointers/gen.py` needs `rsvg-convert` (librsvg) and writes `gui/cursor_art.c`
 (about 140 KB of pixels in the image); commit both. A new shape needs its SVG, a value at the end of `enum
-win_cursor`, the same value in `Pointer` (`rust/meokit/src/win.rs`) and a row in `SHAPES` in `gen.py`.
+win_cursor`, the same value in `Pointer` (`sdk/rust/meokit/src/win.rs`) and a row in `SHAPES` in `gen.py`.
 
 ## Where it happens
 
@@ -168,7 +168,7 @@ with straight lines between the points (`curve` in `gui/pointer.c`).
 
 A press moves the pointer a little. A window or its edge, and the selection in text fields, text areas and
 Terminal, follow the pointer only once it is 4 pixels from the place of the press in either direction
-(`ptr_dragged`; `is_drag` in `rust/meokit/src/ui/textmouse.rs`; `DRAG_SLOP` in Terminal). Then they catch up
+(`ptr_dragged`; `is_drag` in `sdk/rust/meokit/src/ui/textmouse.rs`; `DRAG_SLOP` in Terminal). Then they catch up
 with it. The press and the release are still delivered where the pointer is. This holds for every pointer
 device, absolute ones included.
 

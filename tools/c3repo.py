@@ -18,15 +18,16 @@ that signs repo.list; the modules are signed by one of its signers (tools/kmod.p
 import datetime, hashlib, os, re, struct, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sdk', 'tools'))   # the SDK's tools
 import c3pkg   # noqa: E402
 import c3sign  # noqa: E402
 import c3version  # noqa: E402
 
 PURPOSE = b"c3os-repository\0"
-LIST_MAX, PACKAGES_MAX, SIGNERS_MAX = 256 * 1024, 512, 4           # include/repo_list.h
+LIST_MAX, PACKAGES_MAX, SIGNERS_MAX = 256 * 1024, 512, 4           # sdk/include/repo_list.h
 ARCH_NAMES = {v[0]: k for k, v in c3pkg.ARCHS.items()}
 DRIVERS_PURPOSE = b"meoos-driver-list\0"
-DRIVERS_MAX, DEVICES_MAX = 64, 64                                  # include/driver_list.h
+DRIVERS_MAX, DEVICES_MAX = 64, 64                                  # sdk/include/driver_list.h
 KMOD_HEADER = struct.Struct("<8s12I32s32s2I")                      # struct kmod_header, include/kmod.h
 KMOD_FORMAT, KMOD_FILE_MAX, KMOD_PAGE, KMOD_SIG = 2, 1 << 20, 4096, 64
 KMOD_IMPORT, KMOD_RELOC = 48, 16

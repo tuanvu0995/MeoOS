@@ -78,7 +78,7 @@ classDiagram
 
 ## Camera core
 
-Interface: `include/camera.h`. At most 4 cameras (`CAM_MAX`), 32 modes each (`CAM_MODES_MAX`), 4 MB per frame
+Interface: `sdk/include/camera.h`. At most 4 cameras (`CAM_MAX`), 32 modes each (`CAM_MODES_MAX`), 4 MB per frame
 (`CAM_FRAME_MAX`; a mode with larger frames is not listed), one owner per camera. Camera ids are never reused.
 
 **Sources.** A driver calls `camera_register(name, ops, dev)` from task context. `camera_unregister(id)` never
@@ -128,7 +128,7 @@ stateDiagram-v2
 
 Errors: `-EACCES` denied, `-EBUSY` held by another, `-ENODEV` unplugged or no such camera, `-ENOSPC` not enough
 bandwidth, `-EPERM` / `-EPIPE` session not active or stream stopped by the system, `-EAGAIN` no frame in time.
-The structures are in `include/camera.h`. The descriptor cannot be passed to another process.
+The structures are in `sdk/include/camera.h`. The descriptor cannot be passed to another process.
 
 The descriptor is **pollable** (`meokit::poll`): readable when a new frame is ready, hang-up when the camera was
 unplugged, error when the system stopped the stream.

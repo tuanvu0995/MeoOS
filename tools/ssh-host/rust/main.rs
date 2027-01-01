@@ -14,7 +14,7 @@ extern crate self as meokit; // the client says `meokit::ssh`: here that is the 
 
 #[path = "../../../rust/c3apps/src/apps/ssh.rs"]
 mod client;
-#[path = "../../../rust/meokit/src/ssh.rs"]
+#[path = "../../../sdk/rust/meokit/src/ssh.rs"]
 mod ssh;
 
 use client::{ConnectError, Input, Key, Os, Stat, User};
@@ -167,7 +167,7 @@ impl Os for Host {
 fn main() {
     // the hand-written mirror of the C structures must agree with the C compiler, or nothing below means anything
     if ssh::layout() != unsafe { ssh_layout } {
-        eprintln!("rust/meokit/src/ssh.rs does not match include/ssh.h: rust {:?}, C {:?}", ssh::layout(), unsafe { ssh_layout });
+        eprintln!("sdk/rust/meokit/src/ssh.rs does not match sdk/include/ssh.h: rust {:?}, C {:?}", ssh::layout(), unsafe { ssh_layout });
         std::process::exit(99);
     }
     let args: Vec<String> = std::env::args().skip(1).collect();

@@ -14,7 +14,7 @@ the package gets meo-vulkan.c3pkg, vktest.c3pkg, tri.c3pkg, wsitest.c3pkg, vkcom
            third-party/meo-vulkan.c3pkg (the same library signed with pkg-test.key), newer/meo-vulkan.c3pkg
            (version 1.2.0) and abi2/meo-vulkan.c3pkg (another ABI), to test updates
 
-Mesa is not built here. libdrm (tools/libdrm) and the programs are built from this source tree with clang,
+Mesa is not built here. libdrm (sdk/tools/libdrm) and the programs are built from this source tree with clang,
 rust-lld and cargo (target aarch64-unknown-none), which run on macOS and on Linux. The same inputs and tools
 give the same files, byte for byte."""
 import argparse, hashlib, io, json, os, shutil, subprocess, sys, contextlib
@@ -22,6 +22,7 @@ import argparse, hashlib, io, json, os, shutil, subprocess, sys, contextlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'sdk', 'tools'))   # the SDK's tools
 import c3pkg  # noqa: E402
 
 TRIPLE = "aarch64-linux-gnu"
@@ -45,9 +46,9 @@ WSI_MANIFEST = {"file_format_version": "1.2.0", "layer": {
     "disable_environment": {"MEOOS_DISABLE_WSI": "1"}}}
 # The exact versions of what is shipped. The first is checked against the library itself.
 GLIBC = "Debian GLIBC 2.44-6"
-LIBDRM = os.path.join(ROOT, "third_party/libdrm")
+LIBDRM = os.path.join(ROOT, "sdk/third_party/libdrm")
 LIBDRM_NOTICE = """libdrm 2.4.125 (libdrm.so.2), built for MeoOS
-    Upstream's files are unmodified; how it finds the device is replaced (tools/libdrm/libdrm.c of MeoOS, MIT).
+    Upstream's files are unmodified; how it finds the device is replaced (sdk/tools/libdrm/libdrm.c of MeoOS, MIT).
     The notices of its authors, and the licence (MIT): libdrm.txt
 """
 NOTICE = """meo-vulkan: what this package ships
@@ -159,13 +160,13 @@ def library_files(tree, cross, stage):
     with open(os.path.join(lib, "libc.so.6"), "rb") as f:
         if GLIBC.encode() not in f.read():
             sys.exit("package.py: the tree's glibc is not %s: correct GLIBC and NOTICE" % GLIBC)
-    source = os.path.join(ROOT, "tools/libdrm")         # as tools/libdrm/build.sh does it with gcc
+    source = os.path.join(ROOT, "sdk/tools/libdrm")         # as sdk/tools/libdrm/build.sh does it with gcc
     drm = cross.compile(os.path.join(source, "libdrm.c"), "libdrm", "-fPIC", *LIBDRM_INCLUDES,
                         "-fno-semantic-interposition", "-Wno-unused-function", "-Wno-unused-but-set-variable")
     cross.shared(os.path.join(lib, "libdrm.so.2"), "libdrm.so.2", [drm], "-Bsymbolic", "-z", "now",
                  "--version-script=" + os.path.join(source, "libdrm.map"))
     wsi = cross.compile(os.path.join(HERE, "wsi.c"), "wsi", "-fPIC", "-fvisibility=hidden",
-                        "-I" + os.path.join(ROOT, "include"), "-I" + HERE)
+                        "-I" + os.path.join(ROOT, "sdk/include"), "-I" + os.path.join(ROOT, "include"), "-I" + HERE, "-I" + os.path.join(ROOT, "sdk/tools/venus"))
     cross.shared(os.path.join(lib, WSI), WSI, [wsi])
     write(os.path.join(stage, "share/vulkan/implicit_layer.d/meoos_wsi.json"), json.dumps(WSI_MANIFEST) + "\n")
     write(os.path.join(stage, "share/vulkan/icd.d/virtio_icd.json"),
@@ -194,8 +195,8 @@ def rust_triangle(cross, out, licences):
                RUSTFLAGS="--remap-path-prefix=%s=. --remap-path-prefix=%s=cargo" % (ROOT, home))
     run("cargo", "build", "--quiet", "--release", "--locked", "--target", "aarch64-unknown-none",
         "--manifest-path", os.path.join(app, "Cargo.toml"), env=env)
-    glue = cross.compile(os.path.join(ROOT, "rust/meovk/glibc.c"), "glibc", "-I" + os.path.join(ROOT, "include"),
-                         "-I" + HERE)
+    glue = cross.compile(os.path.join(ROOT, "sdk/rust/meovk/glibc.c"), "glibc", "-I" + os.path.join(ROOT, "sdk/include"), "-I" + os.path.join(ROOT, "include"),
+                         "-I" + HERE, "-I" + os.path.join(ROOT, "sdk/tools/venus"))
     cross.program(out, [os.path.join(target, "aarch64-unknown-none/release/libvk_triangle.a"), glue])
     # ash is compiled into the program: its licence goes with it
     said = subprocess.check_output(["cargo", "metadata", "--format-version", "1", "--locked", "--manifest-path",
@@ -289,8 +290,8 @@ def main():
     # the GPU composer, which the kernel starts from here (include/compose_gate.h)
     os.makedirs(os.path.join(stage, "libexec"))
     cross.program(os.path.join(stage, "libexec/composer"),
-                  [cross.compile(os.path.join(HERE, "composer.c"), "composer", "-I" + os.path.join(ROOT, "include"),
-                                 "-I" + HERE)])
+                  [cross.compile(os.path.join(HERE, "composer.c"), "composer", "-I" + os.path.join(ROOT, "sdk/include"), "-I" + os.path.join(ROOT, "include"),
+                                 "-I" + HERE, "-I" + os.path.join(ROOT, "sdk/tools/venus"))])
     conf = write(os.path.join(work, "meo-vulkan.conf"),
                  "id = meo-vulkan\nname = Intel graphics\nversion = 1.1.1\nshared-library = yes\nabi = 1\n")
     package(os.path.join(out, "meo-vulkan.c3pkg"), vendor, conf, files=stage)
@@ -303,13 +304,13 @@ def main():
 
     for name, title in (("vktest", "Vulkan Test"), ("tri", "Vulkan C Triangle"), ("wsitest", "Vulkan Window Test")):
         elf = os.path.join(work, name + ".elf")
-        cross.program(elf, [cross.compile(os.path.join(HERE, name + ".c"), name, "-I" + os.path.join(ROOT, "include"))])
+        cross.program(elf, [cross.compile(os.path.join(HERE, name + ".c"), name, "-I" + os.path.join(ROOT, "sdk/include"), "-I" + os.path.join(ROOT, "include"))])
         conf = write(os.path.join(work, name + ".conf"), "id = %s\nname = %s\nversion = 1.0.0\n"
                      "permissions = gpu\ndepends = meo-vulkan:1\ncommand-line = yes\n" % (name, title))
         package(os.path.join(out, name + ".c3pkg"), third, conf, elf=elf)
 
     elf = os.path.join(work, "drmtest.elf")
-    cross.program(elf, [cross.compile(os.path.join(ROOT, "tools/libdrm/drmtest.c"), "drmtest", *LIBDRM_INCLUDES),
+    cross.program(elf, [cross.compile(os.path.join(ROOT, "sdk/tools/libdrm/drmtest.c"), "drmtest", *LIBDRM_INCLUDES),
                         os.path.join(stage, "lib/libdrm.so.2")])
     conf = write(os.path.join(work, "drmtest.conf"), "id = drmtest\nname = DRM Test\nversion = 1.0.0\n"
                  "permissions = gpu\ndepends = meo-vulkan:1\ncommand-line = yes\n")

@@ -2,7 +2,7 @@
 
 Status: **design only, nothing implemented**. The work is a follow-up branch that starts after
 `input-followup`, `compositor-perf` and `apps-files-textedit` are merged. It changes
-`rust/meokit/src/ui.rs` and `gfx.rs` and no app.
+`sdk/rust/meokit/src/ui.rs` and `gfx.rs` and no app.
 
 ## The cost to remove
 

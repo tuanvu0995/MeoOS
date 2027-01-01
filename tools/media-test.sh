@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.." || exit 2
 OUT=${TMPDIR:-/tmp}/c3os-media-test.$$
 trap 'rm -rf "$OUT" "$OUT.dSYM" "$OUT.log"' EXIT
 SRC="tests/host/test_media.c gui/media_core.c"
-FLAGS="-std=gnu11 -O1 -Wall -Wextra -Werror -g -Iinclude -Igui"
+FLAGS="-std=gnu11 -O1 -Wall -Wextra -Werror -g -Isdk/include -Iinclude -Igui"
 for cc in $HOSTCC cc gcc clang $(ls /opt/homebrew/bin/gcc-[0-9]* /usr/local/bin/gcc-[0-9]* 2>/dev/null); do
     command -v "$cc" >/dev/null 2>&1 || continue
     # with the address and undefined-behavior sanitizers where the compiler has them

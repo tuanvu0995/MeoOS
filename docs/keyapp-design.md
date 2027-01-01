@@ -14,7 +14,7 @@ was not tested).
  keyvault crate (rust/keyvault): file format, key slots, items, password generator
         │  thin FFI (rust/keyvault/src/mono.rs)
         ▼
- Monocypher (third_party/monocypher): Argon2id, XChaCha20-Poly1305, crypto_wipe, crypto_verify
+ Monocypher (sdk/third_party/monocypher): Argon2id, XChaCha20-Poly1305, crypto_wipe, crypto_verify
  ═════ all of the above is /system/apps/keyapp; the window and the question are two processes of it ═════
         │  system calls: files, windows, clipboard, settings, session, getrandom, and its own (section 6.4)
         ▼
@@ -36,7 +36,7 @@ and no associated data. The input is the typed password as UTF-8 bytes. The para
 `KdfParams::DEFAULT` in `rust/keyvault/src/vault.rs`; they are stored in the slot, and a file asking for
 anything outside 8 KiB..256 MiB, 1..16 passes, 1..4 lanes is refused before any work is done. The
 implementation is Monocypher, git commit cb85237 (a git snapshot with the 4.x API, not a numbered release),
-unmodified, in `third_party/monocypher/monocypher.c`. No Rust crypto crate, and no external crate at all, was
+unmodified, in `sdk/third_party/monocypher/monocypher.c`. No Rust crypto crate, and no external crate at all, was
 added: `rust/keyvault/Cargo.toml` has no dependencies, and both `Cargo.lock` files list only `keyvault` and
 `c3apps`.
 
@@ -383,7 +383,7 @@ peer identity, is **planned**.
 
 ### 6.4 System calls KeyApp uses
 
-Its own (`include/keyapp.h`; wrappers in `user/lib/keyapp.c`). Three are for the vault of the window (handlers in
+Its own (`sdk/include/keyapp.h`; wrappers in `sdk/user/lib/keyapp.c`). Three are for the vault of the window (handlers in
 `proc/sys_keyapp.c`, work in `lib/keyapp_sys.c`) and four for web passwords (`proc/sys_keyask.c`). Their block is 0x10B0-0x10BF in the registry of
 [syscall-design.md](syscall-design.md).
 
@@ -424,7 +424,7 @@ What each direct kernel call of the in-kernel version became:
 
 A browser keeps the passwords of web sites in the vault without ever seeing the vault: it asks for one login to be
 saved or filled, and the user answers in a window of KeyApp that the browser does not control
-(`include/keyapp.h`; `proc/sys_keyask.c`, `gui/keyask.c`, `rust/c3apps/src/apps/keyask.rs`).
+(`sdk/include/keyapp.h`; `proc/sys_keyask.c`, `gui/keyask.c`, `rust/c3apps/src/apps/keyask.rs`).
 
 ```mermaid
 sequenceDiagram

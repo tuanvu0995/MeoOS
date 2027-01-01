@@ -1,4 +1,4 @@
-"""The pointer lock (include/win.h, win_set_pointer_lock): only after a real click in the focused window; then the
+"""The pointer lock (sdk/include/win.h, win_set_pointer_lock): only after a real click in the focused window; then the
 pointer stays and is hidden, the moves come as WIN_EV_RAW_MOTION; Esc and focus loss end it. The test program is
 user/tests/ptrlock.c (TESTS=1)."""
 import time

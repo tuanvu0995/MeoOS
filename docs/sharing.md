@@ -30,7 +30,7 @@ as a network folder over WebDAV (macOS Finder, "Connect to Server"). Off until y
 | no share inside another one, so one folder's password never reaches another's files | `overlaps()`, `net/share.c`, and the kernel |
 | hidden files and links inside a shared folder are not listed, read or written | the server, and the kernel (below) |
 | the folders of one account at a time | `net/share.c` |
-| 8 folders; paths of at most 127 bytes (a longer one answers 414) | `include/share.h`, the system's path limit |
+| 8 folders; paths of at most 127 bytes (a longer one answers 414) | `sdk/include/share.h`, the system's path limit |
 | only the local subnet: the server drops others, and the firewall opens the port for the local network | `rust/c3apps/src/share/mod.rs`, `fw_service_open()` |
 | Digest authentication only; a repeated request is refused; after 5 wrong passwords an address waits, up to a minute | `rust/c3apps/src/share/digest.rs` |
 

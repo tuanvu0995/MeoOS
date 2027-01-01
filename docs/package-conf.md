@@ -18,7 +18,7 @@ instances = single
 | `name` | required. At most 31 bytes of UTF-8, without `=` |
 | `version` | required. `1`, `1.2` or `1.2.3`, each part 0-1023, not all zero |
 | `permissions` | optional. Comma separated keys from the table in [permissions.md](permissions.md); empty or absent means none |
-| `icon` | optional. The app's icon, a path relative to `package.conf`: a text file drawn pixel by pixel or a binary `.c3icon` (the format is described at the top of `tools/c3pkg.py`; `rust/pkg-samples/hello-pkg/icon.txt` is an example). It goes into the package; `meoapp run` does not install it |
+| `icon` | optional. The app's icon, a path relative to `package.conf`: a text file drawn pixel by pixel or a binary `.c3icon` (the format is described at the top of `sdk/tools/c3pkg.py`; `rust/pkg-samples/hello-pkg/icon.txt` is an example). It goes into the package; `meoapp run` does not install it |
 | `instances` | optional. `single` (the default): starting the running app again brings it forward, with `ui.open_requested()` for the argument. `multiple`: each start is a new instance |
 | `glyph`, `color` | optional. A Start menu glyph name (up to 15 lower-case letters) and a tile color `RRGGBB`; these two will change |
 

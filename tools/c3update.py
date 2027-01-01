@@ -23,11 +23,12 @@ A disk image written before superblock format 2 (magic C3OSDISK, 32-bit sizes) i
 as it is by the loader and the kernel: build it again with "disk". "disk" always writes a new image.
 
 Format and state machine: docs/updates.md and include/ab.h. The signature scheme is the one
-of tools/c3sign.py (Ed25519 over purpose, zero byte, SHA-256) with the purpose "c3os-system".
+of sdk/tools/c3sign.py (Ed25519 over purpose, zero byte, SHA-256) with the purpose "c3os-system".
 Key files hold the 32-byte seed as hex, like c3sign.py key files."""
 import hashlib, os, struct, sys, zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sdk', 'tools'))   # the SDK's tools
 import c3sign
 import c3version
 

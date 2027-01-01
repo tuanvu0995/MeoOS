@@ -6,12 +6,12 @@ SHEETS=$1
 [ -z "$SHEETS" ] || SHEETS=$(cd "$SHEETS" && pwd) || exit 2
 cd "$(dirname "$0")/.." || exit 1
 OUT=${TMPDIR:-/tmp}/c3os-ui-scale-test.$$
-WSRC="tests/host/test_winscale.c gui/winscale.c gui/gfx.c gui/gfx_fontdata.c gui/atlas_data.c lib/lzunpack.c"
+WSRC="tests/host/test_winscale.c gui/winscale.c sdk/gui/gfx.c sdk/gui/gfx_fontdata.c gui/atlas_data.c lib/lzunpack.c"
 ART=$OUT.art.c
 python3 tools/genappicons.py --plain "$ART" || exit 1
 trap 'rm -f "$ART"' EXIT
-SRC="tests/host/test_ui_scale.c gui/gfx.c gui/gfx_fontdata.c gui/icons12.c $ART lib/appicon.c gui/atlas_data.c lib/lzunpack.c"
-FLAGS="-std=gnu11 -Wall -Wextra -g -O1 -Itests/host/stub -Iinclude -Igui"
+SRC="tests/host/test_ui_scale.c sdk/gui/gfx.c sdk/gui/gfx_fontdata.c sdk/gui/icons12.c $ART sdk/lib/appicon.c gui/atlas_data.c lib/lzunpack.c"
+FLAGS="-std=gnu11 -Wall -Wextra -g -O1 -Itests/host/stub -Isdk/include -Iinclude -Igui"
 for cc in $HOSTCC cc gcc clang $(ls /opt/homebrew/bin/gcc-[0-9]* /usr/local/bin/gcc-[0-9]* 2>/dev/null); do
     command -v "$cc" >/dev/null 2>&1 || continue
     # with the address and undefined-behavior sanitizers where the compiler has them

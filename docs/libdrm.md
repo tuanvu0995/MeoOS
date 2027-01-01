@@ -10,7 +10,7 @@ flowchart LR
     web["WebKit"] --> drm
     subgraph drm["libdrm.so.2"]
         up["upstream's calls<br/>(third_party/libdrm)"]
-        find["finding the device<br/>(tools/libdrm/libdrm.c)"]
+        find["finding the device<br/>(sdk/tools/libdrm/libdrm.c)"]
     end
     up -- "ioctl" --> core["GPU core (proc/gpu.c)"]
     find -- "fstat, DRM_IOCTL_MEOOS_DEVICE" --> core
@@ -36,13 +36,13 @@ A program that looks for files below `/dev/dri` or `/sys` itself, past libdrm, d
 
 ## How the device is found
 
-Upstream walks `/dev/dri` and reads `/sys/dev/char/226:128/device`. `tools/libdrm/libdrm.c` takes upstream's source
+Upstream walks `/dev/dri` and reads `/sys/dev/char/226:128/device`. `sdk/tools/libdrm/libdrm.c` takes upstream's source
 in as it is, gives the functions that do so another name, and defines them anew; the linker leaves the renamed ones
 out (`libdrm.map` exports `drm*` only). So an update is a copy of files, not a patch to carry.
 
 - A descriptor is the GPU's if `fstat()` says it is a character device 226:128. The kernel keeps that number with the
   device file (`include/devfile.h`).
-- Where the device is, the kernel says with `DRM_IOCTL_MEOOS_DEVICE` (`include/gpu_abi.h`), from what the driver named
+- Where the device is, the kernel says with `DRM_IOCTL_MEOOS_DEVICE` (`sdk/include/gpu_abi.h`), from what the driver named
   (`struct gpu_driver.pci`). The answer cannot change, so a process asks once.
 - A process without the `gpu` permission gets an empty list of devices.
 
@@ -77,6 +77,6 @@ Creating a syncobj with 200 others open gave 1376 before, and 407 and 1311 in th
 
 | File | What |
 |---|---|
-| `tools/libdrm/build.sh` | builds the library with a given compiler; `tools/venus/package.py` does the same with clang |
-| `tools/libdrm/check.sh` | builds it and compares what it exports with upstream's list |
-| `tools/libdrm/drmtest.c` | the test on MeoOS, in the package `drmtest`: what Mesa's loader, EGL, GBM and WebKit ask, and the calls of a frame. Runs on Venus and on the fake GPU of `tests/kmod/fakegpu/share.c` |
+| `sdk/tools/libdrm/build.sh` | builds the library with a given compiler; `tools/venus/package.py` does the same with clang |
+| `sdk/tools/libdrm/check.sh` | builds it and compares what it exports with upstream's list |
+| `sdk/tools/libdrm/drmtest.c` | the test on MeoOS, in the package `drmtest`: what Mesa's loader, EGL, GBM and WebKit ask, and the calls of a frame. Runs on Venus and on the fake GPU of `tests/kmod/fakegpu/share.c` |

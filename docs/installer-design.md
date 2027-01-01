@@ -197,8 +197,8 @@ installed with a test key trusts test-signed updates until it is reinstalled (wi
    that is backed up, never a git checkout):
 
    ```sh
-   python3 tools/c3sign.py --key ~/meoos-keys/update.key keygen
-   python3 tools/c3sign.py --key ~/meoos-keys/spare.key keygen
+   python3 sdk/tools/c3sign.py --key ~/meoos-keys/update.key keygen
+   python3 sdk/tools/c3sign.py --key ~/meoos-keys/spare.key keygen
    python3 tools/c3update.py pubkey ~/meoos-keys/update.key > ~/meoos-keys/update.pub
    python3 tools/c3update.py pubkey ~/meoos-keys/spare.key > ~/meoos-keys/spare.pub
    ```
