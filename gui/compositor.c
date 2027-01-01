@@ -2080,12 +2080,13 @@ static int client_y(const struct win *w) { return ui_pct == 100 ? my - w->y - to
 static int top_h(const struct win *w) { return tabbed(w) ? 0 : title_h(w); }
 /* A menu in a window of its own (WIN_F_POPUP, which counts only without a title bar) */
 static bool is_popup(const struct win *w) { return !title_h(w) && (w->flags & WIN_F_POPUP); }
-/* Corner radius of the frame: square when maximized, for a popup, and for a window without a title bar that
- * covers the screen (below the top bar, or all of it), whose corners would show what is behind it */
+/* Corner radius of the frame: square in full screen, for a popup, and for a window without a title bar that
+ * covers the screen (below the top bar, or all of it), whose corners would show what is behind it. A maximized
+ * window is rounded like any other: it keeps its frame, which sets it apart from the top bar. */
 static int win_radius(const struct win *w)
 {
     bool covers = !title_h(w) && w->w >= GUI_W && w->h >= GUI_H - PANEL_H;
-    return w->full || w->maxed || covers || is_popup(w) || is_overlay(w) || w->flags & WIN_F_COVER ? 0 : RADIUS;
+    return w->full || covers || is_popup(w) || is_overlay(w) || w->flags & WIN_F_COVER ? 0 : RADIUS;
 }
 
 static int cpu_pct;
@@ -4042,7 +4043,7 @@ static void draw_window(struct gfx_surface *s, struct win *w, bool focused)
             gfx_fill_hole(NULL, 0, 0, 0, 0);
             blend_client(t, ox, oy + g.top, g.w, g.ch, client, rr, false);
         }
-        if (!w->maxed) gfx_rrect_border(t, ox, oy, g.w, g.h, rr, line, focused ? accent_line() : DS(LINE));
+        gfx_rrect_border(t, ox, oy, g.w, g.h, rr, line, focused ? accent_line() : DS(LINE));
         LOGICAL_PIXELS();
     }
 #undef REAL_PIXELS
@@ -4495,8 +4496,7 @@ static void transition(struct win *w, enum anim_kind kind, struct anim_pose fram
     moving[slot].id = w->id;
     moving[slot].at = at;
     moving[slot].live = kind == ANIM_OPEN || kind == ANIM_MINIMIZE || kind == ANIM_RESTORE;
-    /* maximize stretches the picture of the old frame: it keeps that frame's corners */
-    moving[slot].radius = PX(kind == ANIM_MAXIMIZE ? RADIUS : kind == ANIM_UNMAXIMIZE ? 0 : win_radius(w));
+    moving[slot].radius = PX(win_radius(w));
 }
 
 /* What an opening window grows out of: the place that was just pressed, or for the first window of an app that
@@ -4741,7 +4741,7 @@ static void damage_changed(const struct win *w, int x0, int y0, int x1, int y1)
         int left = PX(TABS_X), right = PX(TABS_X + strip_w(w));
         int a = x0 > left ? x0 : left, b = x1 < right ? x1 : right;
         int line = ui_pct == 100 ? UI_DS_BORDER : gfx_line_px(UI_DS_BORDER, ui_pct);
-        int first = !w->maxed && y0 < line ? line : y0;     /* under the border: never seen */
+        int first = y0 < line ? line : y0;                  /* under the border: never seen */
         int end = y1 < th ? y1 : th;
         if (b > a && end > first) damage_rows(w, a, first, b, end);
         y0 = th;

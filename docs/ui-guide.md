@@ -128,7 +128,7 @@ Consequences worth knowing:
 - Drawing goes to a back buffer; only finished rows are copied to the window, so nothing half drawn is shown.
 - The display server draws the window's frame line over the outermost columns and the last row of the window's
   pixels. `ui.w`, `ui.h`, the pointer and `canvas()` are the area inside that line, so a window asked for as
-  w x h gives w-2 x h-1 to draw in; a maximized window has no line and gives all of it. Apps that draw with the
+  w x h gives w-2 x h-1 to draw in; a maximized window keeps the line, and only a full screen one has none and gives all of it. Apps that draw with the
   `win_*` calls themselves see every pixel.
 - Long work must not block the closure, or the window stops answering. Do a slice of it per frame and
   call `ui.request_frame()`: the closure then runs again at once instead of waiting for an event (Files

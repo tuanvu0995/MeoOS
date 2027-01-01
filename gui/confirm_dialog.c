@@ -74,11 +74,12 @@ void confirm_dialog_draw(struct gfx_surface *s)
     win_screen_size(&sw, &sh);
     int h = UI_TITLE_H + 2 * PAD + (d.n + 1) * UI_DS_LINE_H + GAP;
     int x = (sw - W) / 2, y = (sh - h) / 2;
-    gfx_rrect(s, x, y, W, h, UI_DS_RADIUS, DS(SURFACE));
-    gfx_rrect(s, x, y + UI_TITLE_H, W, h - UI_TITLE_H, UI_DS_RADIUS, DS(BG));
+    gfx_rrect(s, x, y, W, h, UI_DS_WIN_RADIUS, DS(SURFACE));
+    gfx_rrect(s, x, y + UI_TITLE_H, W, h - UI_TITLE_H, UI_DS_WIN_RADIUS, DS(BG));
+    gfx_fill(s, x, y + UI_TITLE_H, W, UI_DS_WIN_RADIUS, DS(BG));                 /* square where it meets the bar */
     gfx_text(s, UI_FONT_BAR, x + (W - gfx_text_width(UI_FONT_BAR, d.title)) / 2,
              y + (UI_TITLE_H - gfx_font_height(UI_FONT_BAR)) / 2, d.title, DS(TEXT));
-    gfx_rrect_border(s, x, y, W, h, UI_DS_RADIUS, UI_DS_BORDER, gui_accent_line());
+    gfx_rrect_border(s, x, y, W, h, UI_DS_WIN_RADIUS, UI_DS_BORDER, gui_accent_line());
     int ty = y + UI_TITLE_H + PAD;
     for (int i = 0; i < d.n; i++, ty += UI_DS_LINE_H) gfx_text(s, GFX_BODY, x + PAD, ty, d.line[i], d.erase && i == d.n - 1 ? DS(DANGER) : DS(TEXT));
     gfx_text(s, GFX_BOLD, x + PAD, ty + GAP, d.last, d.ready ? DS(TEXT_PINK) : DS(TEXT));
