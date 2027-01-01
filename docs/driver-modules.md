@@ -122,6 +122,7 @@ if there is one ([missing-drivers.md](missing-drivers.md)).
   older one is refused. Each added repository has its own count, in `<name>.<repository id>`. Limit: root can delete that file, and one that is lost or damaged counts as no record.
 - **Format.** The list of devices came with format 2. A module of format 1 (MeoOS 0.1.4) left on the disk is passed over
   as "made for an older module format", and the image's is used.
+- **Firmware.** A module gets a file its chip needs with `firmware_load` ([firmware.md](firmware.md)).
 - **Exports.** A module reaches only the names listed in `kernel/module_exports.c`; any other name fails the build.
 - **Memory.** Modules live in a 1 MB area of the kernel image. A page is never writable and executable at once.
 

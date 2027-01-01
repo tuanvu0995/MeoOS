@@ -10,7 +10,7 @@
 //! list (repo.list, beside drivers.list) can offer it.
 
 use crate::reader::{self, unhex, Against};
-use crate::{admin, hex, pkg, z};
+use crate::{admin, digest, firmware, hex, pkg, z};
 use crate::repo::{self, Package};
 use alloc::format;
 use alloc::string::String;
@@ -108,6 +108,10 @@ pub enum Row {
     Graphics { id: String, kind: String, package: Package },
     /// That package is installed and being tried.
     Starting { id: String, kind: String },
+    /// A driver waits for a firmware file the user has to get (docs/firmware.md).
+    Firmware { id: String, kind: String, driver: String, file: String },
+    /// A file for this device was installed since the system started: firmware, or a driver from a file.
+    Added { id: String, kind: String },
 }
 
 /// Is `name` of a Restart or Failed row a package (the GPU desktop's) and not a driver? A driver's name can't hold a
@@ -134,7 +138,11 @@ fn device(line: &str) -> Option<(String, Device)> {
 
 /// How well a driver fits a device, by the rule of kernel/driver_match.c: an id before a class. 0: not at all.
 fn fit(driver: &Driver, have: &Device) -> u8 {
-    driver.devices.iter()
+    fits(&driver.devices, have)
+}
+
+fn fits(devices: &[Match], have: &Device) -> u8 {
+    devices.iter()
         .filter(|m| m.bus == have.bus && (0..5).all(|i| m.fields & 1 << i == 0 || m.values[i] == have.values[i]))
         .map(|m| if m.fields & DEVICE_ID != 0 { 2 } else { 1 })
         .max()
@@ -268,6 +276,32 @@ fn read(answer: &str) -> Result<(u32, Vec<Driver>), String> {
     Ok((serial, drivers))
 }
 
+/// The rows of the drivers that asked for a firmware file: one each, for the first file missing.
+fn firmware_rows(hardware: &str) -> Vec<Row> {
+    let wants = firmware::wants();
+    let mut out = Vec::new();
+    for (i, w) in wants.iter().enumerate() {
+        if wants[..i].iter().any(|o| o.driver == w.driver) {
+            continue;
+        }
+        let mine = || wants.iter().filter(|o| o.driver == w.driver);
+        let id = hardware.lines()
+            .find_map(|line| {
+                let h: Vec<&str> = line.split(' ').collect();
+                let [bus, _place, ids, _class, driver, _] = h[..] else { return None };
+                (driver == w.driver).then(|| format!("{bus} {ids}"))
+            })
+            .unwrap_or_default();
+        let kind = w.device.clone();
+        if let Some(m) = mine().find(|o| o.state == firmware::State::Missing) {
+            out.push(Row::Firmware { id, kind, driver: w.driver.clone(), file: String::from(m.name.rsplit('/').next().unwrap_or("")) });
+        } else if mine().any(|o| o.state == firmware::State::Added) {
+            out.push(Row::Added { id, kind });
+        }
+    }
+    out
+}
+
 /// The devices without a driver that the notice counts too (kernel/driver_missing.c): id and kind.
 fn missing(hardware: &str) -> Vec<(String, String)> {
     let mut raw = [RawMissing { id: [0; 24], kind: core::ptr::null() }; MISSING_MAX];
@@ -284,9 +318,70 @@ fn replaces(d: &Driver, m: &Module) -> bool {
     m.state == "removed" || d.vcode > m.vcode || (m.state == "unused" && m.reason.contains("interface"))
 }
 
+/// A driver installed from a file in this run of the window: what it is for is known from the file only.
+#[derive(Clone)]
+pub struct LocalDriver {
+    name: String,
+    devices: Vec<Match>,
+}
+
+/// `struct kmod_header` and `struct driver_device` of include/kmod.h and include/driver.h: the sizes, and where the
+/// fields are that are read here. The kernel checks the file; this only words the question and the row.
+const KMOD_HEADER: usize = 128;
+const KMOD_MAX_FILE: usize = 1024 * 1024;
+const DEVICE_LEN: usize = 10;
+
+fn module_file(data: &[u8]) -> Option<(LocalDriver, u32)> {
+    if data.len() < KMOD_HEADER || !data.starts_with(b"MEOKMOD1") {
+        return None;
+    }
+    let word = |at: usize| data.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    let (text, version) = (word(24)? as usize, word(52)?);
+    let name = data[88..120].split(|&c| c == 0).next()?;
+    if name.is_empty() || !name.iter().all(|&c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_') {
+        return None;
+    }
+    // the device list lies in rodata, which follows the text in the file and starts at a page in the image
+    let (list, count) = (word(120)? as usize, word(124)? as usize);
+    let at = (KMOD_HEADER + text).checked_add(list.checked_sub(text.next_multiple_of(4096))?)?;
+    let devices = data.get(at..at.checked_add(count.min(64) * DEVICE_LEN)?)?
+        .chunks_exact(DEVICE_LEN)
+        .map(|d| {
+            let half = |i: usize| u16::from_le_bytes([d[i], d[i + 1]]);
+            Match { bus: d[0], fields: d[1], values: [half(2), half(4), d[6].into(), d[7].into(), d[8].into()] }
+        })
+        .collect();
+    Some((LocalDriver { name: String::from_utf8_lossy(name).into_owned(), devices }, version))
+}
+
+/// Install the driver file at `path`, from a stick or a folder, with no network. The kernel takes only one signed
+/// with the system's key, as for `module install`.
+pub fn install_file(path: &str) -> Result<LocalDriver, String> {
+    let data = fs::read_limited(path, KMOD_MAX_FILE).map_err(|_| String::from("cannot read the file, or it is too large"))?;
+    let (driver, version) = module_file(&data).ok_or_else(|| String::from("not a driver module"))?;
+    admin::require_unless_root("driver-install", &format!("sha256:{} {version} {}", hex(&digest(&data)), driver.name))?;
+    let mut why = [0u8; 128];
+    let r = unsafe {
+        c3_driver_install(z(path).as_ptr() as *const c_char, z("").as_ptr() as *const c_char, why.as_mut_ptr() as *mut c_char, why.len() as c_int)
+    };
+    result(r, &why)?;
+    Ok(driver)
+}
+
 pub fn rows() -> Result<Vec<Row>, String> {
-    let (interface, modules) = modules()?;
-    let hardware = fs::read_to_string("/proc/hardware").map_err(|_| String::from("cannot read the list of devices"))?;
+    rows_with(&[])
+}
+
+/// `rows`, knowing what was installed from files: such a device says "Restart to finish" in its own row.
+pub fn rows_with(local: &[LocalDriver]) -> Result<Vec<Row>, String> {
+    let hardware = fs::read_to_string("/proc/hardware").map_err(|_| String::from("cannot read the list of devices"));
+    let firmware = firmware_rows(hardware.as_deref().unwrap_or(""));
+    // a system without driver modules still has drivers that need firmware
+    let (interface, modules) = match modules() {
+        Err(_) if !firmware.is_empty() => return Ok(firmware),
+        m => m?,
+    };
+    let hardware = hardware?;
     let devices: Vec<(String, Device)> = hardware.lines().filter_map(device).collect();
     let missing = missing(&hardware);
     let graphics = graphics(&hardware);
@@ -294,6 +389,9 @@ pub fn rows() -> Result<Vec<Row>, String> {
         .filter(|m| ["installed", "removed", "failed", "unused"].contains(&m.state.as_str()))
         .collect();
     let mut out: Vec<Row> = graphics.into_iter().collect();
+    // a driver that waits for its file gets that row, not "Did not start"
+    shown.retain(|m| !firmware.iter().any(|r| matches!(r, Row::Firmware { driver, .. } if *driver == m.name)));
+    out.extend(firmware);
     if missing.is_empty() && shown.is_empty() {
         return Ok(out); // nothing to ask a server about
     }
@@ -303,6 +401,16 @@ pub fn rows() -> Result<Vec<Row>, String> {
             .map_or_else(|| String::from(name), |d| d.title.clone())
     };
     for (id, kind) in missing {
+        let from_file = local.iter().find(|l| {
+            devices.iter().any(|(i, have)| *i == id && fits(&l.devices, have) > 0)
+        });
+        if let Some(l) = from_file {
+            if let Some(at) = shown.iter().position(|m| m.name == l.name && m.state == "installed") {
+                shown.remove(at);
+                out.push(Row::Added { id, kind });
+                continue;
+            }
+        }
         // one id may have several lines: a USB device has one for each of its interfaces
         // MeoOS's own driver before any other, however well that one fits
         let best = listed.iter().filter(|d| d.interface == interface)

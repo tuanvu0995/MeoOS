@@ -11,6 +11,7 @@
 #include "c3os.h"
 #include "display.h"
 #include "driver.h"
+#include "firmware.h"
 #include "gpu.h"
 #include "gpu_abi.h"
 #include "hal.h"
@@ -49,7 +50,7 @@
     X(pci_find) X(pci_find_cap) X(pci_get) X(pci_irq_request) X(pci_map_bar) X(pci_msi_request) X(pci_set_master) \
     X(pci_set_stop) X(pci_cfg_r32) X(pci_cfg_w32) \
     X(setting_get_int) X(setting_set_int) X(settings_flush) \
-    X(vfs_close) X(vfs_fsync) X(vfs_load) X(vfs_open) X(vfs_remove) X(vfs_stat) X(vfs_sync) X(vfs_write) \
+    X(vfs_close) X(vfs_fsync) X(vfs_load) X(vfs_open) X(vfs_remove) X(vfs_stat) X(vfs_sync) X(vfs_write) X(firmware_load) \
     X(netdev_register) X(netdev_unregister) X(netdev_rx) X(netdev_set_link) X(netdev_ipv4) \
     X(input_add) X(input_event) X(input_moved) X(input_interrupt) \
     X(hidinput_keyboard) X(hidinput_keyboard_map) X(hidinput_trackpad) X(hidinput_keyboards_change) X(hidinput_mouse) X(hidinput_trackpads_change) X(hidinput_apple_keyboards_change) X(hidinput_fn_keys) X(hid_parse) X(hid_decode) \

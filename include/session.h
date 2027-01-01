@@ -87,6 +87,7 @@ int session_change_password(const char *user, const char *old_password, const ch
  * "codecs-install", "codecs-remove" (target "Media-codecs"),
  * "pkg-install", "pkg-remove" (target "<digest> <name>"),
  * "driver-install" (target "sha256:<64 hex of the module file> <version code> <driver>", and " <address>" behind it when it comes from an added repository), "driver-remove" (the driver),
+ * "firmware-install" (target "sha256:<64 hex of the file> <name below /data/firmware>"),
  * "disk-erase", "disk-install" (target from disk_consent_target(), include/disks.h; the dialog words the disk from
  * the kernel's list, and session_admin_approve() refuses both).
  * A grant is good for SESSION_ADMIN_MS, once, and is dropped at lock, log out and sign-in. Blocks until the

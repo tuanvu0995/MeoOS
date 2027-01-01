@@ -323,6 +323,7 @@ reads this table.
 | `languages/` | [packages.md](packages.md) |
 | `kernel/camera*` | [camera-design.md](camera-design.md) |
 | `proc/sys_cam.c` | [camera-design.md](camera-design.md), [syscall-design.md](syscall-design.md) |
+| `kernel/firmware.c`, `proc/sys_firmware.c`, `lib/firmware_name.c` | [firmware.md](firmware.md), [syscall-design.md](syscall-design.md) |
 | `include/camera.h` | [camera-design.md](camera-design.md) |
 | `kernel/alarm.c` | [alarms.md](alarms.md) |
 | `kernel/cacerts.c`, `lib/ca_data.S` | [https.md](https.md) |
