@@ -16,8 +16,6 @@
 #define EC_SLOW_US  1000        /* then in steps long enough for the caller to sleep */
 
 /* SMBus host controller registers, from its base (ACPI 6.x section 12.9) */
-#define SMB_PRTCL   0
-#define SMB_STS     1
 #define SMB_ADDR    2
 #define SMB_CMD     3
 #define SMB_DATA    4
@@ -131,7 +129,9 @@ static bool failed(const char *why, uint8_t dev, uint8_t cmd, uint8_t status)
 static bool smb_try(const struct ec_io *ec, uint8_t base, uint8_t protocol, uint8_t dev, uint8_t cmd)
 {
     /* somebody's transfer is running: leave it alone */
-    if (!smb_idle(ec, base)) return failed("the controller is busy or the EC is silent", dev, cmd, 0);
+    uint8_t busy;
+    if (!ec_read(ec, (uint8_t)(base + SMB_PRTCL), &busy)) return failed("the EC does not answer", dev, cmd, 0);
+    if (busy) return failed("the controller is busy, its protocol register", dev, cmd, busy);
     ec->wait_us(ec->ctx, SMB_SETTLE_US);
     if (!ec_write(ec, (uint8_t)(base + SMB_ADDR), (uint8_t)(dev << 1)) ||
         !ec_write(ec, (uint8_t)(base + SMB_CMD), cmd) ||

@@ -105,6 +105,17 @@ static void read_ac(const struct battery *b)
     set_ac(ac);
 }
 
+/* Why the battery did not answer, with the controller's registers as they are now */
+static void log_fault(const struct smb_fault *f)
+{
+    uint8_t protocol = 0xff, status = 0xff;
+    bool read = ec_read(&ec, (uint8_t)(info.smb_base + SMB_PRTCL), &protocol) &&
+                ec_read(&ec, (uint8_t)(info.smb_base + SMB_STS), &status);
+    kprintf("[battery] SBS: no answer (%s; device 0x%02x, command 0x%02x, status 0x%02x; now protocol 0x%02x, status "
+            "0x%02x%s)\n", f->why ? f->why : "?", f->dev, f->cmd, f->status, protocol, status,
+            read ? "" : ", the EC cannot be read");
+}
+
 static void read_power(bool all)
 {
     if (!info.sbs) {
@@ -112,14 +123,20 @@ static void read_power(bool all)
         return;
     }
     struct battery b = now.bat;
+    all = all || !b.design;             /* not read yet */
     bool ok = sbs_battery_read(&ec, info.smb_base, &b, all);
     read_ac(ok ? &b : NULL);
     if (!ok) {
-        if (!now.bat.present) return;
-        /* one lost answer does not take the battery from the screen: the last values stay for a few rounds */
+        static struct smb_fault said;
         struct smb_fault f = smb_last_fault();
-        kprintf("[battery] SBS: no answer (%s; device 0x%02x, command 0x%02x, status 0x%02x)\n", f.why ? f.why : "?",
-                f.dev, f.cmd, f.status);
+        if (!now.bat.present) {         /* never there, or given up: said once, and again when the reason changes */
+            if (f.why != said.why || f.dev != said.dev || f.cmd != said.cmd || f.status != said.status) log_fault(&f);
+            said = f;
+            return;
+        }
+        /* one lost answer does not take the battery from the screen: the last values stay for a few rounds */
+        log_fault(&f);
+        said = f;
         if (++misses < MISSES_MAX) return;
     }
     misses = 0;
@@ -129,13 +146,17 @@ static void read_power(bool all)
     if (moved) now.changes++;
     arch_irq_restore(s);
     if (ok && (moved || all)) log_battery("SBS", &b);
+    static bool named;
+    if (ok && !named) {                 /* once, whenever it first answers */
+        log_names();
+        named = true;
+    }
 }
 
 static void poll_task(void *arg)
 {
     read_lid();
     read_power(true);
-    if (now.bat.present) log_names();
     uint32_t since = 0;
     bool query_failed = false;
     for (;;) {

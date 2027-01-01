@@ -53,11 +53,14 @@ int  ec_query(const struct ec_io *ec);
 /* One bit field of EC space, at most 8 bits inside one byte: -1 if it cannot be read */
 int  ec_field_read(const struct ec_io *ec, const struct ec_field *f);
 
+#define SMB_PRTCL   0           /* the host controller's registers, from its base: what runs, */
+#define SMB_STS     1           /* and how it ended */
+
 /* Why the last SMBus transfer that failed did so, for the log */
 struct smb_fault {
     const char *why;            /* NULL: none failed yet */
     uint8_t dev, cmd;
-    uint8_t status;             /* the controller's status register, where it gave one */
+    uint8_t status;             /* the controller's status register, or its protocol register where it is busy */
 };
 struct smb_fault smb_last_fault(void);
 

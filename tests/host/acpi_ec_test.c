@@ -242,6 +242,7 @@ int main(void)
     f.present[1] = true;
     f.norder = 0;
     CHECK(!smb_read_word(&ec, SMB, SBS_BATTERY, 0x09, &w) && f.norder == 0);
+    CHECK(smb_last_fault().status == 0x09);                         /* the protocol that sits there */
 
     SECTION("a battery that does not acknowledge at once is asked again");
     reset();
