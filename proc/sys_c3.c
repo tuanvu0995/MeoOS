@@ -17,6 +17,7 @@
 #include "c3os_syscall.h"
 #include "settings.h"
 #include "win.h"
+#include "gpu.h"
 #include "appicon.h"
 #include "pkg.h"
 #include "clipboard.h"
@@ -522,6 +523,33 @@ static int coord(uint64_t v)
     return n < -32768 ? -32768 : n > 32767 ? 32767 : n;
 }
 
+/* win_gpu_attach, _present, _detach (include/win.h; docs/gpu-window-buffers.md) */
+static long win_gpu_ctl(struct proc *p, int id, uint64_t op, uint64_t arg)
+{
+    if (op == 28) return win_gpu_detach(id, (int)arg) ? -C3_EINVAL : 0;
+    if (!gpu_registered() || p->no_gpu) return -C3_ENODEV;
+    if (op == 26) {
+        struct win_gpu_buffer b;
+        if (copy_from_user(p, &b, arg, sizeof(b))) return -C3_EFAULT;
+        if (b.reserved) return -C3_EINVAL;
+        struct gpu_bo *bo = gpu_bo_of_fd(p, b.fd);
+        if (!bo) return -C3_EINVAL;
+        /* what the CPU path can read too: it is always there as the way back */
+        int r = WIN_BUF_GONE;
+        if (b.format == WIN_GPU_XRGB8888 && !gpu_bo_set_cache(bo, GPU_CACHE_WB) && gpu_bo_page(bo, 0))
+            r = win_gpu_attach(id, bo, &b);
+        if (r < 0) gpu_bo_put(bo);
+        return r >= 0 ? r : r == WIN_BUF_BUSY ? -C3_ENOSPC : r == WIN_BUF_BAD ? -C3_EINVAL : -C3_EOPNOTSUPP;
+    }
+    struct win_gpu_frame f;
+    if (copy_from_user(p, &f, arg, sizeof(f))) return -C3_EFAULT;
+    if (f.reserved || f.ncover > WIN_GPU_COVERS) return -C3_EINVAL;
+    struct gpu_sync *fence = NULL;
+    if (f.fence_fd >= 0 && !(fence = gpu_sync_get(p, f.fence_fd))) return -C3_EINVAL;
+    int serial = win_gpu_present(id, &f, fence);
+    return serial > 0 ? serial : serial == WIN_BUF_BUSY ? -C3_EBUSY : -C3_EINVAL;
+}
+
 static long sys_win_ctl(struct proc *p, const uint64_t *a)
 {
     if (!own_win(p, (int)a[0])) return -C3_ENOENT;
@@ -599,6 +627,7 @@ static long sys_win_ctl(struct proc *p, const uint64_t *a)
         int r = win_request_frame((int)a[0], coord(a[2]), coord(a[3]), coord(a[4]), coord(a[5]));
         return r < 0 ? -C3_EBUSY : r;
     }
+    else if (a[1] >= 26 && a[1] <= 28) return win_gpu_ctl(p, (int)a[0], a[1], a[2]);
     else return -C3_EINVAL;
     return 0;
 }

@@ -256,6 +256,8 @@ That branch (27a184e1) can be merged before or after; expected conflicts:
   mapped and its lock held, then with the core's locks held. Checked: every waiter returns, the program ends, the CPU
   goes on drawing, kexec is refused, and no page the device still writes to is handed out again. Not covered: a
   composer that itself draws with the lost GPU.
+- QEMU, windows that show GPU buffers (`tools/gpu-window-test.py`, [gpu-window-buffers.md](gpu-window-buffers.md#tests)):
+  a fake driver with dma-buf and fences, loaded as a module.
 - QEMU, order: virtio-gpu works as before, and the boot picture does not wait for the GPU start. This system has no
   disk password yet; its place would be before `vfs_mount_root()`, and the GPU starts after that.
 - QEMU, order of the GPU desktop (`tools/gpudesktop-order-test.py`): with a fake driver whose screen takes 5 s to

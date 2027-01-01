@@ -9,6 +9,8 @@ struct composer_layer {
     const uint32_t *px;             /* a picture of w x h pixels to copy to the transition room, or NULL */
     bool room;                      /* px NULL: the w x h picture at ax, ay of the window room; else this
                                      * place of the scene */
+    uint32_t gpu;                   /* not 0: the w x h picture at ax, ay of this buffer of composer_gpu_live(), */
+    int stride;                     /* whose rows are this many pixels apart */
     int w, h;                       /* of the picture */
     int ax, ay;                     /* its place in its room (gui/winanim.h, gui/winlayers.h) */
     int x, y, dw, dh;               /* where on the screen, and how large */
@@ -85,9 +87,24 @@ struct composer_copy {
  * server's lock held: the pages are referenced before it is released. */
 bool composer_window_copy(const struct composer_copy *c) __attribute__((weak));
 /* The window layers' buffers now, front[i] and back[i] (NULL: none) of each: a copy still waiting from a buffer
- * that has become a back is taken from that window's front instead, which holds a newer frame; every other
- * buffer is let go. n = 0: all of them. Display server's lock held. */
+ * that has become a back is taken from that window's front instead, which holds a newer frame. Both stay
+ * with the composer, every other buffer is let go. n = 0: all of them. Display server's lock held. */
 void composer_windows_live(const void *const *front, const void *const *back, int n) __attribute__((weak));
+/* ---- buffers the GPU drew ----
+ * A window's GPU picture (gui/gpuwin.h) is a layer that the composer reads from the app's own buffer: nobody
+ * copies it. The composer has to say that it can (COMPOSE_WAIT_GPU), and may refuse a buffer its driver does not
+ * take: the display server then copies that one. */
+struct gpu_bo;
+struct composer_gpu {
+    struct gpu_bo *bo;
+    uint32_t id;                    /* WIN_GPU_ID_FIRST and up, never used for another buffer */
+    uint64_t offset;                /* of the first pixel, in bytes */
+};
+bool composer_gpu_takes(void) __attribute__((weak));
+/* Every buffer that the layers of this frame and the next ones may name, at most COMPOSE_GPU_MAX; what is not in
+ * the list any more is let go. Display server's lock held. */
+void composer_gpu_live(const struct composer_gpu *b, int n) __attribute__((weak));
+bool composer_gpu_refused(uint32_t id) __attribute__((weak));
 /* The pictures of this frame's windows did not fit: counted for "composer status" */
 void composer_room_full(void) __attribute__((weak));
 /* The lock or a question of the system came up: the frame in flight is dropped with its layers, and the next

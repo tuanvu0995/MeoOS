@@ -53,9 +53,12 @@ struct sync_file {
 
 static const char sync_key;             /* what every waiter watches */
 
+__attribute__((weak)) void win_gpu_signalled(void) { }       /* gui/compositor.c: a window may wait for it */
+
 void gpu_sync_signalled(void)
 {
     poll_notify(&sync_key);
+    win_gpu_signalled();
     gpu_queue_wake();
 }
 
@@ -423,6 +426,21 @@ static long merge(struct sync_file *a, struct sync_file *b, struct proc *p)
             all[n++] = x;
         }
     return sync_file_fd(p, all, n, PFD_CLOEXEC, true);
+}
+
+/* For the display server (include/gpu.h): struct gpu_sync is a sync file */
+struct gpu_sync *gpu_sync_get(struct proc *p, int fd) { return gpu_fd_object(p, fd, &sync_file_ops); }
+void gpu_sync_put(struct gpu_sync *s) { sync_file_unref(s); }
+
+int gpu_sync_done(const struct gpu_sync *s)
+{
+    const struct sync_file *x = (const struct sync_file *)s;
+    bool ok = true;
+    for (uint32_t i = 0; i < x->n; i++) {
+        if (!x->fence[i]->signalled) return 0;
+        ok = ok && x->fence[i]->ok;
+    }
+    return ok ? 1 : -1;
 }
 
 static long sync_file_ioctl(void *obj, unsigned long req, uint64_t arg, struct proc *p)

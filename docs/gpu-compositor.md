@@ -1,16 +1,16 @@
 # Composing the windows on the GPU (design)
 
-**State: not finished.** By default the CPU still composes the windows at rest and the GPU only copies that
-picture; a [layer per window](#a-layer-per-window) is behind a switch, to be measured
-([What is built](#what-is-built)). The rule below, that the GPU composes whenever there is one, is the goal and
-is not met. What is marked **Planned** is not written.
+**State: not finished.** With a composer running the GPU composes a [layer per window](#a-layer-per-window); the
+older way, in which it only copies the CPU's picture, is `composer mode scene` ([What is built](#what-is-built)).
+The two have not been measured against each other on a real GPU. What is marked **Planned** is not written.
 The measurements under [Measured](#measured) were made before the
 composer existed, with temporary code.
 
 ## Rules
 
 - With a usable GPU the GPU composes, always: no setting switches between the two. Without one the CPU does.
-- Apps draw their window contents on the CPU, as now. Only what changed is uploaded.
+- What an app draws on the CPU is uploaded, only the part that changed. What it draws on the GPU is
+  [read where it is](gpu-window-buffers.md).
 - The same colour arithmetic as the CPU path, checked pixel for pixel against it.
 - Nothing is done when nothing moves. A frame is made when the previous one is done.
 - The kernel keeps windows, input and permissions. A separate process composes, with Vulkan.
@@ -113,11 +113,12 @@ damage for the frame after it, since that one is drawn into the other buffer.
 **The kernel holds a reference on the buffer it reads** (`gpu_bo_get`), and detaches it from the resource before
 it lets it go: the host must not read memory that was unmapped.
 
-**One CPU copy remains.** The composer cannot hand a Vulkan allocation to the kernel: Venus exports memory only
-where the host offers DMA-BUF (`vn_physical_device_init_external_memory` in Mesa), which macOS does not. So the
+**One CPU copy remains on a Mac host.** The composer cannot hand a Vulkan allocation to the kernel: Venus exports
+memory only where the host's renderer offers DMA-BUF (`vn_physical_device_init_external_memory` in Mesa), which an
+unchanged virglrenderer does not on macOS. So the
 shader writes into host-visible memory and the composer copies the composed rectangles into a buffer of its own
-file of `/dev/gpu0` (about 40 us for a whole 800x600 screen, measured). On a host with DMA-BUF, `PRIME` would
-remove the copy.
+file of `/dev/gpu0` (about 40 us for a whole 800x600 screen, measured). Where memory can
+be exported the composer imports its output buffers and the shader writes them directly.
 
 ### Pacing
 
@@ -142,10 +143,18 @@ sequenceDiagram
     S-->>K: done: the next frame may be asked for
 ```
 
+### A screen that flips
+
+A display with `flip_pages()` ([display-interface.md](display-interface.md)) scans out the composer's buffer itself,
+from scattered pages: `composer_show()` flips to it and hands the one before back to the composer after
+`flip_done()`. Nothing is copied. Up to three buffers stay mapped in the display driver, each with a reference. After
+a flip the screen's own buffers are out of date, so the next copied frame is the whole screen. No driver in the tree
+has it yet; `composer flip on` in a test build puts a display in front that plays one.
+
 ### A screen that cannot read the buffer
 
 `present_buffer()` needs physically contiguous memory and a device that reads it (virtio-gpu). Every other display
-gets the frame **copied by the kernel**: `COMPOSE_DONE` only notes the buffer and wakes the display server, whose
+without `flip_pages()` gets the frame **copied by the kernel**: `COMPOSE_DONE` only notes the buffer and wakes the display server, whose
 task copies the frame's damaged rectangles page by page (`gpu_bo_page()`; the pages need not be contiguous) and
 puts them on the screen (`composer_show()`). The buffer is checked page by page first, and a reference keeps it
 until the copy is done. The composer is asked for no other frame meanwhile. All calls into the display are made
@@ -337,8 +346,8 @@ with today's blanking; at rest they equal the screen.
 
 ## A layer per window
 
-The switch is `composer mode scene|windows` (root), read when a composer attaches; `scene` is the default until
-the two have been measured against each other. In `scene` mode the display server composes everything at rest
+The switch is `composer mode scene|windows` (root), read when a composer attaches; `windows` is the default, since
+only there an app's GPU buffer is shown without a copy. In `scene` mode the display server composes everything at rest
 and hands over one picture. In `windows` mode:
 
 | Layer, back to front | Source |
@@ -405,7 +414,8 @@ uploads, into its own copy of buffer 1. The room's pixels under a client are the
 - A frame never holds copies from a buffer the app may draw into: the display server swaps an app's two
   buffers only while the composer has no frame, and the buffers it may pass are named at every frame
   (`composer_windows_live()`). A copy from a window's buffer that has become its back is taken from the new
-  front, which an app with two buffers has drawn whole; any other buffer is let go, with its references.
+  front, which an app with two buffers has drawn whole. Both buffers of a window stay with the composer, so it
+  maps each once and not at every swap; any other buffer is let go, with its references.
 - With no copy free, or no composer, the CPU copies the rows that differ, as before.
 - A mapping holds its own page references, so a window closed or resized meanwhile never frees pages the
   composer reads.
@@ -446,33 +456,13 @@ While a transition runs (`transition_layers()` in `gui/compositor.c`):
 Not covered: the composer reads the buffer while the display server may be writing the next frame into it, so one
 frame can mix the two, as it could with the single layer before.
 
-## Planned: no copy for apps that draw on the GPU
+## Apps that draw on the GPU
 
-Design only; nothing of this is written.
-
-**An app's own buffer as a layer.** An app that renders with the GPU would give the display server a buffer of
-`/dev/gpu0` (a PRIME descriptor) and a sync file with each frame, instead of window pixels. The display server
-checks size and stride against the window, holds a reference on the buffer and names it in the window's layer;
-the composer imports it, waits for the fence and samples it, and the frame of the window stays a picture drawn
-by the CPU. The app gets the buffer back when the next one has been shown. The CPU path must still be able to
-draw the window (lock, screenshot, composer gone), so the buffer has to be mappable or the app has to keep
-drawing pixels on demand.
-
-**A full-screen app shown directly.** When one opaque window covers the whole screen and no CPU area lies over
-it (no popup, notification or software pointer), the kernel could make the app's buffer the screen's backing
-and ask the composer for nothing. Anything appearing over it, or a secure screen, goes back to composing before
-it is shown.
-
-**What works where.**
-
-| | Apple Silicon host (Venus) | host with DMA-BUF |
-|---|---|---|
-| export a Vulkan allocation from a guest process | no | yes |
-| app buffer to the composer without a copy | only for a buffer made through `/dev/gpu0` itself (a blob the app maps and copies into) | yes, PRIME |
-| direct full screen | only for a linear, mappable blob, as the backing of the 2D resource (as the composer's output today) | also `SET_SCANOUT_BLOB` |
-
-So on the Mac neither path removes a copy from a Vulkan app's own images; they become worth writing with a
-driver that can export, such as the Intel one.
+[gpu-window-buffers.md](gpu-window-buffers.md). A window's GPU picture is a layer of its own between the window's
+pixels and the covers; `compose_layer.buffer` is then the id of a buffer in `compose_frame.gpu[]` (ids from
+`COMPOSE_GPU_FIRST`). `composer.c` gets a descriptor with `COMPOSE_BUFFER`, imports it as a storage buffer and lets go of
+it when an id leaves the list. One that its driver does not take is answered with `COMPOSE_REFUSE`, and the kernel
+copies it from then on. At most 8 such layers a frame: the windows beyond them are copied.
 
 ## When it fails
 
@@ -506,7 +496,7 @@ after a pause.
 |---|---|
 | Device | `/dev/compose` (`proc/composer.c`, `include/compose_abi.h`): `COMPOSE_WAIT`, `COMPOSE_DONE`, `mmap` of buffer 1, read only |
 | Who | the composer of the signed package `meo-vulkan`, started by the kernel ([above](#who-may-compose)), one at a time; a test build (`TESTS=1`) also takes any root program, and a test image built with `COMPOSER_ROOT=1` takes the set of "Test images" below |
-| Layers | the scene and the [window transitions](#window-transitions); behind `composer mode windows`, [a layer per window](#a-layer-per-window) |
+| Layers | the scene and the [window transitions](#window-transitions); in `composer mode windows`, the default, [a layer per window](#a-layer-per-window) |
 | Output | a mappable buffer of `/dev/gpu0` that the composer hands back; the screen reads it without a copy (`present_buffer`) |
 | Composers | `tools/venus/composer.c` with the compute shader `composer.comp` (`composer selftest` compares it with the same arithmetic on the CPU); `composetest` (`user/tests`) draws with the CPU, and ends, hangs or answers wrongly on demand |
 | State | `composer` (shell): composing or not, frames, failures. In test builds `composer check` compares the screen with what the display server handed for it, at rest; `composer save` and, later, `composer diff` count the pixels that changed on the screen, however it was composed |
@@ -544,7 +534,8 @@ each while composing and during a transition.
 2. The Vulkan composer: compute shader, uploads, the pixel test. (Built.)
 3. Layers for windows in a transition. (Built.)
 4. One layer per window, behind `composer mode windows`. (Built.)
-5. Measure both modes, time and memory, and choose the default.
+5. An app's GPU buffer as a layer, and the flip ([gpu-window-buffers.md](gpu-window-buffers.md)). (Built, not run on a GPU.)
+6. Measure both modes, time and memory, and drop `scene` if nothing speaks for it.
 
 ## Open
 

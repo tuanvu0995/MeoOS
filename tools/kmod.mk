@@ -83,8 +83,8 @@ $(KMOD_DIR)/test/edu/%.kmod: tests/kmod/edu/%.c $(KMOD_IFACE) $(VERSION_H) tools
 	  --exports $(BUILD)/gen/kmod_interface.i --key $(KMOD_KEY) \
 	  -o $@ $(@:.kmod=.o)
 ifneq ($(filter intel_gpu,$(MODULE_DRIVERS)),)
-# a GPU driver without a GPU (tools/gpu-lost-test.py, tools/graphics-package-test.py): only this kernel exports what a GPU driver needs
-KMOD_TESTS += $(KMOD_DIR)/test/fakegpu/works.kmod $(KMOD_DIR)/test/fakegpu/late.kmod $(KMOD_DIR)/test/fakegpu/flips.kmod
+# GPU drivers without a GPU (tools/gpu-lost-test.py, tools/gpu-window-test.py, tools/graphics-package-test.py): only this kernel exports what a GPU driver needs
+KMOD_TESTS += $(KMOD_DIR)/test/fakegpu/works.kmod $(KMOD_DIR)/test/fakegpu/late.kmod $(KMOD_DIR)/test/fakegpu/flips.kmod $(KMOD_DIR)/test/fakegpu/share.kmod
 $(KMOD_DIR)/test/fakegpu/%.kmod: tests/kmod/fakegpu/%.c tests/kmod/fakegpu/fakegpu.h $(KMOD_IFACE) $(VERSION_H) tools/kmod.py tools/kmod.ld $(KMOD_KEY)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -DC3_MODULE -c $< -o $(@:.kmod=.c.o)

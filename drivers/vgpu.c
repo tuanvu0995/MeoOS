@@ -235,6 +235,11 @@ int vgpu_blob_destroy(uint32_t ctx, struct vgpu_blob *b)
     return r ? r : d ? d : u;
 }
 
+int vgpu_blob_share(uint32_t ctx, const struct vgpu_blob *b, bool on)
+{
+    return vgpu_info() ? res_cmd(on ? CMD_CTX_ATTACH : CMD_CTX_DETACH, ctx, b->res_id) : -1;
+}
+
 /* A request for 'len' bytes of commands on timeline 'ring' of the context, with a fence */
 static struct cmd_submit *submit_begin(uint32_t ctx, uint8_t ring, const void *cmds, uint32_t len)
 {

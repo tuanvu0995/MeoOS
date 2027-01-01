@@ -307,6 +307,7 @@ int  win_frame_taken(int id, int serial, uint32_t wait_us);
 #define WIN_BUF_GONE  (-1)          /* no such window, no second buffer, or none for this window */
 #define WIN_BUF_NOMEM (-2)          /* no free run of pages: go on with one buffer, ask again after a resize */
 #define WIN_BUF_BUSY  (-3)          /* a swap or an answer is waiting, or a resize is not fetched */
+#define WIN_BUF_BAD   (-4)          /* a place, size or slot that is none (win_gpu_attach() and the calls after it) */
 /* Add the buffer, or take the one there is, holding a copy of the front: its generation (> 0) or an error */
 int  win_buffer_add(int id, struct gfx_surface *back);
 /* The buffer to draw into now: its generation or an error */
@@ -316,6 +317,60 @@ int  win_back(int id, struct gfx_surface *back);
 int  win_flip(int id, int generation, int x, int y, int w, int h);
 /* Give the second buffer up: 0, or an error */
 int  win_buffer_drop(int id);
+
+/* A GPU picture (docs/gpu-window-buffers.md): buffers of /dev/gpu0 that the app renders into and the display server
+ * shows as they are, without a copy. The picture lies on top of the window's own pixels at a place of the app's
+ * choice, which may be all of the window; 'cover' names the parts where the window's pixels stay on top. What the
+ * window's own pixels hold under the picture is undefined from the first such frame on: draw them again before
+ * the picture leaves that place. Not together with a second buffer (win_buffer_add()).
+ *
+ * Every size and place here is in pixels of win_surface(), not in logical ones. */
+#define WIN_GPU_SLOTS       4
+#define WIN_GPU_COVERS      4
+#define WIN_GPU_SIDE_MAX    16384               /* pixels of a side */
+#define WIN_GPU_STRIDE      64                  /* a row is a multiple of this many bytes */
+#define WIN_GPU_XRGB8888    0x34325258u         /* DRM_FORMAT_XRGB8888: 0xXXRRGGBB, as the window's own pixels */
+struct win_gpu_buffer {
+    int32_t  fd;                    /* a dma-buf descriptor; the call keeps none of it, close it when you like */
+    uint32_t format;                /* WIN_GPU_XRGB8888 */
+    uint64_t offset;                /* of the first pixel, in bytes, a multiple of 4 */
+    int32_t  w, h, stride;          /* linear; stride in bytes */
+    uint32_t reserved;              /* 0 */
+};
+struct win_gpu_frame {
+    int32_t  slot;
+    int32_t  fence_fd;              /* a sync file that signals once the picture is drawn; -1: it is already */
+    int32_t  x, y;                  /* the picture's corner in the window; all of it has to lie inside */
+    struct win_rect changed;        /* what differs from the frame before, from the picture's corner */
+    uint32_t ncover, reserved;      /* reserved: 0 */
+    struct win_rect cover[WIN_GPU_COVERS];      /* in the window */
+};
+#ifdef C3_USER
+/* Give the window a buffer: its slot, or -errno. -EOPNOTSUPP, -ENODEV: not with this GPU, buffer or window, draw
+ * into win_surface() as ever; -ENOSPC: every slot is taken. Every resize lets go of all of them: attach again after
+ * fetching the new surface. */
+int  win_gpu_attach(int id, const struct win_gpu_buffer *buffer);
+/* Show a buffer as soon as its fence has signalled; until then the frame before stays. Never waits. The serial of
+ * the request to be told (win_request_frame()), or -errno: -EBUSY while an earlier frame is waiting or its answer
+ * is. Once the answer is there, every slot but this one is the app's to draw into again. With the answer
+ * WIN_FRAME_NOT_SHOWN (hidden, or the fence failed) either this one or the one before stays in use: draw into neither
+ * until the next answer. */
+int  win_gpu_present(int id, const struct win_gpu_frame *frame);
+/* Let go of a slot, or of all of them (-1): 0 or -errno. When it is the one on the screen the window's own pixels
+ * keep its last picture. */
+int  win_gpu_detach(int id, int slot);
+#else
+#define WIN_GPU_ID_FIRST    0x10000u            /* the composer's numbers for these buffers begin here */
+struct gpu_bo;
+struct gpu_sync;
+/* For the process layer. Attach takes the reference on 'bo' when it succeeds: the slot, or WIN_BUF_*.
+ * Present always takes the one on 'fence' (NULL: drawn already): the serial, or WIN_BUF_*. */
+int  win_gpu_attach(int id, struct gpu_bo *bo, const struct win_gpu_buffer *buffer);
+int  win_gpu_present(int id, const struct win_gpu_frame *frame, struct gpu_sync *fence);
+int  win_gpu_detach(int id, int slot);
+/* A fence of the GPU has signalled: from any context */
+void win_gpu_signalled(void);
+#endif
 #ifndef C3_USER
 /* Kernel only, for the process layer: as win_buffer_add() and win_back(), with a reference on every page as
  * win_surface_ref() takes; and the two buffers the window has now (NULL: none) */

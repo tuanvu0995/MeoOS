@@ -47,6 +47,8 @@ int vgpu_ctx_destroy(uint32_t ctx);
  * command must have been submitted before. flags: VGPU_BLOB_*. */
 int vgpu_blob_create(uint32_t ctx, uint64_t blob_id, uint32_t flags, uint64_t size, struct vgpu_blob *b);
 int vgpu_blob_destroy(uint32_t ctx, struct vgpu_blob *b);
+/* Another context may use the blob too (true), or no longer. vgpu_blob_destroy() takes it from all of them. */
+int vgpu_blob_share(uint32_t ctx, const struct vgpu_blob *b, bool on);
 /* Run a command stream of the context's capset and wait until its fence has signalled */
 int vgpu_submit(uint32_t ctx, const void *cmds, uint32_t len);
 

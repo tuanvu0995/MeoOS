@@ -44,7 +44,7 @@ The structures and numbers are in `include/gpu_abi.h`.
 |---|---|
 | `open("/dev/gpu0", O_RDWR \| O_CLOEXEC)` | a new file with its own handles and, after `CONTEXT_INIT`, its own context |
 | `DRM_IOCTL_VERSION` | name `virtio_gpu`, major version 0 |
-| `DRM_IOCTL_GET_CAP` | asked of the core for what the driver's features offer, else of the driver. virtio: `PRIME`, `SYNCOBJ`, `SYNCOBJ_TIMELINE` are 0, others `-EINVAL` |
+| `DRM_IOCTL_GET_CAP` | asked of the core for what the driver's features offer, else of the driver. virtio: `PRIME` is 3 (import and export), `SYNCOBJ` and `SYNCOBJ_TIMELINE` are 0, others `-EINVAL` |
 | `VIRTGPU_GETPARAM` | `3D_FEATURES`, `CAPSET_QUERY_FIX`, `RESOURCE_BLOB`, `HOST_VISIBLE`, `CONTEXT_INIT`: 1; `CROSS_DEVICE`: 0; `SUPPORTED_CAPSET_IDs`: Venus; `BLOB_ALIGNMENT` (9): the device's, at least 16 KB |
 | `VIRTGPU_GET_CAPS` | the Venus capability set |
 | `VIRTGPU_CONTEXT_INIT` | capset 4 (Venus), up to 64 rings, poll mask 0; once per file |
@@ -247,8 +247,10 @@ builds can give a file the feature (`DRM_IOCTL_TEST_FEATURES`); `gputest` uses t
 
 ## Buffers as descriptors (PRIME)
 
-For drivers with `GPU_FEATURE_PRIME`. **No driver in the tree offers it**; virtio-gpu would have to attach a
-buffer to the importing file's context first.
+For drivers with `GPU_FEATURE_PRIME`. The Intel driver and virtio-gpu offer it. A device that has to
+be told which context may use a buffer has two hooks (`bo_import()`, `bo_close()` in `struct gpu_driver`): virtio-gpu
+attaches the buffer to the importing file's context and detaches it when that file's handle goes. **Not run yet** on
+virtio-gpu.
 
 - `PRIME_HANDLE_TO_FD` gives a descriptor of a buffer (`DRM_CLOEXEC`, `DRM_RDWR`). It can be passed to another
   program, and `mmap(MAP_SHARED)` on it maps the buffer at an offset into it; writing needs `DRM_RDWR`.
@@ -412,8 +414,8 @@ Run and passing on 4 processors: both, again and again, `gputest` killed at rand
 app with the permission and denied it. With a temporarily changed build that held every fence back for 8 s: a
 buffer closed while a submission named it was freed only after the fence, also after its process had ended.
 
-On the shared core, `gputest` also gives itself syncobjs, `PRIME` and an unchosen buffer type, which virtio-gpu
-does not offer: buffers passed by descriptor between two files of one process, a write combining mapping that
+On the shared core, `gputest` also gives itself syncobjs and an unchosen buffer type, which virtio-gpu does not
+offer, and uses `PRIME`: buffers passed by descriptor between two files of one process, a write combining mapping that
 system calls and futexes refuse, and [buffer fences](#buffer-fences). For those a test call makes submissions that
 signal when the program says (`DRM_IOCTL_TEST_FENCE`, `DRM_IOCTL_TEST_SIGNAL`), so the check of the ten second
 limit makes `gputest` that much longer.
@@ -516,7 +518,8 @@ flowchart LR
 ```
 
 Not tried: Vulkan window-system support (`VK_KHR_surface`, not in this build), timeline semaphores, more than
-one queue. **Planned**: showing frames without the copy (`PRIME`, below), and OpenGL through Zink for the
+one queue. Frames are shown without a copy through
+[gpu-window-buffers.md](gpu-window-buffers.md). **Planned**: OpenGL through Zink for the
 browser, which is a proposal only.
 
 ## Open questions

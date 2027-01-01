@@ -67,6 +67,8 @@
 #include "hotkeys.h"
 #include "fullscreen.h"
 #include "frameshown.h"
+#include "gpuwin.h"
+#include "gpu.h"
 #ifdef C3_TESTS
 #include "frame_test.h"
 #endif
@@ -231,6 +233,7 @@ struct win {
     const void *dropped;            /* the back buffer last given up: what a process may still have mapped of it */
     bool flip_due;                  /* the app presented 'back': swap at the next collect_presents() */
     bool back_taken;                /* the app was handed 'back' since the last swap: only then may one be asked */
+    struct gpuwin gpu;              /* the picture on top of px that the GPU drew (the section "GPU picture") */
 };
 
 /* Windows are whole pages of their own, made when one is opened. `order` holds the ids back to front, the
@@ -910,6 +913,7 @@ int win_create_ex(const struct win_opts *opts)
     win->open_w = w; win->open_h = h;
     win->min_w = w < RESIZE_MIN_W ? w : RESIZE_MIN_W;
     win->min_h = h < RESIZE_MIN_H ? h : RESIZE_MIN_H;
+    gpuwin_init(&win->gpu);
     win->px = px;
     memset(px, 0xFF, (size_t)bw * bh * 4);
     surf_set(&win->surf, px, bw, bh, bs);
@@ -1010,6 +1014,8 @@ static void thumb_drop(struct win *w)
     w->thumb = NULL;
 }
 
+static void gpu_drop(struct win *w);
+
 static void destroy(struct win *w)
 {
     winswitch_window_gone(w->id);           /* while it can still be listed */
@@ -1038,6 +1044,7 @@ static void destroy(struct win *w)
     px_release(w, w->px, (size_t)w->surf.w * w->surf.h * 4);
     if (w->old_px) px_release(w, w->old_px, w->old_bytes);
     back_drop(w);
+    gpu_drop(w);
     evq_wipe(&w->evq);          /* typed keys the app did or did not read do not stay in memory */
     w->used = false;            /* the window itself goes when nobody sleeps on it any more (reap_dead) */
     win_unhash(w);
@@ -1113,13 +1120,9 @@ int win_surface_ref(int id, struct gfx_surface *out) { return surface_of(id, out
 
 /* Called from the app's task: only note what changed; the display server collects it for its next frame.
  * Interrupts off instead of the lock, so an app never waits for a frame that is being composed. */
-/* Note what an app presented; false: nothing of it is inside the window. Interrupts off. */
-static bool note_present(struct win *win, int x, int y, int w, int h)
+/* This part of the client area changed. Interrupts off. */
+static void mark_dirty(struct win *win, int x0, int y0, int x1, int y1)
 {
-    int x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y;
-    int x1 = w > win->w - x ? win->w : x + w, y1 = h > win->h - y ? win->h : y + h;
-    if (x1 <= x0 || y1 <= y0) return false;
-    win->presents++;
     if (!win->pdirty) { win->px0 = x0; win->py0 = y0; win->px1 = x1; win->py1 = y1; win->pdirty = true; }
     else {
         if (x0 < win->px0) win->px0 = x0;
@@ -1128,6 +1131,16 @@ static bool note_present(struct win *win, int x, int y, int w, int h)
         if (y1 > win->py1) win->py1 = y1;
     }
     present_waiting = true;
+}
+
+/* Note what an app presented; false: nothing of it is inside the window. Interrupts off. */
+static bool note_present(struct win *win, int x, int y, int w, int h)
+{
+    int x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y;
+    int x1 = w > win->w - x ? win->w : x + w, y1 = h > win->h - y ? win->h : y + h;
+    if (x1 <= x0 || y1 <= y0) return false;
+    win->presents++;
+    mark_dirty(win, x0, y0, x1, y1);
     return true;
 }
 
@@ -1261,7 +1274,7 @@ static int back_surface(int id, struct gfx_surface *out, bool add, bool ref)
     size_t bytes = w ? (size_t)w->surf.w * w->surf.h * 4 : 0;
     if (w && !w->back && add) {
         if (w->old_px) r = WIN_BUF_BUSY;            /* resized, and the app has not fetched the surface */
-        else if (may_have_buffer(w)) {
+        else if (may_have_buffer(w) && !gpuwin_any(&w->gpu)) {
             uint32_t *px = memory_for(w->app, w->owner, w->owner_serial, w->system_floor, PAGE_ALIGN(bytes), 0)
                            ? win_px_try_alloc(bytes) : NULL;
 #ifdef C3_TESTS
@@ -1363,6 +1376,76 @@ int win_buffer_drop(int id)
         else { if (w->back) back_drop(w); r = 0; }
     }
     rmutex_unlock(&lock);
+    return r;
+}
+
+/* ---- GPU picture (include/win.h, win_gpu_attach; gui/gpuwin.h; docs/gpu-window-buffers.md) ----
+ * The composer reads the shown buffer itself (gpu_layers()). Whatever the CPU draws takes the part it needs into the
+ * window's own pixels first (gpu_pull()): px under the picture is nobody else's. */
+static volatile bool gpu_waiting;       /* a presented picture waits for its fence */
+
+/* The shown picture within r (pixels of the buffer) into px */
+static void gpu_pull(const struct win *w, struct display_rect r)
+{
+    if (gpuwin_front(&w->gpu)) gpuwin_pull(&w->gpu, w->px, w->surf.w, w->surf.h, r);
+}
+static void gpu_pull_all(const struct win *w) { gpu_pull(w, (struct display_rect){ 0, 0, w->surf.w, w->surf.h }); }
+
+/* Let go of a slot, or of all (-1). A frame that waits in it is never shown: a mark just taken back holds for
+ * another present, as in back_drop(). Lock held. */
+static void gpu_let_go(struct win *w, int slot)
+{
+    irq_state_t f = arch_irq_save();
+    bool waited = gpuwin_waits(&w->gpu);
+    gpuwin_detach(&w->gpu, slot);
+    if (waited && !gpuwin_waits(&w->gpu) && w->lifting) w->lifted_at = w->presents;
+    arch_irq_restore(f);
+}
+static void gpu_drop(struct win *w) { gpu_let_go(w, -1); }
+
+void win_gpu_signalled(void)
+{
+    if (!gpu_waiting) return;
+    present_waiting = true;
+    gui_wake();
+}
+
+int win_gpu_attach(int id, struct gpu_bo *bo, const struct win_gpu_buffer *b)
+{
+    if (!gpuwin_fits(bo->map_size, b->offset, b->w, b->h, b->stride)) return WIN_BUF_BAD;
+    const struct gpuwin_buf buf = { .bo = bo, .offset = b->offset, .w = b->w, .h = b->h, .stride = b->stride / 4 };
+    int r = WIN_BUF_GONE;
+    rmutex_lock(&lock);
+    struct win *w = by_id(id);
+    if (w && !w->trusted && !w->back && may_have_buffer(w)) {
+        irq_state_t f = arch_irq_save();
+        r = gpuwin_attach(&w->gpu, &buf);
+        arch_irq_restore(f);
+        if (r < 0) r = WIN_BUF_BUSY;
+    }
+    rmutex_unlock(&lock);
+    return r;
+}
+
+/* As the presents above: in the app's task, and never waiting for a frame that is being composed */
+int win_gpu_present(int id, const struct win_gpu_frame *frame, struct gpu_sync *fence)
+{
+    int r = WIN_BUF_GONE;
+    irq_state_t f = arch_irq_save();
+    struct win *w = by_id(id);
+    if (w && (w->fr.state != FR_IDLE || gpuwin_waits(&w->gpu))) r = WIN_BUF_BUSY;
+    else if (w && !gpuwin_may_present(&w->gpu, frame, w->surf.w, w->surf.h)) r = WIN_BUF_BAD;
+    else if (w) {
+        gpuwin_present(&w->gpu, frame, fence);
+        fence = NULL;
+        w->presents++;
+        r = fr_ask(&w->fr, now_ms());
+        present_waiting = gpu_waiting = true;
+    }
+    arch_irq_restore(f);
+    if (fence) gpu_sync_put(fence);
+    trace_event(TR_PRESENT, (uint32_t)id, r > 0 ? (uint32_t)r : 0);
+    if (r > 0) { gui_wake(); note_latency(id); }
     return r;
 }
 
@@ -3487,6 +3570,8 @@ static bool resize_client(struct win *w, int cw, int ch)
     uint32_t *px = win_px_alloc(bytes);
     if (!px) return false;
     back_drop(w);                               /* the app adds one of the new size again */
+    gpu_pull_all(w);
+    gpu_drop(w);
     uint32_t *stand = win_px_alloc(bytes);      /* no memory: the new buffer is shown at once */
     uint32_t bg = PAL(BG) & 0xFFFFFF;
     const struct gfx_surface *shown = w->stand ? &w->stand_surf : &w->surf;
@@ -3815,6 +3900,7 @@ int win_resize(int id, int w, int h)
     return r;
 }
 
+static bool shown_1to1(const struct win *w);
 static bool square_frames;              /* draw_window() draws a picture: the corners come from the scene */
 
 /* A client picture of another size than its place (a window that does not follow the interface size, or has not
@@ -3846,6 +3932,11 @@ static void draw_window(struct gfx_surface *s, struct win *w, bool focused)
     int r = square_frames ? 0 : win_radius(w);
     const struct wgeo g = geo(w);
     const struct gfx_surface *client = w->stand ? &w->stand_surf : &w->surf;
+    if (client == &w->surf && !(square_frames && w->gpu.apart)) {       /* what the clip lets through */
+        int cx = g.x, cy = g.y + g.top;
+        if (shown_1to1(w)) gpu_pull(w, (struct display_rect){ s->cx0 - cx, s->cy0 - cy, s->cx1 - cx, s->cy1 - cy });
+        else gpu_pull_all(w);
+    }
     struct gfx_surface view;
     struct gfx_surface *t = s;
     int lx = w->x, ly = w->y, ox = w->x, oy = w->y, px = mx, py = my, wx = w->x, wy = w->y;
@@ -4610,6 +4701,7 @@ static void damage_changed(const struct win *w, int x0, int y0, int x1, int y1)
 {
     if (!shown_1to1(w)) { damage_client(w, x0, y0, x1, y1); return; }       /* nothing to compare with */
     if (!buffer_rect(w, &x0, &y0, &x1, &y1)) return;
+    gpu_pull(w, (struct display_rect){ x0, y0, x1, y1 });
     const int th = PX(TITLE_H);
     if (tabbed(w) && y0 < th) {             /* of the bar's rows only the strip is the app's */
         int left = PX(TABS_X), right = PX(TABS_X + strip_w(w));
@@ -4689,7 +4781,7 @@ int win_frame_taken(int id, int serial, uint32_t wait_us)
 
 static void frame_collect(struct win *w)
 {
-    if (w->fr.state == FR_ASKED && !win_hidden(w)) fr_collect(&w->fr);
+    if (!gpuwin_waits(&w->gpu) && w->fr.state == FR_ASKED && !win_hidden(w)) fr_collect(&w->fr);
 }
 
 /* A frame went out by shown_via: the collected requests are on it */
@@ -4736,7 +4828,8 @@ static void frames_tick(void)
             if (out > 0) { frame_answer(w, WIN_FRAME_ESTIMATED, when); continue; }
             if (out < 0) { fr_unsent(&w->fr); scene_dirty = true; }       /* lost: draw again, it rides that */
         }
-        if (fr_expired(&w->fr, now_ms(), win_hidden(w))) frame_answer(w, WIN_FRAME_NOT_SHOWN, 0);
+        if (gpuwin_waits(&w->gpu)) w->fr.since_ms = now_ms();       /* the GPU's time is not the screen's */
+        else if (fr_expired(&w->fr, now_ms(), win_hidden(w))) frame_answer(w, WIN_FRAME_NOT_SHOWN, 0);
     }
 }
 
@@ -4807,11 +4900,48 @@ void win_test_key(int id, uint32_t key)
 }
 #endif
 
+/* A GPU picture whose fence has signalled becomes the window's: from here on as if the app had presented that
+ * part of its pixels. True: it still waits. */
+static bool gpu_collect(struct win *w)
+{
+    struct display_rect r;
+    irq_state_t f = arch_irq_save();
+    enum gpuwin_step step = gpuwin_collect(&w->gpu, &r);
+    if (step == GPUWIN_SHOWN && r.x0 < r.x1 && r.y0 < r.y1)
+        mark_dirty(w, r.x0 * w->w / w->surf.w, r.y0 * w->h / w->surf.h, (r.x1 * w->w + w->surf.w - 1) / w->surf.w,
+                   (r.y1 * w->h + w->surf.h - 1) / w->surf.h);
+    if (step == GPUWIN_FAILED && w->lifting) w->lifted_at = w->presents;
+    arch_irq_restore(f);
+    if (step == GPUWIN_FAILED && fr_pending(&w->fr)) frame_answer(w, WIN_FRAME_NOT_SHOWN, 0);
+    return step == GPUWIN_WAITS;
+}
+
+int win_gpu_detach(int id, int slot)
+{
+    int r = WIN_BUF_GONE;
+    rmutex_lock(&lock);
+    struct win *w = by_id(id);
+    if (w && (slot < -1 || slot >= WIN_GPU_SLOTS || (slot >= 0 && !w->gpu.buf[slot].bo))) r = WIN_BUF_BAD;
+    else if (w) {
+        bool waited = gpuwin_waits(&w->gpu), shown = gpuwin_front(&w->gpu) != NULL;
+        if (shown && (slot < 0 || slot == w->gpu.front.slot)) gpu_pull_all(w);
+        gpu_let_go(w, slot);
+        if (shown && !gpuwin_front(&w->gpu) && !w->minimized) damage_win(w);
+        if (waited && !gpuwin_waits(&w->gpu) && fr_pending(&w->fr)) frame_answer(w, WIN_FRAME_NOT_SHOWN, 0);
+        r = 0;
+    }
+    unlock_and_wake();
+    return r;
+}
+
 /* What apps presented since the last frame. Returns true if any of it has to be drawn. */
 static bool collect_presents(void)
 {
     uint32_t before = ndamage;
+    gpu_waiting = true;             /* before the looks: a fence that signals after one of them wakes the loop */
+    bool waiting = false;
     for_each_win(w) {
+        if (gpuwin_waits(&w->gpu)) waiting |= gpu_collect(w);
         /* A look without the lock: an idle window costs nothing, and what comes now is seen on the next turn */
         if ((!w->pdirty && !w->flip_due && !w->stand && w->fr.state != FR_ASKED)) continue;
         /* In one section with what was presented: the swap an app asked for is made before anything looks at
@@ -4854,6 +4984,9 @@ static bool collect_presents(void)
             damage_changed(w, x0, y0, x1, y1);
         else damage_client(w, x0, y0, x1, y1);
     }
+    irq_state_t f = arch_irq_save();
+    if (!waiting && !present_waiting) gpu_waiting = false;      /* present_waiting: an app has presented meanwhile */
+    arch_irq_restore(f);
     return ndamage != before;
 }
 
@@ -5214,7 +5347,7 @@ static uint32_t picture_key(const struct win *w)
     const uint32_t part[] = { w->id == focus_id, hover, (uint32_t)menu, w->resizable, w->maxed, w->flags,
                               w->menu_hash, (uint32_t)top_h(w), (uint32_t)strip_w(w), dark, (uint32_t)accent_idx, accent,
                               (uint32_t)ui_pct, (uint32_t)w->surf.w,
-                              w->gen, (uint32_t)(uintptr_t)w->stand };     /* not px: a swap changes it */
+                              w->gen, (uint32_t)(uintptr_t)w->stand, w->gpu.apart };     /* not px: a swap changes it */
     uint32_t h = 2166136261u;                                   /* FNV-1a */
     for (size_t i = 0; i < sizeof(part) / sizeof(part[0]); i++) h = (h ^ part[i]) * 16777619u;
     for (const char *c = w->title; *c; c++) h = (h ^ (uint8_t)*c) * 16777619u;
@@ -5246,12 +5379,35 @@ static void picture_draw(struct win *w, const struct winlayer *p)
 
 static void picture_rows(struct win *w, struct winlayer *p, int x0, int x1, int y0, int y1);
 
+/* The pixels of the client area that no border lies over */
+static struct display_rect inside_border(const struct win *w)
+{
+    int edge = is_bottom(w) || w->full ? 0 : ui_pct == 100 ? UI_DS_BORDER : gfx_line_px(UI_DS_BORDER, ui_pct);
+    int first_row = title_h(w) && !tabbed(w) ? 0 : edge;    /* with tabs the first row is under the border */
+    return (struct display_rect){ edge, first_row, w->surf.w - edge, w->surf.h - edge };
+}
+
+/* picture_sync() of a window whose GPU picture is a layer of its own: only what is not under it is copied */
+static void picture_around(struct win *w, struct winlayer *p, struct display_rect r)
+{
+    struct display_rect under = gpuwin_place(&w->gpu);
+    if (!rect_clip(&under, r)) { picture_rows(w, p, r.x0, r.x1, r.y0, r.y1); return; }
+    picture_rows(w, p, r.x0, r.x1, r.y0, under.y0);
+    picture_rows(w, p, r.x0, r.x1, under.y1, r.y1);
+    picture_rows(w, p, r.x0, under.x0, under.y0, under.y1);
+    picture_rows(w, p, under.x1, r.x1, under.y0, under.y1);
+    for (int i = 0; i < w->gpu.front.ncover; i++) {
+        struct display_rect c = w->gpu.front.cover[i];
+        if (rect_clip(&c, under)) picture_rows(w, p, c.x0, c.x1, c.y0, c.y1);
+    }
+    damage_pixels(w, under.x0, under.y0, under.x1, under.y1);
+}
+
 /* What an app presented (client coordinates): copy the rows that differ into the picture, and damage them.
  * Only what the border leaves: the pixels under it are not visible. */
 static void picture_sync(struct win *w, struct winlayer *p, int x0, int y0, int x1, int y1)
 {
     if (w->stand) return;                   /* the picture shows the stand-in until it is dropped */
-    int edge = is_bottom(w) || w->full ? 0 : ui_pct == 100 ? UI_DS_BORDER : gfx_line_px(UI_DS_BORDER, ui_pct);
     if ((PAL(LINE) >> 24) != 255) { picture_draw(w, p); damage_in_win(w, 0, 0, w->w, top_h(w) + w->h); return; }
     if (!shown_1to1(w)) {                   /* stretched: there are no rows to copy */
         picture_draw(w, p);
@@ -5260,19 +5416,17 @@ static void picture_sync(struct win *w, struct winlayer *p, int x0, int y0, int 
     }
     if (!buffer_rect(w, &x0, &y0, &x1, &y1)) return;
     const int th = PX(TITLE_H);
-    if (x0 < edge) x0 = edge;
-    if (x1 > w->surf.w - edge) x1 = w->surf.w - edge;
-    int first_row = title_h(w) && !tabbed(w) ? 0 : edge;    /* with tabs the first row is under the border */
-    if (y0 < first_row) y0 = first_row;
-    if (y1 > w->surf.h - edge) y1 = w->surf.h - edge;
-    if (x1 <= x0) return;
+    struct display_rect r = { x0, y0, x1, y1 };
+    if (!rect_clip(&r, inside_border(w))) return;
+    x0 = r.x0; y0 = r.y0; x1 = r.x1; y1 = r.y1;
     if (tabbed(w) && y0 < th) {             /* of the bar's rows only the strip is the app's */
         int left = PX(TABS_X), right = PX(TABS_X + strip_w(w));
         int a = x0 > left ? x0 : left, b = x1 < right ? x1 : right;
         if (b > a) picture_rows(w, p, a, b, y0, y1 < th ? y1 : th);
         y0 = th;
     }
-    picture_rows(w, p, x0, x1, y0, y1);
+    if (w->gpu.apart) picture_around(w, p, (struct display_rect){ x0, y0, x1, y1 });
+    else picture_rows(w, p, x0, x1, y0, y1);
 }
 
 /* The changed rows of picture_sync, between columns x0 and x1. The composer copies them from the window's own
@@ -5280,6 +5434,8 @@ static void picture_sync(struct win *w, struct winlayer *p, int x0, int y0, int 
  * rows that differ into the room. */
 static void picture_rows(struct win *w, struct winlayer *p, int x0, int x1, int y0, int y1)
 {
+    if (x0 >= x1 || y0 >= y1) return;
+    if (!w->gpu.apart) gpu_pull(w, (struct display_rect){ x0, y0, x1, y1 });
     int top = geo(w).top;
     const struct composer_copy c = { .px = w->px, .bytes = (uint64_t)w->surf.stride * (uint64_t)w->surf.h * 4,
                                      .stride = w->surf.stride, .sx = x0, .sy = y0, .w = x1 - x0, .h = y1 - y0,
@@ -5325,6 +5481,8 @@ static bool covered(const struct win *w, int at)
 static void layers_end(void)
 {
     if (composer_windows_live) composer_windows_live(NULL, NULL, 0);
+    if (composer_gpu_live) composer_gpu_live(NULL, 0);
+    for_each_win(w) w->gpu.apart = false;
     if (composer_room_put) composer_room_put(&room);
     winlayers_reset(0, 0);
     shrink_since = 0;
@@ -5351,6 +5509,36 @@ static int room_chunks(const struct winlayer *want, int n)
     for (int c = 0; c <= ROOM_CHUNKS; c++)
         if (winlayers_fits(want, n, room.w, c * ROOM_CHUNK)) return c;
     return -1;
+}
+
+/* Which of the windows in sight have the composer read their GPU picture: those it can read, as many as there are
+ * layers for, the front ones first. The CPU copies the others. */
+static void gpu_apart(struct win *const *seen, int n)
+{
+    if (!composer_gpu_live) return;
+    struct composer_gpu live[COMPOSE_GPU_MAX];
+    int shown = 0, m = 0, room = TRANSITION_LAYERS - ANIM_MAX - (CPU_AREAS_MAX - 4 * WINLAYERS_MAX) - 5 * n;
+    for (int i = n - 1; i >= 0; i--) {
+        struct gpuwin *g = &seen[i]->gpu;
+        const struct gpuwin_buf *b = gpuwin_front(g);
+        g->apart = false;
+        if (!b) continue;
+        int slots = 0;
+        for (int k = 0; k < WIN_GPU_SLOTS; k++) {
+            if (g->buf[k].bo && composer_gpu_refused(g->buf[k].id)) g->buf[k].refused = true;
+            slots += g->buf[k].bo && !g->buf[k].refused;
+        }
+        if (b->refused || !composer_gpu_takes() || seen[i]->stand || !shown_1to1(seen[i]) ||
+            (PAL(LINE) >> 24) != 255 || (tabbed(seen[i]) && g->front.y < PX(TITLE_H)) ||
+            shown == COMPOSE_GPU_LAYERS || room < 1 + g->front.ncover || m + slots > COMPOSE_GPU_MAX) continue;
+        room -= 1 + g->front.ncover;
+        shown++;
+        for (int k = 0; k < WIN_GPU_SLOTS; k++)         /* the others too: one of them is the next frame */
+            if (g->buf[k].bo && !g->buf[k].refused)
+                live[m++] = (struct composer_gpu){ .bo = g->buf[k].bo, .id = g->buf[k].id, .offset = g->buf[k].offset };
+        g->apart = true;
+    }
+    composer_gpu_live(live, m);
 }
 
 /* Give every window that can be seen a place and bring its picture up to date. The room grows when they do not
@@ -5416,6 +5604,7 @@ static bool layers_prepare(bool verify, bool *moved)
         for (int i = 0; i < n; i++) { front[i] = seen[i]->px; back[i] = seen[i]->back; }
         composer_windows_live(front, back, n);
     }
+    gpu_apart(seen, n);
     for (int i = 0; i < n; i++) {
         struct winlayer *p = winlayers_find(seen[i]->id);
         uint32_t key = picture_key(seen[i]);
@@ -5463,6 +5652,29 @@ static int cpu_areas(struct display_rect *out, bool shield)
     return m;
 }
 
+/* Over the picture of a window in the room: the picture its GPU drew, and the room's again where the app's own
+ * pixels cover that. Returns how many layers. */
+static int gpu_layers(const struct win *w, const struct winlayer *p, struct composer_layer *out)
+{
+    const struct gpuwin_buf *b = gpuwin_front(&w->gpu);
+    const struct display_rect place = gpuwin_place(&w->gpu);
+    struct display_rect r = place;
+    if (!b || !w->gpu.apart || !rect_clip(&r, inside_border(w))) return 0;
+    const struct wgeo g = geo(w);
+    int n = 0;
+    out[n++] = (struct composer_layer){ .gpu = b->id, .stride = b->stride, .ax = r.x0 - place.x0, .ay = r.y0 - place.y0,
+                                        .w = r.x1 - r.x0, .h = r.y1 - r.y0, .x = g.x + r.x0, .y = g.y + g.top + r.y0,
+                                        .dw = r.x1 - r.x0, .dh = r.y1 - r.y0, .opacity = 255 };
+    for (int i = 0; i < w->gpu.front.ncover; i++) {
+        struct display_rect c = w->gpu.front.cover[i];
+        if (!rect_clip(&c, r)) continue;
+        out[n++] = (struct composer_layer){ .room = true, .ax = p->x + c.x0, .ay = p->y + g.top + c.y0,
+                                            .w = c.x1 - c.x0, .h = c.y1 - c.y0, .x = g.x + c.x0, .y = g.y + g.top + c.y0,
+                                            .dw = c.x1 - c.x0, .dh = c.y1 - c.y0, .opacity = 255 };
+    }
+    return n;
+}
+
 /* What the composer draws over its bottom layer, back to front. In a transition the bottom is the scene: each
  * moving window at its place in the stack and, cut out of the scene, everything above the lowest of them. With a
  * layer per window the bottom is the desktop colour: every window, then the CPU areas. Returns how many. */
@@ -5495,6 +5707,7 @@ static int transition_layers(struct composer_layer *out, const struct pop_geo *p
         } else if (p && p->w == geo(w).w && p->h == geo(w).h && !w->minimized) {
             out[n++] = (struct composer_layer){ .room = true, .w = p->w, .h = p->h, .ax = p->x, .ay = p->y,
                                                 .x = PX(w->x), .y = PX(w->y), .dw = p->w, .dh = p->h, .opacity = 255 };
+            n += gpu_layers(w, p, &out[n]);
         } else if (!layered && n && !w->minimized) {
             const struct wgeo f = geo(w);
             out[n++] = cover(f.x, f.y, f.w, f.h, PX(win_radius(w)));
@@ -5796,7 +6009,7 @@ static struct win *direct_window(bool overlay)
     if (!disp->present_buffer || full_id < 0 || overlay || nov || hint_on || shot_wanted) return NULL;
     struct win *w = by_id(full_id);
     struct privsign signs[PRIV_KINDS];
-    if (!w || w->stand || w->minimized || w->surf.w != screen_w || w->surf.h != screen_h ||
+    if (!w || w->stand || w->minimized || gpuwin_front(&w->gpu) || w->surf.w != screen_w || w->surf.h != screen_h ||
         w->surf.stride * 4 != disp->mode.pitch || full_signs(signs)) return NULL;
     if (pop.kind != P_NONE || clippop_up() || dnd_active() || winanim_active() || winswitch_panel() ||
         winswitch_wants_panel(now_ms()) || session_shield() || system_prompt()) return NULL;
@@ -6659,7 +6872,7 @@ static bool kept_private(const struct win *w)
 {
     for_each_win(o) {
         if (o != w && o->id != w->over && o->over != w->id) continue;
-        if (o->no_capture || (o->lifting && (o->presents == o->lifted_at || o->flip_due)) || o->trusted || !strcmp(app_of(o), "keyapp")) return true;
+        if (o->no_capture || (o->lifting && (o->presents == o->lifted_at || o->flip_due || gpuwin_waits(&o->gpu))) || o->trusted || !strcmp(app_of(o), "keyapp")) return true;
     }
     return false;
 }
@@ -6726,6 +6939,7 @@ int win_picture(int uid, int id, uint32_t *pixels, int *w_out, int *h_out)
         /* while a resize waits for the app, what the screen shows is the held picture */
         const struct gfx_surface *shown = w->stand ? &w->stand_surf : &w->surf;
         const uint32_t *src = shown->px;
+        gpu_pull_all(w);
         cw = shown->w;
         ch = shown->h;
         scale = shown->scale ? shown->scale : 100;
@@ -6736,7 +6950,7 @@ int win_picture(int uid, int id, uint32_t *pixels, int *w_out, int *h_out)
         if (copy) {
             memcpy(copy, src, need);
             /* a swap still to come: this is the frame before it, so the picture is made again */
-            seen = w->presents - (w->flip_due ? 1 : 0);
+            seen = w->presents - (w->flip_due || gpuwin_waits(&w->gpu) ? 1 : 0);
             owner = w->owner;
             serial = w->owner_serial;
             last_copy = now;
@@ -7316,6 +7530,7 @@ bool winswitch_host_window(int id, struct winswitch_window *out)
     if (!switch_listed(w)) return false;
     struct app_info a;
     app_info(app_of(w), w, &a);
+    gpu_pull_all(w);
     *out = (struct winswitch_window){ .id = id, .used = w->focused_at, .title = w->title, .app = app_of(w),
                                       .icon = a.icon, .private_window = switch_private(w),
                                       .pixels = w->stand ? w->stand : w->px,
@@ -7811,6 +8026,8 @@ int win_set_trusted(int id)
         if (!system || is_bottom(w) || w->flags & WIN_F_TITLE_TABS || w->owner != me->id || w->owner_serial != me->serial) r = WIN_ERR_PERM;
         else {
             if (!w->trusted) {                  /* raise: above everything, focused, whole screen redrawn */
+                gpu_pull_all(w);                /* only its own pixels from now on */
+                gpu_drop(w);
                 w->trusted = true;
                 paste_end();                    /* no paste outlives a question of the system */
                 chips_update(w->owner, w->owner_serial);

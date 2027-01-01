@@ -9,7 +9,10 @@
  * The composed rectangles go into a buffer of the composer's own, made in the way of the driver behind /dev/gpu0
  * (struct backend: virtio-gpu, or i915 on an Intel GPU). Where the driver hands that buffer out as a descriptor
  * (PRIME, i915) and Vulkan takes it in (VK_EXT_external_memory_dma_buf), the shader writes it directly; elsewhere
- * (Venus on a Mac host has no DMA-BUF) it writes a buffer of Vulkan's and the CPU copies the rectangles over. */
+ * it writes a buffer of Vulkan's and the CPU copies the rectangles over.
+ *
+ * Under the same condition the pictures that programs draw with the GPU are taken in too, and the shader reads them
+ * where they are (docs/gpu-window-buffers.md). */
 #include <errno.h>
 #include <fcntl.h>
 #include <stdbool.h>
@@ -27,6 +30,8 @@
 #include "shaders.h"
 
 #define SOURCE_BUFFERS  2                   /* ids 1 .. SOURCE_BUFFERS - 1 of a frame's layers */
+
+#define GPU_SOURCES     COMPOSE_GPU_LAYERS  /* program[] in composer.comp */
 
 /* MeoOS: the manifest (the program asks for the GPU) */
 __attribute__((section(".note.c3os"), used, aligned(4)))
@@ -112,11 +117,11 @@ static void vulkan_init(int any)
     dma_buf = fd_properties != NULL;
     vkGetDeviceQueue(dev, 0, 0, &queue);
 
-    VkDescriptorSetLayoutBinding bindings[3];
-    for (int i = 0; i < 3; i++)
-        bindings[i] = (VkDescriptorSetLayoutBinding){ i, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1,
+    VkDescriptorSetLayoutBinding bindings[4];
+    for (uint32_t i = 0; i < 4; i++)
+        bindings[i] = (VkDescriptorSetLayoutBinding){ i, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, i == 3 ? GPU_SOURCES : 1,
                                                       VK_SHADER_STAGE_COMPUTE_BIT, NULL };
-    VkDescriptorSetLayoutCreateInfo sl = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .bindingCount = 3,
+    VkDescriptorSetLayoutCreateInfo sl = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .bindingCount = 4,
                                            .pBindings = bindings };
     VkDescriptorSetLayout set_layout;
     CHECK(vkCreateDescriptorSetLayout(dev, &sl, NULL, &set_layout));
@@ -134,7 +139,7 @@ static void vulkan_init(int any)
         .layout = layout };
     CHECK(vkCreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cp, NULL, &pipe_line));
 
-    VkDescriptorPoolSize size = { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 3 };
+    VkDescriptorPoolSize size = { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 3 + GPU_SOURCES };
     VkDescriptorPoolCreateInfo dp = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = 1, .poolSizeCount = 1,
                                       .pPoolSizes = &size };
     VkDescriptorPool pool;
@@ -154,17 +159,29 @@ static void vulkan_init(int any)
     CHECK(vkCreateFence(dev, &fc, NULL, &fence));
 }
 
-/* Binding 'at' of the shader to a buffer. Nothing is in flight: compose() waits for its fence. */
-static void bind_store(uint32_t at, VkBuffer buffer)
+/* Element 'k' of binding 'at' of the shader to a buffer. Nothing is in flight: compose() waits for its fence. */
+static void bind_element(uint32_t at, uint32_t k, VkBuffer buffer)
 {
     VkDescriptorBufferInfo info = { buffer, 0, VK_WHOLE_SIZE };
     VkWriteDescriptorSet write = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = set, .dstBinding = at,
-        .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .pBufferInfo = &info };
+        .dstArrayElement = k,        .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .pBufferInfo = &info };
     vkUpdateDescriptorSets(dev, 1, &write, 0, NULL);
+}
+
+static void bind_store(uint32_t at, VkBuffer buffer) { bind_element(at, 0, buffer); }
+
+/* Which program's buffer each of them is bound to, 0: 'sources', as every element has to name some buffer */
+static uint32_t bound[GPU_SOURCES];
+
+static void unbind_program(uint32_t k)
+{
+    bound[k] = 0;
+    bind_element(3, k, sources.buffer);
 }
 
 static void bind_stores(void)
 {
+    for (uint32_t k = 0; k < GPU_SOURCES; k++) unbind_program(k);
     bind_store(0, sources.buffer);
     bind_store(1, table.buffer);
     if (screen.buffer) bind_store(2, screen.buffer);       /* else an output buffer, bound for each frame */
@@ -189,11 +206,109 @@ static void sources_resize(uint32_t w, uint32_t rows)
     bind_stores();
 }
 
+/* ---- memory taken in by descriptor ---- */
+
+/* The buffer behind a DMA-BUF descriptor as one the shader reads or writes, of 'bytes' bytes. Closes the
+ * descriptor. False: this driver or device cannot. */
+static bool buffer_import(int fd, uint64_t bytes, VkBuffer *out, VkDeviceMemory *out_memory)
+{
+    const VkExternalMemoryHandleTypeFlagBits type = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
+    VkExternalMemoryBufferCreateInfo external = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO,
+                                                  .handleTypes = type };
+    VkBufferCreateInfo bc = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .pNext = &external, .size = bytes,
+                              .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT };
+    VkMemoryFdPropertiesKHR props = { VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR };
+    VkBuffer buffer = VK_NULL_HANDLE;
+    VkDeviceMemory memory = VK_NULL_HANDLE;
+    if (fd_properties(dev, type, fd, &props) || vkCreateBuffer(dev, &bc, NULL, &buffer)) goto no;
+    VkMemoryRequirements req;
+    vkGetBufferMemoryRequirements(dev, buffer, &req);
+    uint32_t types = req.memoryTypeBits & props.memoryTypeBits;
+    if (!types || req.size > ((bytes + 4095) & ~4095ull)) goto no;      /* never more than the buffer has */
+    VkImportMemoryFdInfoKHR import = { VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR, .handleType = type, .fd = fd };
+    VkMemoryAllocateInfo ma = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .pNext = &import, .allocationSize = req.size,
+                                .memoryTypeIndex = (uint32_t)__builtin_ctz(types) };
+    if (vkAllocateMemory(dev, &ma, NULL, &memory)) goto no;
+    fd = -1;                                        /* Vulkan's now */
+    if (vkBindBufferMemory(dev, buffer, memory, 0)) goto no;
+    *out = buffer;
+    *out_memory = memory;
+    return true;
+no:
+    if (memory) vkFreeMemory(dev, memory, NULL);
+    if (buffer) vkDestroyBuffer(dev, buffer, NULL);
+    if (fd >= 0) close(fd);
+    return false;
+}
+
+/* The programs' buffers the display server lists, taken in when a layer first names one */
+static struct program { uint32_t id; VkBuffer buffer; VkDeviceMemory memory; } programs[COMPOSE_GPU_MAX];
+
+/* Let go of those the frame does not list any more. Nothing is in flight. */
+static void programs_sweep(const struct compose_frame *f)
+{
+    for (int i = 0; i < COMPOSE_GPU_MAX; i++) {
+        struct program *p = &programs[i];
+        bool live = false;
+        for (uint32_t k = 0; k < f->ngpu && k < COMPOSE_GPU_MAX && !live; k++) live = f->gpu[k].id == p->id;
+        if (!p->id || live) continue;
+        for (uint32_t k = 0; k < GPU_SOURCES; k++) if (bound[k] == p->id) unbind_program(k);
+        vkDestroyBuffer(dev, p->buffer, NULL);
+        vkFreeMemory(dev, p->memory, NULL);
+        *p = (struct program){ 0 };
+    }
+}
+
+/* The buffer 'g' of the list, taken in now if it was not before; NULL: gone, or this driver does not take it */
+static const struct program *program_of(int fd, const struct compose_gpu *g)
+{
+    struct program *free = NULL;
+    for (int i = 0; i < COMPOSE_GPU_MAX; i++) {
+        if (programs[i].id == g->id) return &programs[i];
+        if (!programs[i].id && !free) free = &programs[i];
+    }
+    int buffer = free ? ioctl(fd, COMPOSE_BUFFER, (unsigned long)g->id) : -1;
+    if (buffer < 0) return NULL;
+    if (!buffer_import(buffer, g->bytes, &free->buffer, &free->memory)) {
+        ioctl(fd, COMPOSE_REFUSE, (unsigned long)g->id);
+        return NULL;
+    }
+    free->id = g->id;
+    return free;
+}
+
+/* The element of program[] in the shader that holds the buffer of layer 'l', counted from 1; 0: none, and the layer
+ * is not drawn. 'used': the elements this frame's layers have. *offset: of the picture's first pixel, in pixels. */
+static uint32_t program_element(int fd, const struct compose_frame *f, const struct compose_layer *l, uint32_t *used,
+                                uint32_t *offset)
+{
+    const struct compose_gpu *g = NULL;
+    for (uint32_t k = 0; k < f->ngpu && k < COMPOSE_GPU_MAX; k++) if (f->gpu[k].id == l->buffer) g = &f->gpu[k];
+    if (!g || l->src_x < 0 || l->src_y < 0 || l->src_w <= 0 || l->src_h <= 0 || l->src_stride <= 0 ||
+        (int64_t)l->src_x + l->src_w > l->src_stride || g->offset % 4 || g->offset > g->bytes ||
+        ((uint64_t)l->src_y + (uint64_t)l->src_h) * (uint64_t)l->src_stride * 4 > g->bytes - g->offset) return 0;
+    *offset = (uint32_t)(g->offset / 4);
+    const struct program *p = program_of(fd, g);
+    if (!p) return 0;
+    for (uint32_t k = 0; k < GPU_SOURCES; k++)
+        if (bound[k] == g->id) { *used |= 1u << k; return k + 1; }
+    for (uint32_t k = 0; k < GPU_SOURCES; k++) {
+        if (*used >> k & 1) continue;
+        bound[k] = g->id;
+        bind_element(3, k, p->buffer);
+        *used |= 1u << k;
+        return k + 1;
+    }
+    return 0;
+}
+
 /* The frame's layers for the shader. A source buffer id starts at (id - 1) buffers into 'sources'. Nothing is
  * read outside them, whatever a frame says. */
-static void set_layers(const struct compose_frame *f)
+static void set_layers(int fd, const struct compose_frame *f)
 {
     struct shader_layer *out = table.ptr;
+    uint32_t used = 0, offset;
+    programs_sweep(f);
     for (uint32_t i = 0; i < f->nlayers && i < COMPOSE_LAYERS_MAX; i++) {
         const struct compose_layer *l = &f->layers[i];
         struct shader_layer s = { .place = { l->x, l->y, l->w, l->h },
@@ -206,6 +321,11 @@ static void set_layers(const struct compose_frame *f)
                    l->src_y >= 0 && (uint32_t)l->src_stride == f->width &&
                    (uint64_t)l->src_x + l->src_w <= f->width && (uint64_t)l->src_y + l->src_h <= rows) {
             s.source[0] = (l->buffer - 1) * f->width * rows + (uint32_t)l->src_y * f->width + (uint32_t)l->src_x;
+            s.source[1] = (uint32_t)l->src_stride;
+            s.source[2] = (uint32_t)l->src_w;
+            s.source[3] = (uint32_t)l->src_h;
+        } else if (l->buffer >= COMPOSE_GPU_FIRST && (s.look[3] = program_element(fd, f, l, &used, &offset))) {
+            s.source[0] = offset + (uint32_t)l->src_y * (uint32_t)l->src_stride + (uint32_t)l->src_x;
             s.source[1] = (uint32_t)l->src_stride;
             s.source[2] = (uint32_t)l->src_w;
             s.source[3] = (uint32_t)l->src_h;
@@ -306,7 +426,7 @@ static void window_copies(int fd, const struct compose_frame *f, uint32_t *dst, 
 
 /* An output buffer: its handle on /dev/gpu0, the CPU's mapping, and the same memory as Vulkan's when imported
  * (VK_NULL_HANDLE: the CPU copies into it) */
-struct output { uint32_t handle, *px; VkBuffer buffer; };
+struct output { uint32_t handle, *px; VkBuffer buffer; VkDeviceMemory memory; };
 
 /* The output buffer as a buffer the shader writes, through a DMA-BUF descriptor of it. False: not on this driver
  * or device, and the CPU copies. */
@@ -314,32 +434,7 @@ static bool output_import(int gpu, struct output *o, uint64_t bytes)
 {
     struct drm_prime_handle h = { .handle = o->handle, .flags = DRM_RDWR | DRM_CLOEXEC, .fd = -1 };
     if (!dma_buf || ioctl(gpu, DRM_IOCTL_PRIME_HANDLE_TO_FD, &h)) return false;
-    const VkExternalMemoryHandleTypeFlagBits type = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
-    VkExternalMemoryBufferCreateInfo external = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO,
-                                                  .handleTypes = type };
-    VkBufferCreateInfo bc = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .pNext = &external, .size = bytes,
-                              .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT };
-    VkMemoryFdPropertiesKHR props = { VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR };
-    VkBuffer buffer = VK_NULL_HANDLE;
-    VkDeviceMemory memory = VK_NULL_HANDLE;
-    if (fd_properties(dev, type, h.fd, &props) || vkCreateBuffer(dev, &bc, NULL, &buffer)) goto no;
-    VkMemoryRequirements req;
-    vkGetBufferMemoryRequirements(dev, buffer, &req);
-    uint32_t types = req.memoryTypeBits & props.memoryTypeBits;
-    if (!types || req.size > bytes + 4095) goto no;
-    VkImportMemoryFdInfoKHR import = { VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR, .handleType = type, .fd = h.fd };
-    VkMemoryAllocateInfo ma = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .pNext = &import, .allocationSize = req.size,
-                                .memoryTypeIndex = (uint32_t)__builtin_ctz(types) };
-    if (vkAllocateMemory(dev, &ma, NULL, &memory)) goto no;
-    h.fd = -1;                                      /* Vulkan's now */
-    if (vkBindBufferMemory(dev, buffer, memory, 0)) goto no;
-    o->buffer = buffer;
-    return true;
-no:
-    if (memory) vkFreeMemory(dev, memory, NULL);
-    if (buffer) vkDestroyBuffer(dev, buffer, NULL);
-    if (h.fd >= 0) close(h.fd);
-    return false;
+    return buffer_import(h.fd, bytes, &o->buffer, &o->memory);
 }
 
 static void venus_start(int gpu)
@@ -424,7 +519,7 @@ static int serve(uint32_t seconds)
             printf("composer: %u frames composed, ending after %u s\n", frames, seconds);
             return 0;
         }
-        if (ioctl(fd, COMPOSE_WAIT, &f)) {
+        if (ioctl(fd, dma_buf ? COMPOSE_WAIT_GPU : COMPOSE_WAIT, &f)) {
             if (errno == EAGAIN) continue;              /* nothing moved */
             die("the display server ended it after %u frames: %s", frames, strerror(errno));
         }
@@ -460,7 +555,7 @@ static int serve(uint32_t seconds)
         for (uint32_t i = 0; i < f.nupload && i < COMPOSE_UPLOAD_MAX; i++)
             copy_rect(sources.ptr, source, f.width, rows, f.upload[i]);
         window_copies(fd, &f, sources.ptr, rows);
-        set_layers(&f);
+        set_layers(fd, &f);
         if (frames < 2) {
             int32_t all[4] = { 0, 0, (int32_t)f.width, (int32_t)f.height };
             memcpy(areas[count++], all, sizeof(all));
@@ -538,13 +633,22 @@ static uint32_t cpu_coverage(const struct compose_layer *l, int x, int y)
     return c <= 0 ? 0 : c >= 16 ? 255 : (uint32_t)(c * 255 / 16);
 }
 
-static uint32_t cpu_pixel(const struct compose_frame *f, const uint32_t *src, int x, int y)
+/* Two buffers as a program would hand them over, with the picture not at the start */
+#define MADE_BYTES  (400 * 300 * 4 + 256)
+static struct store made[2];
+
+static uint32_t cpu_pixel(const struct compose_frame *f, const uint32_t *own, int x, int y)
 {
     uint32_t under = 0;
     for (uint32_t i = 0; i < f->nlayers; i++) {
         const struct compose_layer *l = &f->layers[i];
         if (x < l->x || y < l->y || x >= l->x + l->w || y >= l->y + l->h || x < l->clip[0] || y < l->clip[1] ||
             x >= l->clip[2] || y >= l->clip[3]) continue;
+        const uint32_t *src = own;
+        if (l->buffer >= COMPOSE_GPU_FIRST) {
+            uint32_t k = l->buffer - COMPOSE_GPU_FIRST;
+            src = (const uint32_t *)made[k].ptr + f->gpu[k].offset / 4;
+        }
         uint32_t c = (l->flags & COMPOSE_SCREEN) ? src[(uint32_t)y * f->width + (uint32_t)x]
                      : l->buffer ? cpu_sample(l, src, x, y) : l->colour;
         uint32_t a = l->opacity, r = c & 0xffffff;
@@ -565,9 +669,16 @@ static int scene(const char *name, uint32_t w, uint32_t h, const struct compose_
     static struct compose_frame f;
     f = (struct compose_frame){ .width = w, .height = h, .rows = h, .nlayers = n };
     memcpy(f.layers, layers, n * sizeof(*layers));
+    f.ngpu = 2;
+    for (uint32_t k = 0; k < 2; k++) {
+        if (!made[k].buffer) made[k] = store_new(MADE_BYTES, 0);
+        for (uint32_t i = 0; i < MADE_BYTES / 4; i++) ((uint32_t *)made[k].ptr)[i] = (i + 7 * k) * 2246822519u >> 8;
+        f.gpu[k] = (struct compose_gpu){ .id = COMPOSE_GPU_FIRST + k, .bytes = MADE_BYTES, .offset = 64 * (k + 1) };
+        programs[k] = (struct program){ .id = COMPOSE_GPU_FIRST + k, .buffer = made[k].buffer, .memory = made[k].memory };
+    }
     uint32_t *src = sources.ptr;
     for (uint32_t i = 0; i < w * h; i++) src[i] = i * 2654435761u >> 8;
-    set_layers(&f);
+    set_layers(-1, &f);
     int32_t areas[1][4] = { { 0, 0, (int32_t)w, (int32_t)h } };
     uint32_t best = ~0u;
     for (int run = 0; run < 5; run++) {
@@ -606,6 +717,11 @@ static int selftest(void)
           .src_stride = W, .clip = { 0, 0, W, H }, .opacity = 230, .flags = 9 },
         { .x = -10, .y = 180, .w = 90, .h = 80, .clip = { 0, 0, W, H }, .opacity = 255,
           .flags = COMPOSE_SCREEN | 8 },
+        /* programs' own buffers: as they are, and scaled */
+        { .buffer = COMPOSE_GPU_FIRST, .x = 5, .y = 5, .w = 60, .h = 50, .src_x = 30, .src_y = 200, .src_w = 60,
+          .src_h = 50, .src_stride = 400, .clip = { 0, 0, W, H }, .opacity = 255 },
+        { .buffer = COMPOSE_GPU_FIRST + 1, .x = 220, .y = 5, .w = 90, .h = 70, .src_x = 3, .src_y = 1, .src_w = 120,
+          .src_h = 100, .src_stride = 200, .clip = { 0, 0, W, H }, .opacity = 190, .flags = 6 },
     };
     int failed = scene("every kind of layer", W, H, layers, sizeof(layers) / sizeof(layers[0]));
     /* a 1080p desktop: the picture, eight rounded windows stacked over each other (the top one faded), a
