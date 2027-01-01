@@ -24,6 +24,7 @@ static struct {
     uint16_t words[2][256];     /* [charger, battery][command] */
     bool present[2];
     int nacks;                  /* transfers that are not acknowledged before one is */
+    int late;                   /* reads of the status register that find it still empty */
     char block[33];
     uint8_t order[8];           /* which SMBus registers were written, in order */
     int norder;
@@ -52,6 +53,7 @@ static uint8_t fin(void *ctx, uint16_t port)
     if (port != 0x62) return 0xff;
     f.obf = false;
     uint8_t v = f.out;
+    if (f.addr == SMB + 1 && f.late > 0) { f.late--; v = 0; }
     if (f.addr == SMB && f.mem[SMB] && f.busy > 0 && --f.busy == 0) { smb_run(); f.mem[SMB] = 0; }
     return v;
 }
@@ -252,6 +254,15 @@ int main(void)
     f.nacks = 3;
     CHECK(!smb_read_word(&ec, SMB, SBS_BATTERY, 0x09, &w));
     CHECK(smb_last_fault().cmd == 0x09 && smb_last_fault().dev == SBS_BATTERY && (smb_last_fault().status & 0x1f) == 0x10);
+
+    SECTION("a status written after the protocol register is freed is waited for");
+    reset();
+    f.words[1][0x09] = 333;
+    f.late = 5;
+    CHECK(smb_read_word(&ec, SMB, SBS_BATTERY, 0x09, &w) && w == 333);
+    f.late = 1 << 30;
+    CHECK(!smb_read_word(&ec, SMB, SBS_BATTERY, 0x09, &w));
+    CHECK(smb_last_fault().status == 0 && !strcmp(smb_last_fault().why, "the transfer did not end"));
 
     SECTION("an SMBus block");
     reset();

@@ -347,7 +347,9 @@ is not discharging, the machine counts as on external power (`sbs_ac_decide()`),
 | lid | every 2 s: its EC field | read `0x80` |
 | battery and AC | every 30 s, and at once after an event | SMBus: write `0x81` of the controller's command, address and protocol registers, then reads |
 
-A transfer that fails is tried three times. A round in which the battery still does not answer is logged with the
+A transfer is over when the protocol register is free again and the status says done or names an error: the
+status is waited for, up to 1 s, because a controller may write it after it has freed the register. A transfer that
+fails is tried three times. A round in which the battery still does not answer is logged with the
 reason and asked again 2 s later; the last values stay until five rounds in a row have failed.
 
 Nothing else of the EC is written, no interrupt (SCI, GPE) is set up, and nothing is switched: a closed lid gives
@@ -396,8 +398,10 @@ fan1_min_rpm=1299
 fan1_max_rpm=6156
 ```
 
-The log lists each sensor with its key. `tests/host/smc_test.c` checks the reading against a fake SMC. Not yet
-tried on a real Mac.
+The log lists each sensor with its key. It also lists once, as raw bytes, the keys under which the SMC itself keeps
+the battery, the charger and the lid (`[smc] key B0AV: ..`): nothing reads them yet, and they show whether they can
+serve where the SMBus does not answer. `tests/host/smc_test.c` checks the reading against a fake SMC. On a
+MacBookPro12,1 the temperatures and the fan are read; its battery has not answered over SMBus after a cold boot.
 
 ## Updating over the network (kept open in the layout)
 

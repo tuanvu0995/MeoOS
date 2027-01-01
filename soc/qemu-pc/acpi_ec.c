@@ -101,7 +101,8 @@ int ec_field_read(const struct ec_io *ec, const struct ec_field *f)
 
 /* Written from the ACPI specification, section 12.9, "SMBus Host Controller Interface via Embedded Controller":
  * the address, command and count registers are set first, writing the protocol register starts the transfer, and
- * the controller sets the protocol register back to 0 when the status register holds the result. */
+ * the controller sets the protocol register back to 0 when the status register holds the result. The status is
+ * waited for as well: a controller may free the protocol register before it has written how the transfer ended. */
 
 static bool ec_write(const struct ec_io *ec, uint8_t addr, uint8_t v)
 {
@@ -137,16 +138,16 @@ static bool smb_try(const struct ec_io *ec, uint8_t base, uint8_t protocol, uint
         !ec_write(ec, (uint8_t)(base + SMB_CMD), cmd) ||
         !ec_write(ec, (uint8_t)(base + SMB_PRTCL), protocol))
         return failed("the EC did not take the request", dev, cmd, 0);
+    uint8_t status = 0;
     for (unsigned ms = 0; ms <= SMB_WAIT_MS; ms++) {
         if (smb_idle(ec, base)) {
-            uint8_t status;
             if (!ec_read(ec, (uint8_t)(base + SMB_STS), &status)) return failed("no status", dev, cmd, 0);
-            if (!(status & SMB_DONE) || (status & SMB_STATUS)) return failed("the transfer failed", dev, cmd, status);
-            return true;
+            if (status & SMB_STATUS) return failed("the transfer failed", dev, cmd, status);
+            if (status & SMB_DONE) return true;
         }
         ec->wait_us(ec->ctx, 1000);
     }
-    return failed("the transfer did not end", dev, cmd, 0);
+    return failed("the transfer did not end", dev, cmd, status);
 }
 
 static bool smb_transfer(const struct ec_io *ec, uint8_t base, uint8_t protocol, uint8_t dev, uint8_t cmd)

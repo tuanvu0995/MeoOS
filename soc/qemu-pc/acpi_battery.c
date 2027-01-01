@@ -125,10 +125,10 @@ static void read_power(bool all)
     struct battery b = now.bat;
     all = all || !b.design;             /* not read yet */
     bool ok = sbs_battery_read(&ec, info.smb_base, &b, all);
+    struct smb_fault f = smb_last_fault();     /* the battery's, before the charger is asked */
     read_ac(ok ? &b : NULL);
     if (!ok) {
         static struct smb_fault said;
-        struct smb_fault f = smb_last_fault();
         if (!now.bat.present) {         /* never there, or given up: said once, and again when the reason changes */
             if (f.why != said.why || f.dev != said.dev || f.cmd != said.cmd || f.status != said.status) log_fault(&f);
             said = f;

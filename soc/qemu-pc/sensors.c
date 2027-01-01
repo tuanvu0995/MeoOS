@@ -56,6 +56,23 @@ static void probe(struct readings *r)
     }
 }
 
+/* What the SMC itself says about the battery, the charger and the lid, logged once as it comes: on a MacBook whose
+ * SMBus does not answer these may serve instead (docs/pc-boot.md, "Temperatures and fans"). Names and lengths are
+ * the ones SMC tools list; nothing reads the values yet. */
+static void log_battery_keys(void)
+{
+    static const struct { const char *key; uint8_t n; } keys[] = {
+        { "BNum", 1 }, { "BSIn", 1 }, { "BRSC", 2 }, { "B0AV", 2 }, { "B0AC", 2 }, { "B0RM", 2 }, { "B0FC", 2 },
+        { "B0DC", 2 }, { "B0CT", 2 }, { "B0TE", 2 }, { "B0TF", 2 }, { "AC-W", 1 }, { "MSLD", 1 },
+    };
+    for (unsigned i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+        uint8_t v[2] = { 0 };
+        if (!smc_read(&smc, keys[i].key, v, keys[i].n)) kprintf("[smc] key %s: none\n", keys[i].key);
+        else if (keys[i].n == 1) kprintf("[smc] key %s: %02x\n", keys[i].key, v[0]);
+        else kprintf("[smc] key %s: %02x %02x\n", keys[i].key, v[0], v[1]);
+    }
+}
+
 static void publish(const struct readings *r)
 {
     irq_state_t s = arch_irq_save();
@@ -72,6 +89,7 @@ static void poll_task(void *arg)
     for (unsigned i = 0; i < r.temps; i++)
         kprintf("[smc] %s (%s): %d C\n", candidates[r.temp[i].candidate].place, candidates[r.temp[i].candidate].key,
                 r.temp[i].celsius);
+    log_battery_keys();
     if (!r.temps && !r.fans) return;
     for (;;) {
         task_sleep(POLL_MS);
