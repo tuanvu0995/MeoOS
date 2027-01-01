@@ -294,9 +294,9 @@ $(OUT)/igd_test: igd_test.c test.h $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/i
 	    $(ROOT)/drivers/display_core.c -o $@
 
 # The kernel's formatter
-$(OUT)/printf_test: printf_test.c test.h $(ROOT)/lib/printf.c
+$(OUT)/printf_test: printf_test.c test.h stubs/printf/kernel.h $(ROOT)/lib/printf.c
 	@mkdir -p $(OUT)
-	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/arch/x86_64 printf_test.c $(ROOT)/lib/printf.c -o $@
+	$(HOSTCC) -Istubs/printf $(HOSTCFLAGS) printf_test.c $(ROOT)/lib/printf.c -o $@
 
 # The same display core with the Gen8 table instead, as the intel_gen8 module links it, against a Broadwell mock
 $(OUT)/igd8_test: igd8_test.c test.h $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/intel/igd_gen8.c $(ROOT)/drivers/intel/ggtt.c \
