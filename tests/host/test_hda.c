@@ -1,5 +1,5 @@
 /* Host-side tests of the Intel HDA code that needs no hardware: drivers/hda_codec.c (reading and paths),
- * drivers/hda_out.c and hda_hdmi.c (every verb that programs an output) and drivers/hda_ring.c (position arithmetic), against
+ * drivers/hda_out.c, hda_in.c and hda_hdmi.c (every verb that programs an output or the microphone) and drivers/hda_ring.c (position arithmetic), against
  * made-up codecs: a desktop codec with many kinds of widget (two analog DACs behind mixers, rear line-out,
  * front headphone, microphones, line-in, a digital output, an unconnected pin, a loop), a smaller one shaped
  * like a desktop board's, a MacBook Pro's CS4208 and a display codec. The node layouts are invented for the tests; verbs, parameters
@@ -10,6 +10,7 @@
 #include <string.h>
 #include "../../drivers/hda_codec.h"
 #include "../../drivers/hda_out.h"
+#include "../../drivers/hda_in.h"
 #include "../../drivers/hda_hdmi.h"
 #include "../../drivers/hda_guard.h"
 #include "../../drivers/hda_ring.h"
@@ -680,6 +681,83 @@ static void test_cs4208(void)
     SENT("speaker route", { 0x10, 0x707, 0 }, { 0x12, 0x707, 0x40 });
 }
 
+/* The same machine's inputs: the built-in digital microphone (pin 1c, converter 09) and the jack's (pin 18, here
+ * on a converter with a connection to choose). Pin configurations and capabilities are those the machine reports. */
+static const struct node macbook_mic[] = {
+    { 0x06, T(HDA_ADC) | HDA_WCAP_STEREO | HDA_WCAP_IN_AMP | HDA_WCAP_FORMAT_OVERRIDE | CONN, PCM_OK, 0, 0, 0, 2, { 0x15, 0x18 }, false },
+    { 0x09, T(HDA_ADC) | HDA_WCAP_STEREO | HDA_WCAP_IN_AMP | HDA_WCAP_FORMAT_OVERRIDE | CONN, PCM_OK, 0, 0, 0, 1, { 0x1c }, false },
+    { 0x15, T(HDA_PIN) | HDA_WCAP_STEREO, 0, HDA_PINCAP_IN, 0x400000f0, 0, 0, { 0 }, false },
+    { 0x18, T(HDA_PIN) | HDA_WCAP_IN_AMP, 0, 0x1724, 0x00ab9040, 0, 0, { 0 }, false },
+    { 0x1c, T(HDA_PIN) | HDA_WCAP_STEREO | HDA_WCAP_IN_AMP, 0, 0x20, 0x90a60100, 0, 0, { 0 }, false },
+    { 0x24, T(HDA_VENDOR), 0, 0, 0, 0, 0, { 0 }, false },
+};
+
+static void test_input(void)
+{
+    struct hda_in in;
+    vendor_id = 0x10134208;
+    USE(macbook_mic, 0x24);
+    nsent = 0;
+    CHECK(hda_in_plan(&c, &in) == 0 && in.role == HDA_ROLE_MIC && !in.mono);   /* the built-in one, not the jack */
+    CHECK(in.path.n == 2 && in.path.nid[0] == 0x09 && in.path.nid[1] == 0x1c);
+    CHECK(nsent == 0);
+    CHECK(hda_in_setup(&c, &in, 2, fake, NULL) == 0);
+    SENT("mic setup",                                       /* no GPIO: the speakers may be playing */
+         { 0x01, 0x705, 0 },
+         { 0x24, 0x703, 1 }, { 0x24, 5, 0x33 }, { 0x24, 4, 0x0001 }, { 0x24, 5, 0x34 }, { 0x24, 4, 0x1C01 },
+         { 0x1c, 0x707, 0x20 },                             /* a digital microphone: no bias */
+         { 0x09, 3, 0x7017 }, { 0x1c, 3, 0x7002 },          /* 0 dB; on the pin that is step 2 */
+         { 0x09, 2, 0x0011 }, { 0x09, 0x706, 0x20 });
+    CHECK(hda_in_off(&c, &in, fake, NULL) == 0);
+    SENT("mic off", { 0x09, 3, 0x7080 }, { 0x1c, 3, 0x7080 }, { 0x1c, 0x707, 0 }, { 0x09, 0x706, 0 });
+
+    /* the desktop board: a jack, with a bias voltage where the pin has one */
+    vendor_id = 0x10ec0897;
+    static const struct node jack[] = {
+        { 0x08, T(HDA_ADC) | HDA_WCAP_STEREO | HDA_WCAP_IN_AMP | HDA_WCAP_FORMAT_OVERRIDE | CONN, PCM_OK, 0, 0, 0, 1, { 0x23 }, false },
+        { 0x18, T(HDA_PIN) | HDA_WCAP_STEREO, 0, HDA_PINCAP_IN | HDA_PINCAP_VREF80, 0x01a19030, 0, 0, { 0 }, false },
+        { 0x1a, T(HDA_PIN) | HDA_WCAP_STEREO, 0, HDA_PINCAP_IN, 0x0181303f, 0, 0, { 0 }, false },
+        { 0x23, T(HDA_MIXER) | HDA_WCAP_STEREO | HDA_WCAP_IN_AMP | CONN, 0, 0, 0, 0, 2, { 0x1a, 0x18 }, false },
+    };
+    USE(jack, 0x23);
+    CHECK(hda_in_plan(&c, &in) == 0 && in.role == HDA_ROLE_MIC && in.path.n == 3 && in.path.sel[1] == 1);
+    nsent = 0;
+    CHECK(hda_in_setup(&c, &in, 2, fake, NULL) == 0);
+    SENT("jack setup",
+         { 0x01, 0x705, 0 },
+         { 0x23, 3, 0x7080 },                               /* line-in stays out of the mix */
+         { 0x18, 0x707, 0x24 },
+         { 0x08, 3, 0x7017 }, { 0x23, 3, 0x7117 },
+         { 0x08, 2, 0x0011 }, { 0x08, 0x706, 0x20 });
+
+    /* a playback codec has nothing to record from */
+    static const struct node outputs[] = {
+        { 0x02, T(HDA_DAC) | HDA_WCAP_STEREO | HDA_WCAP_FORMAT_OVERRIDE, PCM_OK, 0, 0, 0, 0, { 0 }, false },
+    };
+    USE(outputs, 0x02);
+    CHECK(hda_in_plan(&c, &in) == HDA_E_NO_PATH);
+}
+
+/* Recording reads periods in the order the hardware filled them, one behind it */
+static void test_ring_take(void)
+{
+    struct hda_ring r;
+    uint64_t first;
+    unsigned slot;
+    hda_ring_reset(&r, 8, 100);
+    r.next = 0;
+    CHECK(!hda_ring_take(&r, &slot));
+    hda_ring_advance(&r, 150, 5000, &first);
+    CHECK(!hda_ring_take(&r, &slot));                       /* period 0 has only just been passed */
+    hda_ring_advance(&r, 320, 5000, &first);
+    CHECK(hda_ring_take(&r, &slot) && slot == 0);
+    CHECK(hda_ring_take(&r, &slot) && slot == 1 && !hda_ring_take(&r, &slot));
+    hda_ring_advance(&r, 0, 40000, &first);                 /* now 8: periods 2 to 7 are still there */
+    CHECK(hda_ring_take(&r, &slot) && slot == 2);
+    hda_ring_advance(&r, 100, 90000, &first);               /* too long to follow: only the newest */
+    CHECK(hda_ring_take(&r, &slot) && slot == (unsigned)((r.played / 100 - 2) % 8) && !hda_ring_take(&r, &slot));
+}
+
 /* Exclusive outputs and jack sense, on the desktop board's codec */
 static void test_route_pins(void)
 {
@@ -842,7 +920,9 @@ int main(void)
     test_output();
     test_route_pins();
     test_cs4208();
+    test_input();
     test_ring();
+    test_ring_take();
     test_policy();
     test_path_text();
     printf("hda: %d checks, %d failed\n", checks, failed);

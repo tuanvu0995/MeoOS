@@ -2,16 +2,19 @@
 """Test of sound in the running system (docs/audio-design.md): the audio task, the mixer and the virtio-sound
 driver, heard through QEMU.
 
-usage: tools/audio-qemu-test.py [build directory] [--keep] [--log file] [--noirq] [--cycles]
+usage: tools/audio-qemu-test.py [build directory] [--keep] [--log file] [--noirq] [--cycles] [--input]
        (default build directory: build-audio; needs `make AUDIO=1 TESTS=1 BUILD=<dir>` first)
 
 The build decides the machine: an ARM64 build gets virtio-sound, a PC build (SOC=qemu-pc) Intel HDA
-(ich9-intel-hda with the codec hda-duplex), which is emulated on a Mac and therefore slow. The PC's driver has
-no capture, so only the test tone is recorded there.
+(ich9-intel-hda with the codec hda-duplex), which is emulated on a Mac and therefore slow. That codec records from
+a line-in; the WAV backend gives it nothing to record (see --input).
 
 --noirq   the guest ignores the sound device's interrupts (`sndfault noirq`): everything must still play,
           which shows that polling alone is enough (Intel HDA).
 --cycles  only this: the device is started and stopped many times.
+--input   only this: recording from the device's input (Intel HDA, Linux host with QEMU's alsa backend). A 1000 Hz
+          tone is fed to the emulated codec through ALSA's "file" plugin; `dsptest rec` and the `record`
+          command must hear it, also while a sound plays.
 
 Boots the kernel in QEMU with a virtio-sound device whose sound goes to a WAV file instead of a loudspeaker
 (-audiodev wav), logs in on the serial console and plays, one after the other, while a silent stream keeps
@@ -71,6 +74,7 @@ log = option("--log")
 keep = "--keep" in argv
 noirq = "--noirq" in argv
 cycles = "--cycles" in argv
+capture = "--input" in argv
 args = [a for a in argv if not a.startswith("--")]
 build = args[0] if args else "build-audio"
 with open(os.path.join(build, "c3os.elf"), "rb") as f:
@@ -97,6 +101,21 @@ with open(disk, "wb") as f:
 if os.path.exists(wav):
     os.remove(wav)
 audiodev = ["-audiodev", f"wav,id=a0,path={wav},out.frequency={RATE},out.channels=2,out.format=s16"]
+MIC_HZ, MIC_PEAK = 1000, 8000
+env = dict(os.environ)
+source = os.path.join(build, "audio-test-input.raw")
+asound = os.path.join(build, "audio-test-asound.conf")
+if capture:
+    # 60 s of stereo tone for the input; what the guest plays is thrown away
+    with open(source, "wb") as f:
+        f.write(b"".join(struct.pack("<hh", v, v) for v in
+                         (round(MIC_PEAK * math.sin(2 * math.pi * MIC_HZ * i / RATE)) for i in range(RATE))) * 60)
+    with open(asound, "w") as f:
+        f.write('pcm.!default { type file; slave.pcm { type null }; file "/dev/null"; format raw; '
+                f'infile "{os.path.abspath(source)}" }}\n')
+    env["ALSA_CONFIG_PATH"] = os.path.abspath(asound)
+    audiodev = ["-audiodev", f"alsa,id=a0,out.frequency={RATE},in.frequency={RATE},"
+                             "out.try-poll=off,in.try-poll=off"]
 if PC:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "arch"))
     import amd64                                    # noqa: E402
@@ -110,7 +129,7 @@ else:
                 "-device", "virtio-blk-device,drive=hd0", "-nic", "none", "-device", "virtio-rng-device"]
                + audiodev + ["-device", "virtio-sound-device,audiodev=a0"])
 qemu = subprocess.Popen(command + ["-display", "none", "-serial", "stdio", "-monitor", "none"],
-                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
 out = bytearray()
 
 
@@ -295,6 +314,40 @@ try:
             os.remove(wav)
         sys.exit(1 if failed else 0)                # "finally" below stops QEMU and removes the disk
 
+    if capture:
+        def heard(name):
+            t, _ = run("dsptest rec 1000", 30)
+            m = re.search(r"rec: (\d+) frames, ([\d.]+) Hz, peak (\d+)", t)
+            print("     " + (m.group(0) if m else t.strip()))
+            check(name, bool(m) and int(m.group(1)) == RATE and abs(float(m.group(2)) - MIC_HZ) <= 2
+                  and abs(int(m.group(3)) - MIC_PEAK) <= MIC_PEAK // 10, t)
+
+        run("settings set sound.input.volume 100")
+        heard("the input is recorded: the tone, at its level")
+        heard("a second recording, after the input was stopped")
+        run("play -t 500 20000 &")
+        heard("recording while a sound plays")
+        t, _ = run("record /root/mic.wav 2", 30)
+        m = re.search(r"record: 2000 of 2000 ms, peak (\d+) of 32767", t)
+        check("record writes a file and prints the peak", bool(m) and int(m.group(1)) > MIC_PEAK // 2, t)
+        t, _ = run("record /root/short.wav 5 &")
+        pid = job(t)
+        time.sleep(1.0)
+        dev, streams, t = proc_audio()
+        check("... shows as recording", "recording 1 " in t, t)
+        if pid:
+            run("kill " + pid)
+        time.sleep(0.7)
+        dev, streams, t = proc_audio()
+        check("... and a killed one stops recording", "recording 0" in t and "capture" not in t.split("$ cat")[-1]
+              and not any("stream" in s and "capture" in s for s in streams), t)
+        text = out.decode(errors="replace")
+        check("no fault on the console", not any(m in text for m in FAULT_MARKS), text[-600:])
+        print("FAILED" if failed else "all checks passed")
+        for path in (source, asound):
+            os.remove(path)
+        sys.exit(1 if failed else 0)
+
     # a silent stream for the whole test: the device stays running, so QEMU writes one continuous file
     t, _ = run("play -t 0 60000 &")
     holder, held_at = job(t), time.time()
@@ -427,9 +480,8 @@ try:
     # the device's own input: QEMU's wav backend has nothing to record, but the periods must arrive
     run("settings set sound.input.device auto")
     got, t = rec("dsptest rec 300", 30)
-    if PC:
-        check("no input on this device: recording ends with ENODEV", "failed (-19)" in t, t)
-    elif "Can not open `virtio-sound.in'" in out.decode(errors="replace"):
+    if "Can not open `virtio-sound.in'" in out.decode(errors="replace") \
+            or "Could not create a backend for voice `adc'" in out.decode(errors="replace"):
         # QEMU's wav backend only plays: it has no input, so the device never fills a capture buffer. The
         # read must then end with an error instead of hanging; recording itself is covered by the test tone.
         print("     QEMU's wav backend has no input: the device's capture queue cannot be tested here")

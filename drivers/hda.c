@@ -1,4 +1,4 @@
-/* Intel High Definition Audio: a sound device for the audio layer (include/snddev.h), playback only. Written
+/* Intel High Definition Audio: a sound device for the audio layer (include/snddev.h), playback and recording. Written
  * from Intel's "High Definition Audio Specification".
  * QEMU: -device ich9-intel-hda -device hda-duplex,audiodev=a0 -audiodev <backend>,id=a0
  *
@@ -8,8 +8,8 @@
  * Only the controllers on a short list are taken (hda_policy.c), and only where no IOMMU stands between them and
  * memory. A graphics card's HDMI sound function is never touched. Of the codecs behind the
  * controller, the first with an analog output plays. A display codec (HDMI, DisplayPort) is only read here, for the
- * log; it plays too where the graphics driver turns sound on for a monitor (hda_hdmi.h). No jack detection, no
- * capture; the only vendor's own verbs are the one hda_hdmi.c sends and the CS4208's (hda_out.c).
+ * log; it plays too where the graphics driver turns sound on for a monitor (hda_hdmi.h). The same codec records
+ * where it has a microphone or line-in (hda_in.h). No jack detection; the only vendor's own verbs are the one hda_hdmi.c sends and the CS4208's (hda_out.c).
  *
  * This file finds the hardware and writes the log block that has to be enough to debug a first run over SSH. */
 #include "igd_audio.h"
@@ -122,6 +122,27 @@ static void log_outputs(void)
     }
 }
 
+/* The converters that record and what each can listen to, then the choice: enough to debug a silent microphone */
+static void log_input(void)
+{
+    const struct hda_codec *c = &hda.codec;
+    for (unsigned i = 0; i < c->nwidgets; i++) {
+        const struct hda_widget *w = &c->widget[i];
+        if (w->type != HDA_ADC) continue;
+        char from[3 * HDA_MAX_CONNS + 1] = "";
+        for (unsigned k = 0; k < w->nconn; k++) ksnprintf(from + 3 * k, 4, " %02x", w->conn[k]);
+        kprintf("[hda]   adc %02x caps %08x pcm %08x amp %08x from%s\n", w->nid, (unsigned)w->caps, (unsigned)w->pcm,
+                (unsigned)w->amp_in, from);
+    }
+    if (!hda.has_input) {
+        kprintf("[hda] no way from a microphone or line-in to a converter: no recording\n");
+        return;
+    }
+    char line[HDA_PATH_TEXT];
+    hda_path_text(c, &hda.in.path, hda.in.role == HDA_ROLE_MIC ? "microphone" : "line-in", line, sizeof(line));
+    kprintf("[hda] codec %u %s%s\n", hda.cad, line, hda.in.mono ? " (mono)" : "");
+}
+
 static bool has_display_pin(const struct hda_codec *c)
 {
     for (unsigned i = 0; i < c->nwidgets; i++)
@@ -214,6 +235,8 @@ static bool hda_start(void)
     if (!hda_ctl_rings()) return give_up("out of memory");
     if (!select_output(present)) return give_up("no codec with an analog output");
     log_outputs();
+    hda.has_input = ((hda.gcap >> 8) & 0xF) && !hda_in_plan(&hda.codec, &hda.in);
+    log_input();
     if (!hda_stream_register()) return give_up("not registered");
     return true;
 }

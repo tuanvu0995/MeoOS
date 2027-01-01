@@ -371,7 +371,16 @@ int audio_play_open(const struct audio_format *fmt, size_t ring_bytes)
 
 int audio_capture_open(const struct audio_format *fmt, enum audio_source source, size_t ring_bytes)
 {
-    return open_stream(true, fmt, source, ring_bytes, false);
+    int h = open_stream(true, fmt, source, ring_bytes, false);
+    if (h < 0 || source != AUDIO_SRC_DEVICE) return h;
+    /* kernel code that records (the "record" command) shows as recording like a process does */
+    rmutex_lock(&lock);
+    struct dsp_recorder *o = &cap_owner[h - AUDIO_PLAY_MAX];
+    strlcpy(o->name, tasks[me()].name, sizeof(o->name));
+    o->uid = current_task->uid;
+    recording(o, true);
+    rmutex_unlock(&lock);
+    return h;
 }
 
 int audio_play_open_fd(const struct audio_format *fmt, size_t ring_bytes)

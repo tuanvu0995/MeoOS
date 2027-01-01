@@ -1,5 +1,5 @@
 /* HDA playback: one output stream over a cyclic buffer of 10 ms periods, and the sound device (include/snddev.h)
- * that the audio task drives. See hda_hw.h.
+ * that the audio task drives, which also records through hda_capture.c. See hda_hw.h.
  *
  * The interrupt may never come (on a PC without MSI the legacy line can stay silent), so the position is read
  * from the stream's LPIB register and the device asks the audio task to look every few milliseconds while a
@@ -221,15 +221,15 @@ static void follow(void)
     for (unsigned i = 0; i < n; i++) memset(slot(first + i), 0, HDA_PERIOD_BYTES);
 }
 
-static bool stream_reset(void)
+bool hda_stream_reset(unsigned sd)
 {
     static const uint8_t states[] = { SDCTL_SRST, 0 };
-    hda_w8(sd_reg(SD_CTL), 0);
-    for (unsigned i = 0; i < 1000 && (hda_r8(sd_reg(SD_CTL)) & SDCTL_RUN); i++) platform_delay_us(10);
+    hda_w8((HDA_SD(sd) + SD_CTL), 0);
+    for (unsigned i = 0; i < 1000 && (hda_r8((HDA_SD(sd) + SD_CTL)) & SDCTL_RUN); i++) platform_delay_us(10);
     for (unsigned s = 0; s < 2; s++) {
         unsigned i = 0;
-        hda_w8(sd_reg(SD_CTL), states[s]);
-        while ((hda_r8(sd_reg(SD_CTL)) & SDCTL_SRST) != states[s]) {
+        hda_w8((HDA_SD(sd) + SD_CTL), states[s]);
+        while ((hda_r8((HDA_SD(sd) + SD_CTL)) & SDCTL_SRST) != states[s]) {
             if (++i > 1000) return false;
             platform_delay_us(10);
         }
@@ -238,7 +238,7 @@ static bool stream_reset(void)
 }
 
 /* Wait for the codec's function group to report D0 */
-static void wait_awake(void)
+void hda_wait_awake(void)
 {
     uint32_t state = 0;
     for (unsigned ms = 0; ms < WAKE_MS; ms += 5) {
@@ -247,11 +247,17 @@ static void wait_awake(void)
     }
 }
 
+void hda_stream_irq(unsigned sd, bool on)
+{
+    hda.int_on = on ? hda.int_on | (1u << sd) : hda.int_on & ~(1u << sd);
+    hda_w32(HDA_INTCTL, hda.int_on ? INTCTL_GIE | hda.int_on : 0);
+}
+
 static int hda_start_dir(struct snddev *d, unsigned dir)
 {
-    if (dir != SNDDEV_PLAY) return -1;
+    if (dir == SNDDEV_CAPTURE) return hda.has_input ? hda_capture_start() : -1;
     hda.dead &= (uint16_t)~(1u << hda.cad);             /* a codec that timed out is asked again */
-    if (!stream_reset()) return -1;
+    if (!hda_stream_reset(hda.sd)) return -1;
     memset(hda.buf, 0, HDA_PERIODS * HDA_PERIOD_BYTES);
     hda_ring_reset(&hda.ring, HDA_PERIODS, HDA_PERIOD_BYTES);
     hda_w32(sd_reg(SD_CTL), SDCTL_TAG(HDA_TAG));
@@ -263,15 +269,15 @@ static int hda_start_dir(struct snddev *d, unsigned dir)
     hda_w8(sd_reg(SD_STS), SDSTS_ALL);
 
     if (hda_out_setup(&hda.codec, &hda.out, HDA_TAG, hda_verb, &hda.cad)) return -1;    /* muted */
-    wait_awake();
+    hda_wait_awake();
     follow_port();
     __sync_synchronize();
-    hda_w32(HDA_INTCTL, INTCTL_GIE | (1u << hda.sd));
+    hda_stream_irq(hda.sd, true);
     hda.read_us = platform_time_us();
     hda_w32(sd_reg(SD_CTL), SDCTL_TAG(HDA_TAG) | SDCTL_RUN | SDCTL_IOCE);     /* the first period is silent */
     if (hda_out_mute(&hda.codec, &hda.out, false, hda_verb, &hda.cad)) {
         hda_w8(sd_reg(SD_CTL), 0);
-        hda_w32(HDA_INTCTL, 0);
+        hda_stream_irq(hda.sd, false);
         monitor_stop();
         return -1;
     }
@@ -280,10 +286,10 @@ static int hda_start_dir(struct snddev *d, unsigned dir)
 
 static void hda_stop_dir(struct snddev *d, unsigned dir)
 {
-    if (dir != SNDDEV_PLAY) return;
+    if (dir == SNDDEV_CAPTURE) { hda_capture_stop(); return; }
     hda_out_mute(&hda.codec, &hda.out, true, hda_verb, &hda.cad);       /* before the DMA stops: no pop */
-    hda_w32(HDA_INTCTL, 0);
-    if (!stream_reset()) kprintf("[hda] the stream did not stop\n");
+    hda_stream_irq(hda.sd, false);
+    if (!hda_stream_reset(hda.sd)) kprintf("[hda] the stream did not stop\n");
     hda_out_off(&hda.codec, &hda.out, hda_verb, &hda.cad);
     monitor_stop();                                                    /* after the stream has stopped */
     if (!hda.reported) {
@@ -306,27 +312,36 @@ static int hda_play(struct snddev *d, const int16_t *period)
     return 0;
 }
 
+static int hda_capture(struct snddev *d, int16_t *period) { return hda_capture_read(period); }
+
 static int hda_info(struct snddev *d, char *b, int max)
 {
-    return ksnprintf(b, max, "position %u of %u interrupts %u late %u fifo-errors %u\n",
-                     (unsigned)hda_r32(sd_reg(SD_LPIB)), (unsigned)(HDA_PERIODS * HDA_PERIOD_BYTES),
-                     (unsigned)hda.irqs, (unsigned)hda.ring.lapped, (unsigned)hda.fifo_errors);
+    int n = ksnprintf(b, max, "position %u of %u interrupts %u late %u fifo-errors %u\n",
+                      (unsigned)hda_r32(sd_reg(SD_LPIB)), (unsigned)(HDA_PERIODS * HDA_PERIOD_BYTES),
+                      (unsigned)hda.irqs, (unsigned)hda.ring.lapped, (unsigned)hda.fifo_errors);
+    if (hda.has_input && n < max)
+        n += ksnprintf(b + n, max - n, "input pin %02x position %u late %u fifo-errors %u\n",
+                       hda.in.path.nid[hda.in.path.n - 1], (unsigned)hda_r32(HDA_SD(hda.in_sd) + SD_LPIB),
+                       (unsigned)hda.in_ring.lapped, (unsigned)hda.in_errors);
+    return n < max ? n : max - 1;
 }
 
-/* A legacy line may be shared: only this stream's status is this driver's, and clearing it releases the line. A
+/* A legacy line may be shared: only the two streams' status is this driver's, and clearing it releases the line. A
  * message (MSI) is sent when a cause appears, so every one that is enabled is cleared: the stream's, and the
  * controller's answer ring, which INTCTL does not enable but which is cleared too when it shows. */
 static void hda_isr(void *arg)
 {
     uint32_t pending = hda_r32(HDA_INTSTS);
-    if (pending == 0xFFFFFFFFu || !(pending & (1u << hda.sd))) return;
-    hda_w8(sd_reg(SD_STS), SDSTS_ALL);
+    uint32_t in = hda.has_input ? 1u << hda.in_sd : 0;
+    if (pending == 0xFFFFFFFFu || !(pending & ((1u << hda.sd) | in))) return;
+    if (pending & (1u << hda.sd)) hda_w8(sd_reg(SD_STS), SDSTS_ALL);
+    if (pending & in) hda_w8(HDA_SD(hda.in_sd) + SD_STS, SDSTS_ALL);
     if (pending & INTSTS_CIS) hda_w8(HDA_RIRBSTS, RIRBSTS_ALL);
     hda.irqs++;
     snddev_wake(&snd);
 }
 
-static const struct snddev_ops hda_ops = { hda_start_dir, hda_stop_dir, hda_play_space, hda_play, NULL, hda_info,
+static const struct snddev_ops hda_ops = { hda_start_dir, hda_stop_dir, hda_play_space, hda_play, hda_capture, hda_info,
                                            hda_ports, hda_look, hda_route };
 
 bool hda_stream_register(void)
@@ -342,8 +357,9 @@ bool hda_stream_register(void)
     for (unsigned i = 0; i < HDA_PERIODS; i++)
         hda.bdl[i] = (struct hda_bdl){ hda.buf_phys + (uint64_t)i * HDA_PERIOD_BYTES, HDA_PERIOD_BYTES, 1 };
 
+    if (hda.has_input) hda_capture_alloc(dma);
     snd.driver = "intel-hda";
-    snd.caps = SNDDEV_PLAY;
+    snd.caps = SNDDEV_PLAY | (hda.has_input ? SNDDEV_CAPTURE : 0);
     snd.ops = &hda_ops;
     snd.queue = HDA_QUEUE;
     snd.poll_ms = HDA_POLL_MS;
