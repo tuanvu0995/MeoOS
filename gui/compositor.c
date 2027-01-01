@@ -7954,6 +7954,13 @@ static void handle_one(const struct vinput_event *e)
                 scene_dirty = true;
             }
         }
+        else if (c == 224 || c == 225) {                  /* brightness down, up */
+            int now = down ? display_brightness(-1) : -1;
+            if (now >= 0) {
+                int to = now + (c == 225 ? 6 : -6);
+                display_brightness(to < 0 ? 0 : to > 100 ? 100 : to);
+            }
+        }
         else if (c >= 163 && c <= 165) {                  /* next, play or pause, previous: what plays, never a window */
             if (down) media_send(c == 163 ? MEDIA_NEXT : c == 164 ? MEDIA_PLAY_PAUSE : MEDIA_PREVIOUS);
         }
