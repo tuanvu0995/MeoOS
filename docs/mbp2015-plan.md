@@ -375,7 +375,7 @@ without underruns (the dump shows them), and whether `0xA188`/`0x130044` wake th
 
 ---
 
-### Stage G2b: Battery — Gen8 RC6 and eDP backlight — **not started**
+### Stage G2b: Battery — Gen8 RC6 and eDP backlight — **backlight built, RC6 not started**
 
 Two parts for running on battery. Neither touches Gen12 code: both go into `igd_gen8.c` (or a Gen8-only file of
 the `intel_gen8` module), and nothing changes on `4C8B`.
@@ -389,15 +389,22 @@ the `intel_gen8` module), and nothing changes on `4C8B`.
    a `gpurc6` shell command that prints the residency counter twice, 5 s apart, while the desktop is idle: it must
    grow; battery drain at idle desktop (`ioreg`-free: read the battery's `BAT0` rate through ACPI, or compare 30 min
    runs) is compared with RC6 off.
-2. **eDP backlight (brightness keys).** The panel's backlight is a PWM in the PCH (Lynx Point LP): `BLC_PWM_PCH_CTL1`
-   (`0xC8250`, enable bit 31) and `BLC_PWM_PCH_CTL2` (`0xC8254`, period in the upper 16 bits, duty in the lower 16);
-   the CPU side `BLC_PWM_CPU_CTL2/CTL` (`0x48250`/`0x48254`) is not used when the PCH drives it. Needed: read the
-   period the firmware set, change only the duty cycle (clamped to a minimum so the screen never goes black), a
-   `brightness` command and the brightness keys of the Apple keyboard (Stage P2) wired to it, and the old duty
-   restored on the final release. Apple's firmware may also expose ACPI or `gmux`-less SMC controls; the PCH PWM is
-   the path the dump can confirm first: the Gen8 dump already prints `0x48250`, `0x48254`, `0xC8250` and `0xC8254`
-   (group `backlight`). **Test on the MacBook:**
-   `brightness 10`, `50`, `100` visibly change the panel; the keys step it; reboot brings back the firmware's level.
+2. **eDP backlight — built (branch `feat/backlight-gen8`), not run on the MacBook.** The panel's backlight is a PWM
+   in the PCH (Wildcat Point LP, which i915 drives as Lynx Point): `BLC_PWM_PCH_CTL1` (`0xC8250`: enable bit 31,
+   override bit 30, active low bit 29) and `BLC_PWM_PCH_CTL2` (`0xC8254`, period in the upper 16 bits, duty in the
+   lower 16). While the CPU PWM is on (`BLC_PWM_CPU_CTL2` `0x48250` bit 31) and the override bit off, the PCH takes
+   its duty from `BLC_PWM_CPU_CTL` (`0x48254`, bits 15:0) [i915 `lpt_setup_backlight()`]. Linux drives this
+   machine's backlight through this PWM, not `gmux` (the 13" has no second GPU) nor ACPI: `drivers/acpi/video_detect.c`
+   forces `native` for `MacBookPro12,1`. What is built: `igd_brightness()` reads the period the firmware set, writes
+   the duty only, into whichever of the two registers the PWM takes it from, never below 5 %, and refuses (changes
+   nothing) when the PWM is off or its period is 0; `display_brightness()` in `include/display.h`; the `brightness
+   [0-100]` command. The level is not kept and not restored on the final release: after a restart the firmware sets
+   its own. Not built: the keys (the USB keyboard runs in boot protocol, where F1/F2 arrive as plain F1/F2 without
+   Fn: stepping the backlight there would take F1/F2 from every keyboard) and a slider in Settings (the Display page of
+   `docs/design-system.md`). **Test on the MacBook:** the boot log line `[igd] backlight: duty from the PCH|CPU PWM
+   (c8254|48254), period P, duty D: N%` (which register block the firmware uses, and its period, are what is not known
+   yet; `N` should match the level macOS left); `brightness 10`, `50`, `100` visibly change the panel without flicker,
+   `brightness 0` leaves it dim but lit, and a reboot brings back the firmware's level.
 
 ---
 
