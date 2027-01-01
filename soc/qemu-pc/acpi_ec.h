@@ -88,8 +88,12 @@ struct battery {
 /* Fill b from the battery at SBS_BATTERY. False: it did not answer (b->present false). design and cycles are
  * read only when all is true. */
 bool sbs_battery_read(const struct ec_io *ec, uint8_t base, struct battery *b, bool all);
-/* The charger's AC_PRESENT bit: 1, 0, or -1 when the charger does not answer */
-int  sbs_ac_online(const struct ec_io *ec, uint8_t base);
+/* The charger's AC_PRESENT bit: 1, 0, or -1 when the charger does not answer; *status is its whole word */
+int  sbs_ac_online(const struct ec_io *ec, uint8_t base, uint16_t *status);
+/* Whether the machine is on external power: 1, 0, or -1. charger is what sbs_ac_online() gave; b the battery, or
+ * NULL when it did not answer. A running laptop that takes nothing out of its battery is fed from outside, which a
+ * MacBook's charger does not always say. */
+int  sbs_ac_decide(int charger, const struct battery *b);
 /* percent, state and minutes from the raw words; minutes is the time word that fits the state */
 void sbs_battery_eval(struct battery *b, uint16_t status, uint16_t to_empty, uint16_t to_full);
 const char *battery_state_name(uint8_t state);

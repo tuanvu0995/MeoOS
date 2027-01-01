@@ -337,7 +337,8 @@ AML and is only named in the log.
 
 Apple's MacBooks use the Smart Battery System. As in Linux `drivers/acpi/sbs.c` (the Apple case, `acpi_sbs_add()`),
 the battery is asked directly at SMBus address `0x0B`, not through a battery manager, and the charger at `0x09`
-tells whether AC is present (`ChargerStatus`, bit 15); a transfer waits 5 µs first, as `sbshc.c` does on MacBooks.
+tells whether AC is present (`ChargerStatus`, bit 15). A MacBook's charger does not always say so: when the battery
+is not discharging, the machine counts as on external power (`sbs_ac_decide()`), and the log names the charger's word; a transfer waits 5 µs first, as `sbshc.c` does on MacBooks.
 `soc/qemu-pc/acpi_ec.c` does the EC and SMBus transfers, `soc/qemu-pc/acpi_battery.c` the rest:
 
 | What | How often | EC commands |

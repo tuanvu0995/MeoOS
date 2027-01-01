@@ -83,17 +83,37 @@ static void read_lid(void)
     if (!v && !first) notify_system("Lid closed", "The computer keeps running");
 }
 
+static void set_ac(int ac)
+{
+    if (ac == now.ac) return;
+    kprintf("[ac] %s\n", onoff(ac, "online", "offline"));
+    set(&now.ac, ac);
+}
+
+/* What the charger says, checked against what the battery does (sbs_ac_decide()) */
+static void read_ac(const struct battery *b)
+{
+    static bool told;
+    uint16_t status = 0;
+    int charger = info.sbs ? sbs_ac_online(&ec, info.smb_base, &status) : -1;
+    int ac = sbs_ac_decide(charger, b);
+    if (charger == 0 && ac == 1 && !told) {
+        kprintf("[ac] the charger says offline (status 0x%04x), the battery is not discharging\n", status);
+        told = true;
+    }
+    if (ac < 0 && info.ac_field.name[0]) ac = ec_field_read(&ec, &info.ac_field);
+    set_ac(ac);
+}
+
 static void read_power(bool all)
 {
-    int ac = info.sbs ? sbs_ac_online(&ec, info.smb_base) : -1;
-    if (ac < 0 && info.ac_field.name[0]) ac = ec_field_read(&ec, &info.ac_field);
-    if (ac != now.ac) {
-        kprintf("[ac] %s\n", onoff(ac, "online", "offline"));
-        set(&now.ac, ac);
+    if (!info.sbs) {
+        read_ac(NULL);
+        return;
     }
-    if (!info.sbs) return;
     struct battery b = now.bat;
     bool ok = sbs_battery_read(&ec, info.smb_base, &b, all);
+    read_ac(ok ? &b : NULL);
     if (!ok) {
         if (!now.bat.present) return;
         /* one lost answer does not take the battery from the screen: the last values stay for a few rounds */
@@ -101,8 +121,8 @@ static void read_power(bool all)
         kprintf("[battery] SBS: no answer (%s; device 0x%02x, command 0x%02x, status 0x%02x)\n", f.why ? f.why : "?",
                 f.dev, f.cmd, f.status);
         if (++misses < MISSES_MAX) return;
-        misses = 0;
-    } else misses = 0;
+    }
+    misses = 0;
     bool moved = b.present != now.bat.present || b.state != now.bat.state || b.percent != now.bat.percent;
     irq_state_t s = arch_irq_save();
     now.bat = b;

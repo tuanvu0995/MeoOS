@@ -289,12 +289,20 @@ int main(void)
 
     SECTION("the charger says AC");
     reset();
+    uint16_t status;
     f.words[0][0x13] = 0x8000;
-    CHECK(sbs_ac_online(&ec, SMB) == 1);
+    CHECK(sbs_ac_online(&ec, SMB, &status) == 1 && status == 0x8000);
     f.words[0][0x13] = 0x0001;
-    CHECK(sbs_ac_online(&ec, SMB) == 0);
+    CHECK(sbs_ac_online(&ec, SMB, &status) == 0 && status == 0x0001);
     f.present[0] = false;
-    CHECK(sbs_ac_online(&ec, SMB) == -1);
+    CHECK(sbs_ac_online(&ec, SMB, &status) == -1);
+
+    SECTION("the battery corrects a charger that says offline");
+    struct battery full = { .state = BAT_FULL }, used = { .state = BAT_DISCHARGING };
+    CHECK(sbs_ac_decide(0, &full) == 1 && sbs_ac_decide(-1, &full) == 1);
+    CHECK(sbs_ac_decide(0, &used) == 0 && sbs_ac_decide(-1, &used) == 0);
+    CHECK(sbs_ac_decide(1, &used) == 1);
+    CHECK(sbs_ac_decide(0, NULL) == 0 && sbs_ac_decide(-1, NULL) == -1);
 
     SECTION("ECDT");
     uint8_t e[65] = { 'E', 'C', 'D', 'T' };

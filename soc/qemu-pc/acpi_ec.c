@@ -238,9 +238,15 @@ bool sbs_battery_read(const struct ec_io *ec, uint8_t base, struct battery *b, b
     return true;
 }
 
-int sbs_ac_online(const struct ec_io *ec, uint8_t base)
+int sbs_ac_online(const struct ec_io *ec, uint8_t base, uint16_t *status)
 {
-    uint16_t v;
-    if (!smb_read_word(ec, base, SBS_CHARGER, CHARGER_STATUS, &v)) return -1;
-    return !!(v & CHARGER_AC);
+    *status = 0;
+    if (!smb_read_word(ec, base, SBS_CHARGER, CHARGER_STATUS, status)) return -1;
+    return !!(*status & CHARGER_AC);
+}
+
+int sbs_ac_decide(int charger, const struct battery *b)
+{
+    if (charger == 1 || !b || b->state == BAT_UNKNOWN) return charger;
+    return b->state != BAT_DISCHARGING;
 }
