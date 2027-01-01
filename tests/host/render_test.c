@@ -59,7 +59,14 @@ static void m_page_free(void *ctx, void *p)
     live_pages--;
 }
 static uint64_t m_phys(void *ctx, const void *p) { return PHYS(find(p)); }
-static void m_flush(void *ctx, const void *at, size_t n) { }
+static const void *flushed[16];                 /* the last flushes, for test_tables() */
+static size_t flushed_size[16];
+static int flushes;
+static void m_flush(void *ctx, const void *at, size_t n)
+{
+    if (flushes < 16) flushed[flushes] = at, flushed_size[flushes] = n;
+    flushes++;
+}
 static void m_invalidate(void *ctx, uint64_t pml4) { ncached = 0; invalidations++; }
 static void *m_alloc(void *ctx, size_t n) { if (fail()) return NULL; live_allocs++; return malloc(n); }
 static void m_free(void *ctx, void *p) { live_allocs--; free(p); }
@@ -84,7 +91,7 @@ static int m_to_user(struct proc *p, uint64_t at, const void *src, size_t n)
 
 #define RAM (1ull << 30)
 static const struct igd_mem machine = { NULL, RAM, m_page, m_page_free, m_phys, m_flush, m_invalidate, m_alloc, m_free,
-                                        m_lock, m_unlock, m_from_user, m_to_user, m_owner };
+                                        m_lock, m_unlock, m_from_user, m_to_user, m_owner, NULL, NULL };
 static const struct igd_gpu_info chip = { .device_id = 0x4c8b, .revision = 4, .subslices = 0x3, .eus = 0x0fff,
                                           .cs_timestamp_hz = 19200000 };
 
@@ -143,6 +150,9 @@ static void gem_close(uint32_t h)
     gpu_bo_put(bo);
 }
 
+static uint64_t clock_us;                       /* what a step costs in the test of the times; 0 elsewhere */
+static uint32_t cost_copy, cost_deps, cost_submit, cost_run;
+
 struct gpu_fence { int signals, ok, published; uint32_t nheld; };
 static struct gpu_fence the_fence;
 static char calls[512];                         /* one letter for each call, in order */
@@ -179,7 +189,7 @@ int gpu_fence_signals(struct gpu_fence *x, uint32_t handle, uint64_t point)
     note(s);
     return handle == 99 ? -C3_ENOENT : 0;
 }
-long gpu_fence_wait_deps(struct gpu_fence *x) { note("d"); return deps_error; }
+long gpu_fence_wait_deps(struct gpu_fence *x) { note("d"); clock_us += cost_deps; return deps_error; }
 void gpu_fence_publish(struct gpu_fence *x, bool submitted) { note(submitted ? "P" : "p"); x->published = submitted; }
 void gpu_fence_signal(struct gpu_fence *x, bool ok) { note("S"); x->signals++; x->ok = ok; }
 
@@ -200,12 +210,14 @@ static const void *released_file;
 static int e_submit(void *ctx, const struct igd_job *j, struct gpu_fence *fence)
 {
     note("E");
+    clock_us += cost_submit;
     job = *j;
     return engine_error;
 }
 static void e_finish(void *ctx)
 {
     CHECK(the_fence.published);                 /* or the core may free the fence under gpu_fence_publish() */
+    clock_us += cost_run;
     finished++;
 }
 static bool e_busy(void *ctx, uint64_t pml4) { return engine_busy; }
@@ -263,6 +275,26 @@ static void test_tables(void)
     CHECK(invalidations > told);
     for (int i = 0; i < 3; i++) CHECK(walk(root, va + i * RENDER_PAGE) == scratch);
     CHECK(live_pages == base + 3);                                          /* the tables went again */
+
+    SECTION("the entries of one table are flushed together, and all of them");
+    void *many[20];
+    for (int i = 0; i < 20; i++) many[i] = m_page(NULL);
+    uint64_t low = 0x40000000ull - 12 * RENDER_PAGE;                        /* 12 in one table, 8 in the next */
+    CHECK(ppgtt_bind(&vm, low - RENDER_PAGE, page, 1, PPGTT_WB) == 0);      /* both tables are there already */
+    CHECK(ppgtt_bind(&vm, low + 20 * RENDER_PAGE, page + 1, 1, PPGTT_WB) == 0);
+    for (int on = 1; on >= 0; on--) {
+        flushes = 0;
+        CHECK((on ? ppgtt_bind(&vm, low, many, 20, PPGTT_WB) : ppgtt_unbind(&vm, low, 20)) == 0);
+        CHECK(flushes == 2 && flushed_size[0] == 12 * 8 && flushed_size[1] == 8 * 8);
+        const uint64_t *first = flushed[0], *second = flushed[1];
+        for (int i = 0; i < 20; i++) {
+            uint64_t want = on ? ppgtt_pte(m_phys(NULL, many[i]), PPGTT_WB) : scratch;
+            CHECK((i < 12 ? first[i] : second[i - 12]) == want && walk(root, low + i * RENDER_PAGE) == want);
+        }
+    }
+    CHECK(ppgtt_unbind(&vm, low - RENDER_PAGE, 1) == 0 && ppgtt_unbind(&vm, low + 20 * RENDER_PAGE, 1) == 0);
+    for (int i = 0; i < 20; i++) m_page_free(NULL, many[i]);
+    CHECK(live_pages == base + 3);
 
     SECTION("no memory in the middle of a bind");
     for (int k = 0; k < 12; k++) {
@@ -832,6 +864,63 @@ static void test_composer_flag(void)
     CHECK(live_pages == 0 && live_allocs == 0 && !locked);
 }
 
+static struct igd_submit_times told[2];
+static int told_count[2];
+static uint64_t m_time_us(void *ctx) { return clock_us; }
+static void m_times(void *ctx, bool composer, const struct igd_submit_times *t)
+{
+    CHECK(!locked);
+    told[composer] = *t;
+    told_count[composer]++;
+}
+static int m_from_user_slow(struct proc *p, void *dst, uint64_t at, size_t n)
+{
+    clock_us += cost_copy;
+    return m_from_user(p, dst, at, n);
+}
+
+static void test_times(void)
+{
+    SECTION("where the time of the submissions goes: every step apart, the composer apart");
+    static struct igd_mem timed;                /* the driver keeps the pointer */
+    timed = machine;
+    timed.time_us = m_time_us;
+    timed.times = m_times;
+    timed.from_user = m_from_user_slow;
+    drv = igd_render_driver(&timed, &chip, &mock_engine);
+    CHECK(drv->open(NULL, &priv) == 0);
+    uint32_t h;
+    CHECK(create(4096, &h) == 0);
+    clock_us = 1000;
+    cost_copy = 10, cost_deps = 30, cost_submit = 400, cost_run = 1000000;
+    eb_start(1);
+    for (int i = 0; i < 4; i++) CHECK(run() == 0);
+    CHECK(!told_count[0]);                      /* not yet 5 seconds */
+    engine_error = -C3_EIO;
+    CHECK(run() == -C3_EIO);                    /* never ran: not counted */
+    engine_error = 0;
+    composer_file = true;
+    CHECK(run() == 0);
+    composer_file = false;
+    CHECK(!told_count[0] && !told_count[1]);
+    CHECK(run() == 0);
+    CHECK(told_count[0] == 1 && !told_count[1]);
+    CHECK(told[0].jobs == 5 && told[0].prepare_us == 50 && told[0].place_us == 0 && told[0].deps_us == 150);
+    CHECK(told[0].queue_us == 2000 && told[0].run_us == 5000000 && told[0].longest_us == 1000440);
+    for (int i = 0; i < 4; i++) CHECK(run() == 0);
+    CHECK(told_count[0] == 1);                  /* the sums began again */
+    cost_run = 2;
+    CHECK(run() == 0 && told_count[0] == 1);
+    clock_us += 5000000;
+    composer_file = true;
+    CHECK(run() == 0 && told_count[1] == 1 && told[1].jobs == 2 && told[1].run_us == 1000002);
+    composer_file = false;
+    cost_copy = cost_deps = cost_submit = cost_run = 0;
+    gem_close(h);
+    drv->close(priv);
+    CHECK(live_pages == 0 && live_allocs == 0 && !locked);
+}
+
 /* The first runs on a PC: the program's batch is replaced by the kernel's */
 static void test_fixed_batch(void)
 {
@@ -1099,6 +1188,7 @@ int main(void)
     test_contexts();
     test_execbuffer();
     test_composer_flag();
+    test_times();
     test_fixed_batch();
     test_create_ext();
     test_program_memory();

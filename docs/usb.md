@@ -27,6 +27,7 @@ Shell commands: `lsusb` lists the devices, `lspci` shows the controller.
 | `drivers/usb/usb_hid.c` | boot keyboard and mouse; their reports become input events in `drivers/hidinput.c`, shared with Bluetooth. A [module](driver-modules.md) with `MODULES=1` |
 | `drivers/usb/usb_bt.c` | Bluetooth adapters: HCI transport for the service in [bluetooth.md](bluetooth.md). A [module](driver-modules.md) with `MODULES=1` |
 | `drivers/usb/usb_mt7601u*.c` | MT7601U Wi-Fi adapters (`148f:7601`), host-managed, for the service in [wifi.md](wifi.md). A [module](driver-modules.md) with `MODULES=1` |
+| `drivers/usb/usb_cdc_ecm*.c` | USB Ethernet adapters of the CDC Ethernet class (ECM), see [USB Ethernet](#usb-ethernet-cdc-ecm). A [module](driver-modules.md) with `MODULES=1` |
 | `drivers/usb/usb_msc.c` | mass storage: bulk-only transport and SCSI; the root view (a `struct blockdev`), its write protection, the log extent |
 | `drivers/usb/usb_root.c` | picks the disk and partition the system lives on (GPT, boot disk GUID) |
 | `drivers/usb/usb_log.c` | the kernel log file on the boot stick: read-only FAT32 lookup, then sector writes inside the file |
@@ -34,6 +35,7 @@ Shell commands: `lsusb` lists the devices, `lspci` shows the controller.
 | `drivers/qemu_bootdisk.c` | QEMU only: a boot disk GUID from the command line, for tests |
 | `tools/mkgpt.py` | wraps an A/B disk image into a GPT image |
 | `tools/usb-test.py` | the automated QEMU checks |
+| `tools/usb-ecm-test.py` | the QEMU checks of the USB Ethernet driver |
 
 Everything in `drivers/usb/` is architecture-neutral and uses only `include/pci.h` (PCI, DMA memory) and
 `hal.h` (time, delays). It builds for ARM64 and amd64.
@@ -134,7 +136,11 @@ pointer, so the next transfer starts clean.
 
 **Enumeration.** For each connected port: reset (USB 2) or use the trained link (USB 3), Enable Slot,
 Address Device, read the device and configuration descriptors (at most 512 bytes), open the endpoints of
-the interfaces a class driver wants (up to 8 per interface, `USB_MAX_EP`), SET_CONFIGURATION, attach the class drivers. A device that fails is
+the interfaces a class driver wants (up to 8 per interface, `USB_MAX_EP`), SET_CONFIGURATION, attach the class drivers.
+Only setting 0 of each interface is looked at. A device with more than one configuration has them read in turn
+(at most 4) until one has an interface a class driver wants, and that one is set; with none, the interfaces of
+every configuration read are kept, so that a driver loaded later can still take the device. A USB Ethernet
+adapter offers RNDIS or a vendor protocol first and CDC Ethernet second, so this picks the second. A device that fails is
 tried a second time. If both fail and it is still connected, the port is tried again after 2, 5 and 10
 seconds and then every 30 seconds (`drivers/usb/retry.h`), until the device answers or leaves; a new plug
 starts over at once. The log says so once at the first failure and once at success, not at every attempt.
@@ -142,13 +148,20 @@ starts over at once. The log says so once at the first failure and once at succe
 **Class drivers.** A class driver is a `struct usb_class` (`usb.h`: match, attach, detach, service, listening) in a
 table of at most 8. Mass storage is in it from the start, because the system disk may be on USB. A class driver sees the interface and the device's vendor and product (`struct usb_iface`), so a
 driver for one product matches on those. `usb_hid`, `usb_bt` and
-`usb_mt7601u` add themselves with `usb_class_add()` from their `DRIVER(…, DRIVER_USB, …)` start function, which
+`usb_mt7601u`, `usb_cdc_ecm` add themselves with `usb_class_add()` from their `DRIVER(…, DRIVER_USB, …)` start function, which
 `usb_init()` calls; with `MODULES=1` they are [modules](driver-modules.md). `usb_init()` may be called again and then
 only starts the class drivers loaded since. A class added after devices were enumerated (the system started from a
 USB disk, and the modules were read from it) gets its devices this way: a device with an interface the new class
 wants and no driver at all is removed and enumerated again by the `usb` task ("brought up again for the usb_hid
 driver" in the log). A device that already has a driver, such as a disk with a second interface, is left alone, and
 that interface gets its driver when the device is plugged in again.
+
+**Alternate settings.** A driver that needs another interface of its device, in a setting other than 0, calls
+`usb_set_interface()` from its attach: the interface must be one that no driver took (`spare`), its endpoints are
+added to the slot (Configure Endpoint, the context entries counted over every open endpoint) and SET_INTERFACE is
+sent, in that order (xHCI 4.6.6). During attach `struct usb_iface` also points at the whole configuration
+descriptor (`cfg`, `cfg_len`), where the driver finds the class-specific descriptors and the other settings.
+Only the CDC Ethernet driver uses this; settings are never switched back.
 
 **Locking.** One lock guards the controller, taken for every transfer; `scan_lock`, taken before it, keeps
 one scanner of the ports at a time. While the scanner brings up a device nobody else can see yet, it gives
@@ -253,6 +266,38 @@ overlaps the first, is refused. Every other USB disk can only be read, and only 
   64-bit addressing needs no special case. The controller's line at start says whether it has it.
 - On the PC, QEMU's configuration ports (the boot disk GUID for tests) are touched only when the CPU reports
   a hypervisor.
+
+## USB Ethernet (CDC ECM)
+
+`drivers/usb/usb_cdc_ecm.c` drives USB Ethernet adapters of the CDC Ethernet Control Model (USB CDC 1.2, ECM 1.2),
+written from the specifications. It matches the communication interface (class 02, subclass 06, protocol 00) and
+gives an `en` interface ([netif.md](netif.md)) that gets its address by DHCP like any other.
+
+- **Descriptors** (`usb_cdc_ecm_desc.c`, pure, tested on the host): the Union functional descriptor names the data
+  interface; the Ethernet Networking functional descriptor gives the string with the MAC address (12 hex digits)
+  and the largest frame, which sets the MTU (1500 when it says 1514 or nothing usable). The data interface has no
+  endpoints in setting 0; the first setting with a bulk IN and a bulk OUT endpoint is chosen
+  (`usb_set_interface()`).
+- **Start**: string descriptor 0 for the first language, the MAC string in that language, the data setting, then
+  SET_ETHERNET_PACKET_FILTER with directed, broadcast and all-multicast frames (an adapter that refuses it is still
+  used). Log: `[usb] port 5: Ethernet adapter 52:54:00:12:34:57`.
+- **Frames**: one Ethernet frame without CRC per bulk transfer. Received frames are copied, under the USB lock,
+  into a ring of 8; the `usb-ecm` task hands them to the network stack and registers and removes the interface, so
+  the USB lock is never held while the stack's lock is taken. A frame sent whose length is a multiple of the
+  endpoint's packet size gets one byte of padding instead of a zero-length packet. A stalled endpoint is cleared;
+  a listening endpoint that keeps failing is given up after 5 tries.
+- **Link**: NETWORK_CONNECTION notifications on the interrupt endpoint set the link. The link is up until a
+  notification says otherwise, because some adapters (QEMU's among them) never send one, and an adapter without
+  the endpoint is taken as always up.
+- **Limits**: one adapter at a time (a second one is left without a driver); no multicast filter list, no power
+  management, no statistics from the adapter. Adapters that offer only a vendor protocol (most Realtek and ASIX
+  ones in their first configuration) work only when they also offer CDC Ethernet as another configuration.
+
+Tested in QEMU (`usb-net`, full speed, behind `nec-usb-xhci` on the PC machine): `tools/usb-ecm-test.py <build dir>`
+checks that the CDC configuration is chosen, the MAC address, the lease, a ping to the gateway, a file fetched with
+`wget` from an HTTP server on the host, SSH with a key, scp of 2 MB in both directions (about 1.4 MB/s up and
+6 MB/s down), and that pulling the adapter removes the interface and plugging it in again gives a new one with a
+lease and SSH. Not run on a real adapter.
 
 ## The boot stick
 
@@ -444,5 +489,5 @@ ends early, a medium change, a controller that stops answering.
   not be provoked in QEMU.
 - **ARM64 stage loader.** `make qemu-ab` still boots from virtio-blk: the stage loader has no USB driver.
   On a PC this job belongs to the firmware and the UEFI entry.
-- **Streaming devices** (cameras): alternate settings and isochronous transfers are on branch `usb-isoch`,
+- **Streaming devices** (cameras): isochronous transfers, and alternate settings switched while the device runs, are on branch `usb-isoch`,
   written and not built.

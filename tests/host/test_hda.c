@@ -2,7 +2,7 @@
  * drivers/hda_out.c and hda_hdmi.c (every verb that programs an output) and drivers/hda_ring.c (position arithmetic), against
  * made-up codecs: a desktop codec with many kinds of widget (two analog DACs behind mixers, rear line-out,
  * front headphone, microphones, line-in, a digital output, an unconnected pin, a loop), a smaller one shaped
- * like a desktop board's and a display codec. The node layouts are invented for the tests; verbs, parameters
+ * like a desktop board's, a MacBook Pro's CS4208 and a display codec. The node layouts are invented for the tests; verbs, parameters
  * and bit fields follow Intel's High Definition Audio Specification. Run with tools/audio-test.sh. */
 #include <stdarg.h>
 #include <stdio.h>
@@ -100,6 +100,7 @@ static unsigned nsent;
 static const struct node *nodes = desktop;
 static unsigned nnodes = sizeof(desktop) / sizeof(desktop[0]);
 static unsigned fg_type = 1, widget_count = 0x25, cut_conn_of, calls;
+static uint32_t vendor_id = 0x12345678;
 static int fail_at = -1;
 
 static int fake(void *ctx, unsigned nid, unsigned verb, unsigned payload, uint32_t *resp)
@@ -110,7 +111,7 @@ static int fake(void *ctx, unsigned nid, unsigned verb, unsigned payload, uint32
     if (verb < 0xF00 && verb != HDA_VERB_GET_FORMAT && verb != 0xB && nsent < 128)
         sent[nsent++] = (struct sent){ (uint8_t)nid, (uint16_t)verb, (uint16_t)payload };
     if (nid == 0) {
-        if (verb == HDA_VERB_GET_PARAM && payload == HDA_PAR_VENDOR) *resp = 0x12345678;
+        if (verb == HDA_VERB_GET_PARAM && payload == HDA_PAR_VENDOR) *resp = vendor_id;
         if (verb == HDA_VERB_GET_PARAM && payload == HDA_PAR_NODE_COUNT) *resp = 1u << 16 | 1;
         return 0;
     }
@@ -282,7 +283,10 @@ static void check_sent(const char *what, const struct sent *want, unsigned n)
     for (unsigned i = 0; i < nsent; i++) {
         unsigned v = sent[i].verb;
         CHECK(v == HDA_VERB_SET_AMP || v == HDA_VERB_SET_FORMAT || v == HDA_VERB_SET_CONN_SEL || v == HDA_VERB_SET_POWER
-              || v == HDA_VERB_SET_STREAM || v == HDA_VERB_SET_PIN_CTL || v == HDA_VERB_SET_EAPD);
+              || v == HDA_VERB_SET_STREAM || v == HDA_VERB_SET_PIN_CTL || v == HDA_VERB_SET_EAPD
+              || (c.vendor == 0x10134208 && (v == HDA_VERB_SET_PROC_STATE || v == HDA_VERB_SET_COEF_INDEX
+                  || v == HDA_VERB_SET_PROC_COEF || v == HDA_VERB_SET_GPIO_MASK || v == HDA_VERB_SET_GPIO_DIR
+                  || v == HDA_VERB_SET_GPIO_DATA)));
         if (v != HDA_VERB_SET_AMP) continue;
         const struct hda_widget *w = hda_widget(&c, sent[i].nid);
         uint32_t caps = sent[i].payload & HDA_AMP_OUTPUT ? w->amp_out : w->amp_in;
@@ -326,7 +330,7 @@ static void test_output(void)
     SENT("mute",
          { 0x14, 3, 0xB080 }, { 0x0c, 3, 0x7080 }, { 0x02, 3, 0xB080 },
          { 0x1b, 3, 0xB080 }, { 0x0d, 3, 0x7080 }, { 0x03, 3, 0xB080 });
-    CHECK(hda_out_off(&o, fake, NULL) == 0);
+    CHECK(hda_out_off(&c, &o, fake, NULL) == 0);
     SENT("off", { 0x14, 0x707, 0 }, { 0x02, 0x706, 0 }, { 0x1b, 0x707, 0 }, { 0x03, 0x706, 0 });
 
     /* a codec that stops answering: an error, and nothing more is sent */
@@ -626,6 +630,56 @@ static void test_hdmi(void)
     CHECK(nhsent && hsent[nhsent - 1].verb == 0x707 && hsent[nhsent - 1].payload == 0);
 }
 
+/* A MacBook Pro 2015's Cirrus Logic CS4208, cut down: headphone jack and built-in speakers, each on its own
+ * converter, and the vendor widget. The speakers' amplifier hangs on GPIO 0. */
+static const struct node macbook[] = {
+    { 0x02, T(HDA_DAC) | HDA_WCAP_STEREO | HDA_WCAP_FORMAT_OVERRIDE, PCM_OK, 0, 0, 0, 0, { 0 }, false },
+    { 0x03, T(HDA_DAC) | HDA_WCAP_STEREO | HDA_WCAP_FORMAT_OVERRIDE, PCM_OK, 0, 0, 0, 0, { 0 }, false },
+    { 0x10, T(HDA_PIN) | HDA_WCAP_STEREO | CONN, 0, HDA_PINCAP_OUT | HDA_PINCAP_HEADPHONE | HDA_PINCAP_PRESENCE, 0x002b4020, 0, 1, { 0x02 }, false },
+    { 0x12, T(HDA_PIN) | HDA_WCAP_STEREO | CONN, 0, HDA_PINCAP_OUT, 0x90100110, 0, 1, { 0x03 }, false },
+    { 0x24, T(HDA_VENDOR), 0, 0, 0, 0, 0, { 0 }, false },
+};
+
+static void test_cs4208(void)
+{
+    struct hda_out o;
+    vendor_id = 0x10134208;
+    USE(macbook, 0x24);
+    CHECK(c.vendor == 0x10134208);
+    CHECK(hda_out_plan(&c, &o) == 0 && o.n == 2);                  /* no line-out: the speaker is an output too */
+    CHECK(o.out[0].role == HDA_ROLE_HEADPHONE && o.out[0].path.nid[0] == 0x10 && o.out[0].path.nid[1] == 0x02);
+    CHECK(o.out[1].role == HDA_ROLE_SPEAKER && o.out[1].path.nid[0] == 0x12 && o.out[1].path.nid[1] == 0x03);
+    nsent = 0;
+    CHECK(hda_out_setup(&c, &o, 1, fake, NULL) == 0);
+    SENT("cs4208 setup",
+         { 0x01, 0x705, 0 },
+         { 0x24, 0x703, 1 }, { 0x24, 5, 0x33 }, { 0x24, 4, 0x0001 }, { 0x24, 5, 0x34 }, { 0x24, 4, 0x1C01 },
+         { 0x01, 0x716, 1 }, { 0x01, 0x717, 1 }, { 0x01, 0x715, 0 },
+         { 0x10, 0x707, 0xC0 }, { 0x02, 2, 0x0011 }, { 0x02, 0x706, 0x10 },
+         { 0x12, 0x707, 0x40 }, { 0x03, 2, 0x0011 }, { 0x03, 0x706, 0x10 });
+    CHECK(hda_out_route(&c, &o, 1u << 1, fake, NULL) == 0);        /* the speakers: their amplifier on */
+    SENT("cs4208 speaker", { 0x10, 0x707, 0 }, { 0x12, 0x707, 0x40 }, { 0x01, 0x715, 1 });
+    CHECK(hda_out_route(&c, &o, 1u << 0, fake, NULL) == 0);        /* the headphones: the amplifier off */
+    SENT("cs4208 headphone", { 0x10, 0x707, 0xC0 }, { 0x12, 0x707, 0 }, { 0x01, 0x715, 0 });
+    CHECK(hda_out_route(&c, &o, ~0u, fake, NULL) == 0);            /* nothing known: both */
+    SENT("cs4208 both", { 0x10, 0x707, 0xC0 }, { 0x12, 0x707, 0x40 }, { 0x01, 0x715, 1 });
+    CHECK(hda_out_off(&c, &o, fake, NULL) == 0);
+    SENT("cs4208 off", { 0x01, 0x715, 0 }, { 0x10, 0x707, 0 }, { 0x02, 0x706, 0 }, { 0x12, 0x707, 0 }, { 0x03, 0x706, 0 });
+
+    /* the same layout from another maker: no GPIO, no coefficient */
+    vendor_id = 0x12345678;
+    USE(macbook, 0x24);
+    CHECK(hda_out_plan(&c, &o) == 0 && o.n == 2 && o.out[1].role == HDA_ROLE_SPEAKER);
+    nsent = 0;
+    CHECK(hda_out_setup(&c, &o, 1, fake, NULL) == 0);
+    SENT("speaker setup",
+         { 0x01, 0x705, 0 },
+         { 0x10, 0x707, 0xC0 }, { 0x02, 2, 0x0011 }, { 0x02, 0x706, 0x10 },
+         { 0x12, 0x707, 0x40 }, { 0x03, 2, 0x0011 }, { 0x03, 0x706, 0x10 });
+    CHECK(hda_out_route(&c, &o, 1u << 1, fake, NULL) == 0);
+    SENT("speaker route", { 0x10, 0x707, 0 }, { 0x12, 0x707, 0x40 });
+}
+
 /* Exclusive outputs and jack sense, on the desktop board's codec */
 static void test_route_pins(void)
 {
@@ -764,6 +818,9 @@ static void test_policy(void)
 {
     CHECK(hda_supported(0x8086, 0x43c8, 0x04, 0x03));       /* the PC */
     CHECK(hda_supported(0x8086, 0x293e, 0x04, 0x03));       /* QEMU */
+    CHECK(hda_supported(0x8086, 0x9ca0, 0x04, 0x03));       /* the MacBook Pro 2015 */
+    CHECK(!hda_supported(0x8086, 0x160c, 0x04, 0x03));      /* its graphics unit's HDMI sound function */
+    CHECK(sizeof(hda_devices) / sizeof(hda_devices[0]) == HDA_DEVICES);
     CHECK(!hda_supported(0x8086, 0x43c8, 0x04, 0x01));      /* another class */
     CHECK(!hda_supported(0x8086, 0x43c8, 0x03, 0x00));
     CHECK(!hda_supported(0x8086, 0x2668, 0x04, 0x03));      /* any other Intel controller */
@@ -784,6 +841,7 @@ int main(void)
     test_reader();
     test_output();
     test_route_pins();
+    test_cs4208();
     test_ring();
     test_policy();
     test_path_text();

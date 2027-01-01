@@ -91,23 +91,51 @@ bool winlayers_fits(const struct winlayer *want, int n, int w, int h)
     return fit;
 }
 
-static uint32_t sample(const uint32_t *src, uint32_t sw, uint32_t sh, uint32_t rx, uint32_t ry, uint32_t w, uint32_t h)
+/* Where the pixels of one row or column are read: floor((2 * i + 1) * from * 128 / to) - 128 in 1/256 pixels, for
+ * i, i + 1, ... by additions, because a division per pixel is most of the work of a large window */
+struct walk { uint32_t at, rest, step, step_rest, to, last; };
+
+static struct walk walk_from(uint32_t i, uint32_t from, uint32_t to)
 {
-    if (sw == w && sh == h) return src[ry * sw + rx];
-    int32_t fx = (int32_t)((2 * rx + 1) * sw * 128u / w) - 128, fy = (int32_t)((2 * ry + 1) * sh * 128u / h) - 128;
-    if (fx < 0) fx = 0;
-    if (fy < 0) fy = 0;
-    uint32_t px = (uint32_t)fx >> 8, py = (uint32_t)fy >> 8, wx = (uint32_t)fx & 255, wy = (uint32_t)fy & 255;
-    if (px > sw - 1) px = sw - 1;
-    if (py > sh - 1) py = sh - 1;
-    uint32_t qx = px + 1 > sw - 1 ? sw - 1 : px + 1, qy = py + 1 > sh - 1 ? sh - 1 : py + 1, r = 0;
-    uint32_t a = src[py * sw + px], b = src[py * sw + qx], c = src[qy * sw + px], d = src[qy * sw + qx];
-    for (int shift = 0; shift <= 16; shift += 8) {
-        uint32_t top = (a >> shift & 255) * (256 - wx) + (b >> shift & 255) * wx;
-        uint32_t bottom = (c >> shift & 255) * (256 - wx) + (d >> shift & 255) * wx;
-        r |= (top * (256 - wy) + bottom * wy + 32768) >> 16 << shift;
+    uint64_t v = (uint64_t)(2 * i + 1) * from * 128u;
+    return (struct walk){ (uint32_t)(v / to), (uint32_t)(v % to), from * 256u / to, from * 256u % to, to, from - 1 };
+}
+
+/* The pixel before the place, the one after it, and the weight of the second (0 to 255) */
+static inline uint32_t walk_next(struct walk *k, uint32_t *p, uint32_t *q)
+{
+    uint32_t f = k->at < 128 ? 0 : k->at - 128;
+    *p = f >> 8 > k->last ? k->last : f >> 8;
+    *q = *p + 1 > k->last ? k->last : *p + 1;
+    k->at += k->step;
+    k->rest += k->step_rest;
+    if (k->rest >= k->to) k->rest -= k->to, k->at++;
+    return f & 255;
+}
+
+/* A piece of a source row stretched across, in 1/256 of a level: red and blue in the halves of 'rb', green in 'g'.
+ * Two rows of it lie on the stack, so the window is drawn in columns of PIECE pixels. */
+#define PIECE 64
+struct piece { int row; uint64_t rb[PIECE]; uint32_t g[PIECE]; };
+
+static void piece_fill(struct piece *o, const uint32_t *src, int sw, int row, struct walk k, int n)
+{
+    const uint32_t *line = &src[(size_t)row * (size_t)sw];
+    o->row = row;
+    for (int i = 0; i < n; i++) {
+        uint32_t p, q, wx = walk_next(&k, &p, &q), vx = 256 - wx, a = line[p], b = line[q];
+        uint32_t rb = (a & 0xff00ff) * vx + (b & 0xff00ff) * wx;
+        o->rb[i] = (uint64_t)(rb >> 16) << 32 | (rb & 0xffff);
+        o->g[i] = (a >> 8 & 255) * vx + (b >> 8 & 255) * wx;
     }
-    return r;
+}
+
+/* Between two such rows, rounded once at the end as the shader does */
+static inline uint32_t between(const struct piece *up, const struct piece *low, int i, uint32_t wy)
+{
+    uint64_t rb = up->rb[i] * (256 - wy) + low->rb[i] * wy + 0x800000008000ull;
+    uint32_t g = up->g[i] * (256 - wy) + low->g[i] * wy + 32768;
+    return ((uint32_t)(rb >> 32) & 0xff0000) | (g >> 8 & 0xff00) | ((uint32_t)rb >> 16);
 }
 
 static int coverage(int i, int j, int radius)       /* i, j: from the nearer side and top or bottom */
@@ -126,23 +154,45 @@ void winlayers_blend(uint32_t *dst, int stride, const int clip[4], const uint32_
     if (w <= 0 || h <= 0 || sw <= 0 || sh <= 0 || opacity <= 0) return;
     int x0 = x > clip[0] ? x : clip[0], y0 = y > clip[1] ? y : clip[1];
     int x1 = x + w < clip[2] ? x + w : clip[2], y1 = y + h < clip[3] ? y + h : clip[3];
-    for (int Y = y0; Y < y1; Y++)
-        for (int X = x0; X < x1; X++) {
-            uint32_t c = sample(src, (uint32_t)sw, (uint32_t)sh, (uint32_t)(X - x), (uint32_t)(Y - y), (uint32_t)w,
-                                (uint32_t)h);
-            uint32_t a = opacity > 255 ? 255u : (uint32_t)opacity, r = c & 0xffffff;
-            if (radius) {
-                int i = X - x, j = Y - y;
-                if (w - 1 - i < i) i = w - 1 - i;
-                if (h - 1 - j < j) j = h - 1 - j;
-                a = (a * (uint32_t)coverage(i, j, radius) + 127) / 255;
+    if (x0 >= x1 || y0 >= y1) return;
+    const bool same = sw == w && sh == h;
+    const uint32_t full = opacity > 255 ? 255u : (uint32_t)opacity;
+    for (int left = x0; left < x1; left += PIECE) {
+        const int n = x1 - left < PIECE ? x1 - left : PIECE;
+        const struct walk across = walk_from((uint32_t)(left - x), (uint32_t)sw, (uint32_t)w);
+        struct walk down = walk_from((uint32_t)(y0 - y), (uint32_t)sh, (uint32_t)h);
+        struct piece one, two, *up = &one, *low = &two;
+        one.row = two.row = -1;
+        for (int Y = y0; Y < y1; Y++) {
+            uint32_t *d = &dst[(size_t)Y * (size_t)stride + left], p, q, wy = walk_next(&down, &p, &q);
+            const uint32_t *line = &src[(size_t)p * (size_t)sw + (left - x)];       /* of a picture of the same size */
+            if (!same) {
+                if (up->row != (int)p) {                        /* the lower row is often the next upper one */
+                    struct piece *t = up;
+                    up = low;
+                    low = t;
+                    if (up->row != (int)p) piece_fill(up, src, sw, (int)p, across, n);
+                }
+                if (low->row != (int)q) piece_fill(low, src, sw, (int)q, across, n);
             }
-            uint32_t *d = &dst[(size_t)Y * (size_t)stride + X];
-            if (a < 255) {
-                r = 0;
+            int j = Y - y;
+            if (h - 1 - j < j) j = h - 1 - j;
+            if (full == 255 && j >= radius) {                   /* most rows: nothing to mix */
+                if (same) for (int i = 0; i < n; i++) d[i] = line[i] & 0xffffff;
+                else for (int i = 0; i < n; i++) d[i] = between(up, low, i, wy);
+                continue;
+            }
+            for (int i = 0; i < n; i++) {
+                uint32_t c = same ? line[i] & 0xffffff : between(up, low, i, wy), a = full, r = 0;
+                if (j < radius) {
+                    int k = left + i - x;
+                    if (w - 1 - k < k) k = w - 1 - k;
+                    a = (a * (uint32_t)coverage(k, j, radius) + 127) / 255;
+                }
                 for (int shift = 0; shift <= 16; shift += 8)    /* mix() of gui/gfx.c */
-                    r |= (((*d >> shift & 255) * (255 - a) + (c >> shift & 255) * a + 127) / 255) << shift;
+                    r |= (((d[i] >> shift & 255) * (255 - a) + (c >> shift & 255) * a + 127) / 255) << shift;
+                d[i] = r;
             }
-            *d = r;
         }
+    }
 }

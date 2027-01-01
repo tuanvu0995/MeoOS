@@ -85,6 +85,9 @@ bool vfs_names_held(void);                     /* by the calling task: it must n
 int  vfs_share(int fd);                        /* one more holder: closed by the last vfs_close(); 0 or VE_* */
 int  vfs_close(int fd);
 int  vfs_stat(const char *path, struct vstat *st);
+/* A whole regular file of 1 to max bytes, for firmware and the like: in *out (kmalloc_owner(*len, owner)) and
+ * *len. VE_NOENT: no such file, or no regular file; VE_INVAL: empty or larger than max; VE_NOMEM; VE_IO. */
+int  vfs_load(const char *path, size_t max, int owner, uint8_t **out, size_t *len);
 /* The same with the file's number (st_ino), 0 where there is none. It is not part of struct vstat, whose layout
  * programs share. Files of /proc, /dev and /bin have numbers that no file on the disk has. */
 /* `path` (relative to cwd) as text, absolute and normalised, in out (VPATH_MAX bytes): false when only the walk

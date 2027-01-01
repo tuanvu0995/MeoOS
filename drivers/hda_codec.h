@@ -18,11 +18,14 @@
 #define HDA_MAX_CONNS       16      /* connection list entries kept per widget */
 #define HDA_PATH_MAX        6       /* widgets on a path, both ends included */
 
-/* Verbs and parameter numbers. A verb above 0xF has an 8-bit payload; SET_FORMAT and SET_AMP (and their GET
- * forms) are 4-bit verbs with a 16-bit payload. These are all the verbs the driver knows: it never writes a
- * configuration default, a GPIO or a processing coefficient, and no vendor's own verb but the one of hda_hdmi.c. */
+/* Verbs and parameter numbers. A verb above 0xF has an 8-bit payload; SET_FORMAT, SET_AMP (and their GET
+ * forms) and the coefficient verbs are 4-bit verbs with a 16-bit payload. These are all the verbs the driver
+ * knows: it never writes a configuration default; GPIOs and processing coefficients only on the one codec that
+ * needs them (hda_out.c, CS4208), and no vendor's own verb but the one of hda_hdmi.c. */
 #define HDA_VERB_SET_FORMAT     0x2     /* payload: stream format */
 #define HDA_VERB_SET_AMP        0x3     /* payload: HDA_AMP_* */
+#define HDA_VERB_SET_PROC_COEF  0x4     /* payload: the value of the coefficient chosen by SET_COEF_INDEX */
+#define HDA_VERB_SET_COEF_INDEX 0x5
 #define HDA_VERB_GET_FORMAT     0xA
 #define HDA_VERB_SET_CONN_SEL   0x701
 #define HDA_VERB_SET_DIGI_CONVERT 0x70D /* a digital converter; payload: HDA_DIGI_ENABLE */
@@ -34,6 +37,10 @@
 #define HDA_VERB_SET_POWER      0x705   /* payload: power state, 0 is D0 */
 #define HDA_VERB_SET_STREAM     0x706   /* payload: stream tag << 4 | first channel */
 #define HDA_VERB_SET_PIN_CTL    0x707
+#define HDA_VERB_SET_PROC_STATE 0x703   /* payload 1: processing on */
+#define HDA_VERB_SET_GPIO_DATA  0x715   /* the function group's GPIO lines, one bit each */
+#define HDA_VERB_SET_GPIO_MASK  0x716
+#define HDA_VERB_SET_GPIO_DIR   0x717   /* bit set: an output */
 #define HDA_VERB_SET_EAPD       0x70C
 #define HDA_VERB_GET_POWER      0xF05
 #define HDA_VERB_GET_STREAM     0xF06

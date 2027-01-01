@@ -322,8 +322,9 @@ static bool choose_range(struct igd_execlists *e)
         if (block) report_entries(e, block);
         return false;
     }
+    static const struct ggtt_layout layout = EL_GGTT_LAYOUT;
     struct ggtt_pointers p;
-    if (!ggtt_pointers_read(&io, &p)) {
+    if (!ggtt_pointers_read(&io, &layout, &p)) {
         refuse(e, "a video engine is in use or does not wake: nothing runs", 0);
         return false;
     }

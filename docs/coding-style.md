@@ -349,7 +349,7 @@ reads this table.
 | `kernel/heap.c` | [kernel.md](kernel.md), [kernel/memory-and-exec.md](kernel/memory-and-exec.md) |
 | `lib/` | no page yet |
 | `lib/ab.c` | [updates.md](updates.md) |
-| `lib/wifi/`, `lib/aes.c`, `include/wifi*.h`, `include/aes.h` | [wifi.md](wifi.md) |
+| `lib/wifi/`, `lib/aes.c`, `include/wifi*.h`, `include/aes.h`, `kernel/wifi.c`, `drivers/wifi/` | [wifi.md](wifi.md) |
 | `lib/bt/`, `include/bt*.h`, `include/bluetooth.h`, `kernel/bluetooth.c`, `drivers/usb/usb_bt.c` | [bluetooth.md](bluetooth.md) |
 | `lib/ssh/` | [ssh-client-design.md](ssh-client-design.md) |
 | `lib/tz*` | [clock.md](clock.md) |

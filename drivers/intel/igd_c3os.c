@@ -15,6 +15,7 @@
 #include "ksync.h"
 #include "igd.h"
 #include "igd_c3os.h"
+#include "igd_gen.h"
 #include "intel_gpu.h"
 #include "igd_regs.h"
 
@@ -109,7 +110,9 @@ static bool not_stopped(const struct pci_dev *d)
  * (include/display.h). The system has no other call into this GPU then, so the render side is stopped from here. */
 static void restore(bool final)
 {
-    bool safe = !final || intel_render_shutdown();           /* the engines first */
+    const struct pci_dev *d = pci_at(0, 2, 0);
+    const struct igd_gen *gen = d ? igd_gen_for(d->vendor, d->device) : NULL;
+    bool safe = !final || !gen || !gen->render_stop || gen->render_stop();     /* the engines first */
     if (gpu_pci) {                                              /* the display side was started */
         if (final && have_irq) {
             igd_irq_quiesce(&gpu);
@@ -121,10 +124,7 @@ static void restore(bool final)
             if (final) safe = false;
         }
     }
-    if (!safe) {
-        const struct pci_dev *d = pci_at(0, 2, 0);
-        if (d) pci_set_stop(d, not_stopped);
-    }
+    if (!safe && d) pci_set_stop(d, not_stopped);
 }
 
 /* Lock held. Notes a flip that has happened (or was given up). The caller to be woken, or NULL: call it after
@@ -282,9 +282,9 @@ int igd_c3os_flip(bool on)
         watcher = task_create("igdflip", watch, NULL, 8192, 2, NULL) >= 0;
         if (!watcher) return IGD_FLIP_E_MEMORY;
     }
-    intel_render_engines_lock();
+    if (gpu.gen->render_lock) gpu.gen->render_lock();
     int err = igd_flip_start(&gpu);
-    intel_render_engines_unlock();
+    if (gpu.gen->render_unlock) gpu.gen->render_unlock();
     /* a simple caller that draws into mode.front would not be seen: with flips there is none */
     if (!err) disp.caps |= DISPLAY_CAP_ASYNC, disp.mode.front = NULL;
     return err;
@@ -320,7 +320,7 @@ static void cursor_hide(void) { igd_cursor_hide(&gpu); }
 const struct display *intel_igd_open(void)
 {
     const struct pci_dev *d = pci_at(0, 2, 0);                  /* the integrated GPU is always 00:02.0 */
-    if (!d || d->class != 0x03 || !igd_match(d->vendor, d->device)) return NULL;
+    if (!d || d->class != 0x03 || !igd_gen_for(d->vendor, d->device)) return NULL;
 
     /* Take over only the screen the firmware lit on this GPU (include/bootfb.h). With a graphics card in
      * charge, or without a boot framebuffer at all, stay out: nothing here can light a dark screen. */

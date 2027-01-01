@@ -1,4 +1,5 @@
-/* Native display driver for Intel Gen12 integrated graphics (Rocket Lake UHD 730/750), 2D only.
+/* Native display driver for Intel integrated graphics, 2D only: Gen12 (Rocket Lake UHD 730/750) and Gen8
+ * (Broadwell Iris 6100), one generation table per build (igd_gen.h).
  *
  * It does no mode setting: it takes over the screen the firmware (UEFI GOP) lit, on the pipe and plane the
  * firmware chose, and adds what a firmware framebuffer cannot give: tear-free page flips, a vertical blank
@@ -6,7 +7,7 @@
  * system stays on the firmware framebuffer.
  *
  * The core (igd.c) reaches the machine only through struct igd_host, so it runs unchanged against the mock
- * of tests/host/igd_test.c. igd_c3os.c is the glue to the kernel and include/display.h.
+ * of tests/host/igd_test.c and igd8_test.c. igd_c3os.c is the glue to the kernel and include/display.h.
  *
  * On hardware: "Status" in docs/intel-gpu-design.md. */
 #pragma once
@@ -65,11 +66,17 @@ enum igd_flip_error {
 };
 const char *igd_flip_strerror(int err);
 
+struct igd_gen;
+
 struct igd {
     struct igd_host host;
+    const struct igd_gen *gen;          /* what differs by generation (igd_gen.h) */
     int pipe;
     int width, height, pitch;
+    bool fw_tiled;                      /* the firmware's plane is X tiled (Apple): our own buffers are shown linear */
     bool scaled;                        /* the firmware scales this plane to the panel (pipe scaler on) */
+    uint32_t vtotal_reg;                /* the transcoder's vertical timing: (total - 1) << 16 | (visible - 1) */
+    uint32_t cursor_saved;              /* what the generation's cursor_setup() changed, for cursor_release() */
     /* global GTT: one allocator for everything the driver maps (see docs/intel-gpu-design.md) */
     uint32_t ggtt_floor, ggtt_top;      /* free range, bytes; handed out from the top downwards */
     uint32_t ggtt_end;                  /* end of what both the GTT and the aperture reach */
@@ -82,6 +89,7 @@ struct igd {
     uint32_t flip_mark;                 /* 'presents' of the pending flip */
     uint64_t flip_at;                   /* when it was asked for */
     uint32_t lost_flips;
+    uint64_t ggtt_filler;               /* the page the firmware maps every unused entry to (Apple), 0: none */
     uint32_t flip_from, flip_entries;   /* our range of the global GTT, in entries; 0: none mapped */
     uint64_t scratch_phys, buffer_phys[2];      /* kept once allocated: pool pages are not given back */
     int drawing;                        /* the buffer draw_begin() gave out */
@@ -107,8 +115,8 @@ enum igd_irq_fault {
 
 #define IGD_F_CURSOR  2
 
-/* Is this a GPU the driver knows? Here and inline because the register dump (igd_dump.c) needs it too and is
- * built without any other file of the driver. */
+/* Is this a Gen12 GPU the driver knows? Here and inline because the register dump (igd_dump.c) needs it too and
+ * is built without any other file of the driver. Which generation drives a device: igd_gen_for() (igd_gen.h). */
 /* Rocket Lake GT1 device ids (Intel's public id list; cross-checked with the i915 id table) */
 #define IGD_DEVICE_IDS(X) X(0x4C80) X(0x4C8A) X(0x4C8B) X(0x4C8C) X(0x4C90) X(0x4C9A)
 static inline bool igd_match(uint16_t vendor, uint16_t device)

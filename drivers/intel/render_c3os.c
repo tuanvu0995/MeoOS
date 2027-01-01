@@ -87,9 +87,20 @@ static uint32_t mem_owner(void *ctx)
 static void mem_lock(void *ctx) { rmutex_lock(&render_lock); }
 static void mem_unlock(void *ctx) { rmutex_unlock(&render_lock); }
 
+static uint64_t mem_time_us(void *ctx) { return platform_time_us(); }
+
+static void mem_times(void *ctx, bool composer, const struct igd_submit_times *t)
+{
+    kprintf("[igd-render] %s: %u jobs, mean us: prepare %u, place %u, fences %u, queue %u, run %u; longest %u\n",
+            composer ? "composer" : "programs", (unsigned)t->jobs, (unsigned)(t->prepare_us / t->jobs),
+            (unsigned)(t->place_us / t->jobs), (unsigned)(t->deps_us / t->jobs), (unsigned)(t->queue_us / t->jobs),
+            (unsigned)(t->run_us / t->jobs), (unsigned)t->longest_us);
+}
+
 static struct igd_mem mem = {
     .page = mem_page, .page_free = mem_page_free, .phys = mem_phys, .flush = mem_flush, .invalidate = mem_invalidate,
     .alloc = mem_alloc, .free = mem_free, .lock = mem_lock, .unlock = mem_unlock, .owner = mem_owner,
+    .time_us = mem_time_us, .times = mem_times,
     .from_user = gpu_from_user, .to_user = gpu_to_user,
 };
 

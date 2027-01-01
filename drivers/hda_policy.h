@@ -5,9 +5,10 @@
 #include "driver.h"
 #include "iommu.h"
 
-/* Only the controllers the driver has been written and tried for: the target PC's chipset function and the one
- * QEMU emulates, both with the High Definition Audio class. */
-extern const struct driver_device hda_devices[2];
+/* Only the controllers the driver has been written and tried for: the target PC's and the MacBook Pro 2015's
+ * chipset functions and the one QEMU emulates, all with the High Definition Audio class. */
+#define HDA_DEVICES 3
+extern const struct driver_device hda_devices[HDA_DEVICES];
 bool hda_supported(uint16_t vendor, uint16_t device, uint8_t class, uint8_t subclass);
 /* DMA is started only where the device surely reaches memory at its physical addresses */
 bool hda_dma_allowed(enum iommu_state state);

@@ -936,6 +936,26 @@ within 133 us, inside the spin: an interrupt would save only processor time, abo
 MSI support in the amd64 port that it needs. The submission (270 us, mostly the register writes before each batch)
 is the larger part.
 
+### Where a submission waits
+
+While programs use the GPU, the log has a line about every 5 s for the composer and one for all other programs:
+
+```
+[igd-render] programs: <n> jobs, mean us: prepare <a>, place <b>, fences <c>, queue <d>, run <e>; longest <f>
+```
+
+| Step | What it is |
+|---|---|
+| prepare | reading the request and its buffers |
+| place | giving the buffers their addresses in the page tables |
+| fences | waiting for the work this one depends on |
+| queue | waiting for the [turn](#sharing-the-gpu) and the locks, and starting the batch |
+| run | from the start of the batch until it is seen to be done |
+
+Who gives a turn back wakes everybody in the queue, and each looks whether it is next. They also look once per 1 ms
+tick, because a lost driver wakes nobody. The entries of one page table are flushed from the CPU cache together, not
+one by one. What the two save on the real GPU is not measured.
+
 ### Shader cache
 
 Mesa keeps compiled shaders in `$MESA_SHADER_CACHE_DIR`, else `$XDG_CACHE_HOME`, else `$HOME/.cache`. A sandboxed

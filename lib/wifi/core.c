@@ -176,7 +176,8 @@ static void connected(struct wifi_host *h)
 {
     h->state = ST_CONNECTED;
     h->deadline = 0;
-    h->beacon_deadline = at(h, BEACON_LOSS_MS);
+    /* a full-MAC chip watches the access point itself and says when it is gone (wifi_link_lost) */
+    if (h->d->kind == WIFI_HOSTMAC) h->beacon_deadline = at(h, BEACON_LOSS_MS);
     emit(h, WIFI_EV_CONNECTED, WIFI_ERR_NONE);
 }
 

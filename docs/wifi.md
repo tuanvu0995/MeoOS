@@ -1,12 +1,14 @@
 # Wi-Fi
 
 Wi-Fi in c3os: the core in `lib/wifi/` (scanning, joining a WPA2-Personal or open network, carrying Ethernet
-frames), the Wi-Fi service that owns the adapter, a driver for the MT7601U USB adapter, the `wifi` command, the
+frames), the Wi-Fi service that owns the adapter, drivers for the MT7601U USB adapter and the Broadcom BCM43602
+of the MacBook Pro 13 (Early 2015), the `wifi` command, the
 Wi-Fi sign on the bar with its popup, the Wi-Fi tile of Quick controls and the Wi-Fi page of System Settings.
 
 **State: the core, the service and the user interface are tested against simulated adapters and networks. The
 MT7601U driver starts the chip (firmware, MAC address, transmit) but receives nothing yet, so no real network
-has been joined** ([The MT7601U](#the-mt7601u)).
+has been joined** ([The MT7601U](#the-mt7601u)). **The BCM43602 driver has joined a WPA2-PSK network on a MacBook Pro
+13 (Early 2015), with DHCP and SSH over it** ([The BCM43602](#the-bcm43602)).
 
 ## Parts
 
@@ -26,7 +28,7 @@ flowchart TB
         core --> wpa --> sha
     end
     wpa --> aes["lib/aes.c"]
-    core -- "wifi_drv.h, FullMAC" --> full["driver: the chip joins by itself"]
+    core -- "wifi_drv.h, FullMAC" --> full["driver: the chip joins by itself (bwfm)"]
     mlme -- "wifi_drv.h, host-managed" --> host["driver: the chip moves 802.11 frames (usb_mt7601u)"]
 ```
 
@@ -36,9 +38,10 @@ flowchart TB
 | `include/wifi_drv.h` | the interface for drivers |
 | `include/wifi_service.h`, `kernel/wifi.c` | the service: what drivers hand over, what the bar reads, the `wifi` command, the system calls |
 | `drivers/usb/usb_mt7601u*.c` | the MT7601U driver, a [module](driver-modules.md) |
+| `drivers/wifi/bwfm*.c`, `drivers/wifi/bwfm.h` | the BCM43602 driver, a [module](driver-modules.md) |
 | `gui/wifi.c` | the sign on the bar, its popup and the Quick controls tile |
 | `rust/meokit/src/wifi.rs`, `rust/c3apps/src/apps/prefs/wifi.rs` | the Wi-Fi page of System Settings |
-| `tests/host/wifi_test.c`, `tests/host/mt7601u_test.c` | the simulated adapter and access point; the driver's pure parts |
+| `tests/host/wifi_test.c`, `tests/host/mt7601u_test.c`, `tests/host/bwfm_test.c` | the simulated adapter and access point; the drivers' pure parts |
 
 The core has no tasks, locks, timers or allocation. One task owns a host and calls `wifi_tick()` at least every
 100 ms, `wifi_rx()` and the other driver reports, and the requests: the service's task. One adapter.
@@ -46,7 +49,10 @@ The core has no tasks, locks, timers or allocation. One task owns a host and cal
 ## The service
 
 A driver hands its adapter over with `wifi_service_add()` and its received frames with `wifi_service_rx()` (any
-task, a USB completion too: they are queued). The service task starts the adapter, registers it with the network
+task, a USB completion too: they are queued). A FullMAC driver reports what its chip did with
+`wifi_service_report()`: a network found, the scan done, joined, the join failed, the link lost; these go through
+the same queue, so the core hears of them from the service's task only. The call is false when the queue is full:
+the driver keeps the report and tries again. The service task starts the adapter, registers it with the network
 as a `wl` interface (`wl` and a number) and sets the link up once joined, which starts DHCP like on Ethernet.
 
 * **Remembered networks.** A network is remembered once a join the user asked for worked: its name and password
@@ -163,17 +169,61 @@ Linux, a fixed channel, a 20 MHz crystal setting, eleven antenna and GPIO settin
 firmware upload, unplugging the adapter. A full WLAN reset at start stops the MAC from starting. Next steps: add
 the two missing calibrations, and compare with a USB capture (usbmon) of Linux starting the same adapter.
 
+## The BCM43602
+
+Broadcom BCM43602, `14e4:43ba`: 802.11ac 3x3, 2.4 and 5 GHz, FullMAC, on PCIe; the Wi-Fi of the MacBook Pro 13
+(Early 2015). The driver (`drivers/wifi/bwfm.c`; the backplane in `bwfm_chip.c`, the bytes on the rings in
+`bwfm_msg.c`) was written from OpenBSD's bwfm(4), ISC licence ([third-party-notes.md](third-party-notes.md)).
+It is a [module](driver-modules.md): `bwfm.kmod` is loaded only on a machine with that PCI device.
+
+* **Firmware.** `brcmfmac43602-pcie.bin` (linux-firmware) is not in the repository and not in the image. The
+  driver reads `/data/firmware/brcm/brcmfmac43602-pcie.bin` (at most 1 MiB) and, when it is there,
+  `/data/firmware/brcm/brcmfmac43602-pcie.txt` (the board's NVRAM text, optional). Without the firmware it logs
+  `[bwfm] firmware /data/firmware/brcm/brcmfmac43602-pcie.bin not found: the Wi-Fi chip is left alone` and
+  does not touch the device. Files are read with `vfs_load()` (`include/vfs.h`), which the Bluetooth firmware
+  and the module loader use too.
+* **IOMMU.** The driver asks `iommu_translation()` first and leaves the chip alone unless DMA is not remapped.
+* **Start.** At load time: find the cores in the chip's enumeration ROM (through the 4 KB backplane window of
+  BAR0, moved with PCI configuration register `0x80`), halt the ARM CR4, reset the chip through the watchdog,
+  read the RAM size from the CR4 banks (or the firmware's own), and hand the adapter to the service. When the
+  service starts it: the firmware and NVRAM go into the chip's RAM (BAR2), the CPU starts, and the firmware
+  writes the address of its shared structure into the last word of RAM (waited for up to 2 s).
+* **Rings (msgbuf).** Five common rings in host memory: control submit 32 x 40 bytes, receive post 64 x 32,
+  control complete 32 x 24, send complete 64 x 16, receive complete 64 x 32; one flow ring of 64 x 48 for
+  sending, created on a join and deleted when the link is lost. The ring indexes are in host memory when the
+  firmware offers it, else in the chip's RAM. Buffers of 2 KB: 63 for receiving, 8 for events, 63 for sending,
+  and an 8 KB one for command answers, all named to the firmware by a number (never by an address in a message
+  the firmware sends back). The doorbell to the chip is PCIe core register `0x140` (BAR0 `0x2140`).
+* **Interrupts.** MSI if there is one, else INTx; the handler masks the mailbox, acknowledges and wakes the
+  driver's task, which reads the completion rings. With no interrupt the task polls every 100 ms (10 ms while
+  scanning or joining).
+* **Operations.** Start: event mask (join, link, authentication, association, deauthentication,
+  disassociation, scan results), `mpc` 0, up, infrastructure mode, `sup_wpa` 0 (the core does the handshake).
+  Scan: `escan` (active, all channels); each result becomes a `struct wifi_bss`, the channel from the chanspec.
+  Join: `wpaie` (the core's RSN element), `wpa_auth` WPA2-PSK, `wsec` AES (or open), `join` (or `SET_SSID` on
+  firmware without it); joined when the link event comes and the flow ring is there. Keys: `wsec_key` (AES-CCM;
+  pairwise with the access point's address, group as primary key).
+* **Log lines to look for.** `[bwfm] BCM43602 (14e4:43ba) at ...`, `[bwfm] chip aa52 rev ..., RAM ... KB at
+  180000, firmware ... bytes`, `[bwfm] shared structure at ...: version 5|6|7 ... max_rxbufpost ... ring_info_addr
+  ... console_addr ...`, `[bwfm] firmware: <version text>`, `[bwfm] ready: interrupt and poll, mac ...`, then `[wifi] bwfm
+  ready`. Failures name their step: `did not start within 2000 ms`, `no answer to command N`, `join failed:
+  event E, status S, reason R`, `link lost`, `the firmware stopped`.
+
+Not done: the firmware's console is not read; power saving, the 64-bit register layout of newer chips (core
+revision 64 and up), more than one flow ring (priorities), and other Broadcom PCIe chips are **Planned**.
+
 ## Limits and what is missing
 
 32 scan results; SSIDs up to 32 bytes; passwords of 8 to 63 characters; one adapter. The host-managed scan
-hops channels 1 to 13 (asking on 1 to 11, listening only above), 120 ms each; a network whose beacons stop for
-8 s is lost. WPA3 networks are shown but cannot be joined. WPA3, PSK with SHA-256, protected management frames,
+hops channels 1 to 13 (asking on 1 to 11, listening only above), 120 ms each; on a host-managed chip a network
+whose beacons stop for 8 s is lost (a FullMAC chip reports the loss itself). WPA3 networks are shown but cannot be joined. WPA3, PSK with SHA-256, protected management frames,
 HT/VHT/HE rates (host-managed chips run at 54 Mb/s or less), 5 GHz, roaming and power saving are **Planned**.
 
 ## Tests
 
     make -C tests/host OUT=/tmp/wifi /tmp/wifi/wifi_test && /tmp/wifi/wifi_test
     make -C tests/host OUT=/tmp/wifi /tmp/wifi/mt7601u_test && /tmp/wifi/mt7601u_test third_party/firmware/mt7601u.bin
+    make -C tests/host OUT=/tmp/wifi /tmp/wifi/bwfm_test && /tmp/wifi/bwfm_test
 
 It checks SHA-1, PBKDF2 and key unwrap against published vectors, message 2 of the handshake against a value
 computed with another implementation, then both driver kinds against the simulated access point, the refusals
@@ -182,3 +232,9 @@ behaves the same.
 
 `mt7601u_test` checks the driver's pure parts: the firmware header, the eFuse calibration values, the transmit
 and command descriptors, the receive descriptors and the replay check.
+
+`bwfm_test` checks the BCM43602 driver's pure parts on a simulated backplane: the enumeration ROM walk (64-bit
+addresses, described sizes, a ROM without its end mark), core resets, the RAM size, the NVRAM packing, ring
+index arithmetic, every message the driver sends and parses, firmware variables, keys, chanspecs, events and
+scan results (with broken lengths). The register sequence of the start and the firmware's answers are not
+simulated: they need the MacBook.

@@ -167,16 +167,19 @@ static bool allowed_caller(bool composer)
     return igd_guard_caller_is_root() || ((programs || composer) && normal);
 }
 
+static sem_t turn_given[TURNS_SLOTS];           /* by place in the queue: posted when somebody gives the turn back */
+
 /* A place in the queue, held until it is this program's turn. -1: the queue is full, the lock decides alone. A
  * task that faulted in the driver keeps its turn for ever: then nobody waits, and begin() refuses the work. */
 static int wait_turn(uint32_t key, bool composer)
 {
     rmutex_lock(&turns_lock);
     int at = turns_join(&turns, key, platform_time_us(), composer);
+    if (at >= 0) sem_init(&turn_given[at], 0);
     bool mine = at < 0 || turns_start(&turns, at, platform_time_us());
     rmutex_unlock(&turns_lock);
     while (!mine && !gpu_driver_is_lost()) {
-        task_sleep(1);
+        sem_wait_timeout(&turn_given[at], 1);   /* the limit: a lost driver and stale waiters announce nothing */
         rmutex_lock(&turns_lock);
         mine = turns_start(&turns, at, platform_time_us());
         rmutex_unlock(&turns_lock);
@@ -189,6 +192,8 @@ static void give_turn(int at, uint64_t used_us)
     if (at < 0) return;
     rmutex_lock(&turns_lock);
     turns_end(&turns, at, used_us);
+    for (int i = 0; i < TURNS_SLOTS; i++)
+        if (turns.waiter[i].used) sem_post(&turn_given[i]);
     rmutex_unlock(&turns_lock);
 }
 
