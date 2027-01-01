@@ -649,17 +649,17 @@ void admin_draw(struct gfx_surface *s)
     const struct rect *b = &l.box;
 
     /* every fill stays inside the rounded frame, so the dimmed screen shows at the four corners */
-    gfx_rrect(s, b->x, b->y, b->w, b->h, UI_DS_RADIUS, DS(SURFACE));
+    gfx_rrect(s, b->x, b->y, b->w, b->h, UI_DS_WIN_RADIUS, DS(SURFACE));
     gfx_fill(s, b->x, b->y + UI_TITLE_H - 1, b->w, 1, DS(LINE));
-    gfx_rrect(s, b->x, b->y + UI_TITLE_H, b->w, b->h - UI_TITLE_H, UI_DS_RADIUS, DS(BG));
-    gfx_fill(s, b->x, b->y + UI_TITLE_H, b->w, UI_DS_RADIUS, DS(BG));
+    gfx_rrect(s, b->x, b->y + UI_TITLE_H, b->w, b->h - UI_TITLE_H, UI_DS_WIN_RADIUS, DS(BG));
+    gfx_fill(s, b->x, b->y + UI_TITLE_H, b->w, UI_DS_WIN_RADIUS, DS(BG));
     static const uint32_t dots[3] = { UI_DS_TB_CLOSE, UI_DS_TB_MIN, UI_DS_TB_MAX };
     for (int i = 0; i < 3; i++)
         gfx_rrect(s, b->x + UI_TB_X + i * UI_TB_STEP, b->y + (UI_TITLE_H - UI_TB_DOT) / 2, UI_TB_DOT, UI_TB_DOT, UI_TB_DOT / 2, i == 2 ? DS(LINE) : dots[i]);           /* it cannot be maximized */
     const char *title = "Administrator";
     gfx_text(s, UI_FONT_BAR, b->x + (b->w - gfx_text_width(UI_FONT_BAR, title)) / 2,
              b->y + (UI_TITLE_H - gfx_font_height(UI_FONT_BAR)) / 2, title, DS(TEXT));
-    gfx_rrect_border(s, b->x, b->y, b->w, b->h, UI_DS_RADIUS, UI_DS_BORDER, gui_accent_line());   /* as the active window */
+    gfx_rrect_border(s, b->x, b->y, b->w, b->h, UI_DS_WIN_RADIUS, UI_DS_BORDER, gui_accent_line());   /* as the active window */
 
     int by = (UI_BTN_H - gfx_font_height(GFX_BODY)) / 2;
     int cut = question_break(), second = cut ? UI_DS_LINE_H : 0;

@@ -464,7 +464,7 @@ so an app of the toolkit can pin too; Lara, which draws with the widget itself, 
 
 `rust/meokit/src/titletabs.rs` has the sizes, the hit testing, moving, closing and the drawing, needs only `core`
 and `alloc`, and draws through its `Paint` trait, so a program with drawing code of its own can include the file.
-Such a program calls `Strip::set_framed(false)` while its window is maximized, and `Paint::icon` must know the
+Such a program leaves the strip framed also while its window is maximized (the frame line stays), and `Paint::icon` must know the
 speaker names that `sound_icon` returns.
 `ui::run_with_title_tabs` opens the window and `Ui::title_tabs` shows the strip
 ([ui-guide.md](ui-guide.md#tabs-in-the-title-bar)). `make UI_GALLERY=1` puts the sample `tabsdemo` in the image.
@@ -472,7 +472,7 @@ speaker names that `sound_icon` returns.
 | Rule | |
 |---|---|
 | Width | 160 pixels; all shrink together to 64, the active one to 96. A width includes the 1 pixel line after the tab |
-| Active tab | a 2 pixel line on top, under the window's frame (at the very top when maximized): in the accent, in the line color when the window is not in front |
+| Active tab | a 2 pixel line on top, under the window's frame: in the accent, in the line color when the window is not in front |
 | Narrow tabs | below 96 only the active tab has a close button and titles are cut without "…"; at 64 there is no speaker, and none on the active tab at 96 |
 | Speaker | the speakers of the top bar's sound block (`spk2`, `spkmute`); a click asks the app to mute |
 | "+" | dim like the titles of the other tabs, in the text color under the pointer |

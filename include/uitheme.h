@@ -19,7 +19,7 @@
 #define UI_TB_X          9      /* x of the first button's left edge: the border and UI_DS_TB_X */
 #define UI_TB_STEP      16      /* distance between button left edges */
 #define UI_MENU_H       22      /* in-window menu strip */
-#define UI_WIN_RADIUS    4      /* windows and dialogs: the control radius */
+#define UI_WIN_RADIUS    8      /* windows and dialogs */
 #define UI_POPUP_RADIUS  0      /* menus, panels and toasts are square */
 #define UI_ITEM_H       22      /* popup item */
 #define UI_SEP_H         7
@@ -132,7 +132,7 @@
 #define UI_DS_FOCUS_RING    2   /* keyboard focus ring, drawn inside the widget bounds */
 #define UI_DS_RADIUS        4   /* controls: buttons, fields, dropdowns, segmented controls, swatches, tags */
 #define UI_DS_CHECK_RADIUS  3   /* check box */
-#define UI_DS_WIN_RADIUS    4   /* windows and dialogs, all four corners: the same as controls */
+#define UI_DS_WIN_RADIUS    8   /* windows and dialogs, all four corners; a maximized window too */
 #define UI_DS_RADIUS_NONE   0   /* everything else: panels, menus, rows, bar cells, toasts */
 
 /* ---- top bar ---- */

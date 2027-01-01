@@ -89,7 +89,7 @@ redraw is added. Behaviour stays: buttons at the left, drag, maximise, minimise,
 click-through block, one popup at a time, bell position.
 
 **Window frame** (`draw_window`). Design: section 8 "Window frame". Done: no shadow (`SHADOW_PAD` 0), all
-four corners rounded by 4, a 1 px border in the chosen accent when the window is active (its text variant in
+four corners rounded by 8, a 1 px border in the chosen accent when the window is active (its text variant in
 the light theme) and `LINE` otherwise, the title bar on `SURFACE` with a line under it (`UI_TITLE_H` is 26:
 border, 24, line), the title in `TEXT` or `DIM`, the buttons 9 px from the left edge, the menu strip on
 `BAR_BG` with a square pink fill under the open title. Compared with the boards on empty windows of the

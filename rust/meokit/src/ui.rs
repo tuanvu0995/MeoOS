@@ -817,7 +817,7 @@ impl Ui {
                 self.second.refused = false; // and a new size is another chance for it
                 let mut screen_h = 0;           // the logical screen changes with the interface size
                 unsafe { win_screen_size(&mut self.screen_w, &mut screen_h) };
-                self.edge = frame_edge(f.w, self.screen_w);
+                self.edge = frame_edge(f.w, f.h, self.screen_w, screen_h);
                 self.surf = Surface::detached(f.w - 2 * self.edge, f.h - self.edge, f.percent());
                 self.w = self.surf.w;
                 self.h = self.surf.h;
@@ -5481,9 +5481,10 @@ pub fn draw_tile(s: &mut Surface, icon: Icon, x: i32, y: i32, size: i32, color: 
 }
 
 /// The width of the strip of a window's pixels that the display server draws its frame line over: the design
-/// has the content inside that line. A maximized window, as wide as the screen, has no frame.
-fn frame_edge(width: i32, screen_w: i32) -> i32 {
-    if width >= screen_w {
+/// has the content inside that line. A maximized window keeps the line; only a full screen one, as large as
+/// the screen, has none.
+fn frame_edge(width: i32, height: i32, screen_w: i32, screen_h: i32) -> i32 {
+    if width >= screen_w && height >= screen_h {
         0
     } else {
         BORDER
@@ -5787,7 +5788,7 @@ impl Window {
         let front = Surface::of_window(win)?;
         let (mut sw, mut sh) = (0, 0);
         unsafe { win_screen_size(&mut sw, &mut sh) };
-        let edge = frame_edge(front.w, sw);
+        let edge = frame_edge(front.w, front.h, sw, sh);
         let surf = Surface::detached(front.w - 2 * edge, front.h - edge, front.percent());
         let ui = Ui {
             w: surf.w,
