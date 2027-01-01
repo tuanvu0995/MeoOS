@@ -47,6 +47,11 @@ driver each says "none" (`-C3_ENODEV`, `-C3_ENOSYS`, no native display). A kerne
 `IGD=1`, `IGD_RENDER=1` and `IGD_AUDIO=1` choose what the module contains, as they chose it for the kernel. The
 read-only dump image (`IGD_DUMP=1`) stays linked in: its check looks at the whole kernel.
 
+With `IGD=1` there is a second module, `intel_gen8`, for Broadwell (`162B`): the same display files with the Gen8
+generation table (`igd_gen8.c`) in place of the Gen12 one, no render and no HDMI sound. Its device list holds only
+Gen8 ids and `intel_gpu`'s only Gen12 ids, so one machine loads one of them
+([Generations](intel-gpu-design.md#generations)). It is made only with `MODULES=1`.
+
 ## Order at boot
 
 1. Boot picture (and a disk password, once there is one) on the firmware framebuffer; the disk is mounted.

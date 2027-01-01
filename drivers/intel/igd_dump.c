@@ -26,6 +26,7 @@
 #include "igd.h"
 #include "igd_regs.h"
 #include "igd_dump_regs.h"
+#include "igd_gen8_regs.h"
 
 /* Nothing below may write to the machine: using one of these names is a compile error */
 #pragma GCC poison mmio_write8 mmio_write16 mmio_write32 outb outw outl
@@ -221,11 +222,12 @@ static uint32_t table_entries(uint16_t ggc)         /* of the global GTT, from t
     return ggms ? ((1u << 20) << ggms) / 8 : 0;     /* 8-byte entries */
 }
 
-/* What a chip allows to be read. NEWER: from the 5th generation on, with registers and a global GTT of 8-byte
+/* What a chip allows to be read. LISTED: the Gen12 chips of IGD_DEVICE_IDS. GEN8: Broadwell, every 0x16xx id,
+ * read as dump_gen8() knows it. NEWER: from the 5th generation on, with registers and a global GTT of 8-byte
  * entries in 16 MB, and the display where it is here. OLDER: 2nd to 4th generation and Ironlake, 4 MB, another
  * table. NO_DISPLAY: Atoms whose display registers lie elsewhere, and chips from before them: nothing but PCI
  * configuration. A device id of no family named here is taken for NEWER. */
-enum kind { LISTED, NEWER, OLDER, NO_DISPLAY };
+enum kind { LISTED, NEWER, OLDER, NO_DISPLAY, GEN8 };
 
 static enum kind kind_of(const struct pci_dev *d)
 {
@@ -233,6 +235,7 @@ static enum kind kind_of(const struct pci_dev *d)
     static const uint8_t none[] = { 0x08, 0x0B, 0x0F, 0x11, 0x22, 0x25, 0x27, 0x29, 0x2A, 0x2E, 0x35, 0x41, 0x71,
                                     0x81, 0xA0 };
     if (igd_match(d->vendor, d->device)) return LISTED;
+    if (IGD8_FAMILY(d->device)) return GEN8;
     for (unsigned i = 0; i < COUNT(older); i++) if (d->device >> 8 == older[i]) return OLDER;
     for (unsigned i = 0; i < COUNT(none); i++) if (d->device >> 8 == none[i]) return NO_DISPLAY;
     return NEWER;
@@ -265,6 +268,98 @@ static void dump_unlisted(const struct pci_dev *d, enum kind kind, const struct 
     uint32_t surf = rd(IGD_PLANE_SURF(0)) & ~(IGD_PAGE - 1);
     say("  surface at GTT 0x%08x\n", surf);
     dump_entries(surf, (uint64_t)fb->pitch * fb->height, b, table_entries(pci_cfg_r16(d, IGD_PCI_GGC)), fb);
+}
+
+/* ---- Gen8 (Broadwell) ---- */
+
+#define GEN8_PIPES      3
+
+static const struct reg gen8_trans_regs[] = {         /* of a transcoder, from its base */
+    { "HTOTAL", IGD8_HTOTAL }, { "HBLANK", IGD8_HBLANK }, { "HSYNC", IGD8_HSYNC },
+    { "VTOTAL", IGD8_VTOTAL }, { "VBLANK", IGD8_VBLANK }, { "VSYNC", IGD8_VSYNC },
+    { "TRANS_DDI_FUNC_CTL", IGD8_DDI_FUNC_CTL }, { "PIPECONF", IGD8_CONF },
+};
+static const struct reg gen8_pipe_regs[] = {          /* of pipe A, shifted by p * 0x1000 */
+    { "PIPESRC", 0x6001C }, { "PIPEDSL", 0x70000 }, { "PIPE_FRMCOUNT", 0x70040 },
+};
+static const struct reg gen8_plane_regs[] = {         /* primary plane of pipe A, shifted by p * 0x1000 */
+    { "DSPCNTR", IGD8_DSPCNTR(0) }, { "DSPLINOFF", IGD8_DSPLINOFF(0) }, { "DSPSTRIDE", IGD8_DSPSTRIDE(0) },
+    { "DSPSURF", IGD8_DSPSURF(0) }, { "DSPTILEOFF", IGD8_DSPOFFSET(0) }, { "DSPSURFLIVE", IGD8_DSPSURFLIVE(0) },
+    { "SPRCTL", IGD8_SPRCTL(0) }, { "SPRSURF", IGD8_SPRSURF(0) },
+};
+static const struct reg gen8_cursor_regs[] = {
+    { "CURCNTR", 0x70080 }, { "CURBASE", 0x70084 }, { "CURPOS", 0x70088 },
+};
+
+/* Broadwell, listed by the intel_gen8 module or not: wells, fuses, interrupts, the eDP transcoder, each powered pipe
+ * and the global GTT entries under its primary plane. The GT's fuse registers may read 0 while the GT sleeps: the
+ * dump takes no forcewake, since that is a write. */
+static void dump_gen8(const struct bars *b, uint16_t ggc, const struct boot_fb *fb)
+{
+    announce("power wells (0x%x, 0x%x)", IGD8_PWR_WELL_BIOS, IGD8_PWR_WELL_DRIVER);
+    uint32_t bios = rd(IGD8_PWR_WELL_BIOS), drv = rd(IGD8_PWR_WELL_DRIVER);
+    say("  PWR_WELL_BIOS = 0x%08x, PWR_WELL_DRIVER = 0x%08x\n", bios, drv);
+    if (bios == 0xffffffffu || drv == 0xffffffffu) { skip("all other registers", "the device reads as all ones"); return; }
+
+    static const struct reg fuses[] = {
+        { "FUSE2", IGD8_FUSE2 }, { "EU_DISABLE0", IGD8_EU_DISABLE(0) }, { "EU_DISABLE1", IGD8_EU_DISABLE(1) },
+        { "EU_DISABLE2", IGD8_EU_DISABLE(2) },
+    };
+    group("GT fuses", fuses, COUNT(fuses), 0);
+    static const struct reg irq[] = {
+        { "MASTER_IRQ", IGD8_MASTER_IRQ },
+        { "DE_PORT_ISR", IGD8_DE_PORT_IRQ }, { "DE_PORT_IMR", IGD8_DE_PORT_IRQ + 4 },
+        { "DE_PORT_IIR", IGD8_DE_PORT_IRQ + 8 }, { "DE_PORT_IER", IGD8_DE_PORT_IRQ + 12 },
+        { "DE_MISC_ISR", IGD8_DE_MISC_IRQ }, { "DE_MISC_IMR", IGD8_DE_MISC_IRQ + 4 },
+        { "DE_MISC_IIR", IGD8_DE_MISC_IRQ + 8 }, { "DE_MISC_IER", IGD8_DE_MISC_IRQ + 12 },
+    };
+    group("interrupt control", irq, COUNT(irq), 0);
+    static const struct reg wm[] = {
+        { "WM0_PIPE_A", IGD8_WM0_PIPE(0) }, { "WM0_PIPE_B", IGD8_WM0_PIPE(1) }, { "WM0_PIPE_C", IGD8_WM0_PIPE(2) },
+        { "WM1_LP", IGD8_WM_LP(1) }, { "WM2_LP", IGD8_WM_LP(2) }, { "WM3_LP", IGD8_WM_LP(3) },
+    };
+    group("watermarks", wm, COUNT(wm), 0);
+    static const struct reg backlight[] = {
+        { "BLC_PWM_CPU_CTL2", IGD8_BLC_PWM_CPU_CTL2 }, { "BLC_PWM_CPU_CTL", IGD8_BLC_PWM_CPU_CTL },
+        { "BLC_PWM_PCH_CTL1", IGD8_BLC_PWM_PCH_CTL1 }, { "BLC_PWM_PCH_CTL2", IGD8_BLC_PWM_PCH_CTL2 },
+    };
+    group("backlight", backlight, COUNT(backlight), 0);
+
+    group("eDP transcoder", gen8_trans_regs, COUNT(gen8_trans_regs), IGD8_TRANS_EDP);
+    int edp = igd8_edp_pipe(rd(IGD8_TRANS_EDP + IGD8_DDI_FUNC_CTL));
+    if (edp < 0) say("  the eDP transcoder is off\n");
+    else say("  the eDP transcoder takes its picture from pipe %c\n", 'A' + edp);
+
+    bool well = (bios | drv) & IGD8_PWR_WELL_STATE, on[GEN8_PIPES];
+    uint32_t table_pages = table_entries(ggc);
+    for (int p = 0; p < GEN8_PIPES; p++) {
+        on[p] = !p || well;                                     /* pipe A is always powered */
+        say("pipe %c: %s\n", 'A' + p, on[p] ? "powered" : "its power well is off");
+        if (!on[p]) { skipped++; continue; }
+        uint32_t at = (uint32_t)p * 0x1000;
+        if (p != edp && well) group("transcoder", gen8_trans_regs, COUNT(gen8_trans_regs), IGD8_TRANS(p));
+        else if (p != edp) skip("transcoder A", "its power well is off");
+        group("pipe", gen8_pipe_regs, COUNT(gen8_pipe_regs), at);
+        group("planes", gen8_plane_regs, COUNT(gen8_plane_regs), at);
+        group("cursor", gen8_cursor_regs, COUNT(gen8_cursor_regs), at);
+        static const struct reg fitter[] = { { "PF_CTL", IGD8_PF_CTL(0) } };
+        group("panel fitter", fitter, 1, (uint32_t)p * 0x800);
+    }
+    for (int p = 0; p < GEN8_PIPES; p++) {
+        if (!on[p]) continue;
+        announce("pipe %c primary surface geometry (0x%x)", 'A' + p, IGD8_DSPSURF(p));
+        uint32_t ctl = rd(IGD8_DSPCNTR(p));
+        if (!(ctl & IGD8_PLANE_ENABLE)) { say("  the primary plane is off\n"); continue; }
+        uint32_t surf = rd(IGD8_DSPSURF(p)) & ~(IGD_PAGE - 1), src = rd(IGD_PIPE_SRC(p));
+        uint32_t stride = rd(IGD8_DSPSTRIDE(p)) & IGD8_STRIDE_MASK;    /* bytes */
+        int width = (int)(src >> 16 & 0x1fff) + 1, height = (int)(src & 0x1fff) + 1;
+        uint64_t bytes = igd8_plane_bytes(ctl, (uint32_t)height, stride);
+        say("  surface at GTT 0x%08x, %dx%d, stride %u%s\n", surf, width, height, stride,
+            ctl & IGD8_PLANE_TILED ? " (X-tiled)" : "");
+        if (fb) say("  boot framebuffer: %ux%u, pitch %u: %s\n", fb->width, fb->height, fb->pitch,
+                    (int)fb->width == width && (int)fb->height == height && fb->pitch == stride ? "same geometry" : "DIFFERENT geometry");
+        dump_entries(surf, bytes, b, table_pages, fb);
+    }
 }
 
 static void dump_registers(const struct bars *b, uint16_t ggc, const struct boot_fb *fb)
@@ -323,13 +418,16 @@ static void dump(const struct pci_dev *d)
     enum kind kind = kind_of(d);
     if (kind != LISTED) {
         static const char *const family[] = { "", "5th generation or newer", "2nd to 4th generation", "older or Atom" };
-        say("the driver does not list this chip (%s)\n", family[kind]);
+        if (kind == GEN8)
+            say("Gen8 (Broadwell): %s\n", igd8_match(d->vendor, d->device) ? "listed by the module intel_gen8"
+                                                                            : "read as Gen8; no driver lists it");
+        else say("the driver does not list this chip (%s)\n", family[kind]);
         if (kind == NO_DISPLAY) { skip("all registers", "where this family's display is, is not known here"); return; }
         if (!fb || !fb->owner_valid || fb->owner_bus != d->bus || fb->owner_devfn != d->devfn) {
             skip("all registers", "the firmware's screen is not known to be on this GPU: its pipes may be off");
             return;
         }
-        if (kind == NEWER && (b.bar0 & (IGD_MMIO_SIZE - 1))) {
+        if ((kind == NEWER || kind == GEN8) && (b.bar0 & (IGD_MMIO_SIZE - 1))) {
             skip("all registers", "BAR0 is not aligned as a 16 MB BAR is");
             return;
         }
@@ -338,6 +436,7 @@ static void dump(const struct pci_dev *d)
     if (!map) { skip("all registers", "BAR0 cannot be mapped"); return; }
     mmio = (uintptr_t)map;
     if (kind == LISTED) dump_registers(&b, pci_cfg_r16(d, IGD_PCI_GGC), fb);
+    else if (kind == GEN8) dump_gen8(&b, pci_cfg_r16(d, IGD_PCI_GGC), fb);
     else dump_unlisted(d, kind, &b, fb);
 }
 

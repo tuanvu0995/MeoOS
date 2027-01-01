@@ -16,14 +16,18 @@ One chip: `8086:4C8B`, UHD Graphics 730 (Rocket Lake, Gen12). The reference mach
 `kexec`. `igdiso` still fails on four registers; the latest changes and a cold boot with `IGD=1` have not run:
 ["State" of the rendering](intel-render-design.md).
 
+A second generation has its display part: `8086:162B`, Iris Graphics 6100 (Broadwell, Gen8), for the MacBook Pro 13
+(Early 2015). It is **built and host-tested, not run on hardware** ([mbp2015-plan.md](mbp2015-plan.md), track G).
+
 With any other id:
 
-| Part | Other Rocket Lake ids (`4C80 4C8A 4C8C 4C90 4C9A`) | Any other id |
-|---|---|---|
-| Display (`IGD=1`) | the driver takes the screen (`igd_match()` in `drivers/intel/igd.h`), **never tested** | does nothing and logs nothing |
-| Rendering (`IGD_RENDER=1`) | logs `the figures of this chip are not known: not started` | does nothing and logs nothing |
-| HDMI sound (`IGD_AUDIO=1`) | does nothing: `4C8B` only | the same |
-| Desktop | on the firmware's screen or the taken one, drawn by the CPU | on the firmware's screen, drawn by the CPU |
+| Part | Other Rocket Lake ids (`4C80 4C8A 4C8C 4C90 4C9A`) | `162B` (Broadwell) | Any other id |
+|---|---|---|---|
+| Display (`IGD=1`) | the driver takes the screen (`igd_match()` in `drivers/intel/igd.h`), **never tested** | the module `intel_gen8` takes the screen (`MODULES=1` only), **never tested** | does nothing and logs nothing |
+| Rendering (`IGD_RENDER=1`) | logs `the figures of this chip are not known: not started` | none: no Gen8 render code yet | does nothing and logs nothing |
+| HDMI sound (`IGD_AUDIO=1`) | does nothing: `4C8B` only | none | the same |
+| Register dump (`IGD_DUMP=1`) | as `4C8B` | the Gen8 registers; every `16xx` id | less of it, by family |
+| Desktop | on the firmware's screen or the taken one, drawn by the CPU | the same | on the firmware's screen, drawn by the CPU |
 
 Without `IGD=1` and `IGD_RENDER=1` none of the display or rendering code is linked. A PC image (`pc-image`) does
 include HDMI sound unless built with `IGD_AUDIO=`.
@@ -38,6 +42,7 @@ flowchart TD
     guard --> engine["execlists.c, lrc.c"]
     engine --> tables["per chip: chip.c (figures), gt.c (i915's set-up)"]
     disp["igd.c, igd_c3os.c: the firmware's screen"] --> ggtt["ggtt.c: global GTT"]
+    disp --> gen["igd_gen12.c or igd_gen8.c: one generation table per build"]
     engine --> ggtt
 ```
 
@@ -48,6 +53,8 @@ All files are in `drivers/intel/` unless named otherwise.
 | Core | `proc/gpu.c`, `gpu_sync.c`, `gpu_resv.c` ([gpu-device.md](gpu-device.md)) | handles, buffers, fences, syncobjs; knows no chip |
 | Chip table | `chip.c` | dual subslices, execution units, timestamp clock, from register values read once per id |
 | Display | `igd.c`, `igd_c3os.c`, `igd_regs.h`, `igd_flipcmd.c`, `igd_dump.c` | takes over the plane the firmware lit: page flips, cursor, vertical blank. **It sets no mode** |
+| Generation tables | `igd_gen.h`; `igd_gen12.c` (with `igd_regs.h`, `engine_regs.h`); `igd_gen8.c` (with `igd_gen8_regs.h`) | what the display core reads and writes differently per generation; each driver build links one ([Generations](intel-gpu-design.md#generations)) |
+| Modules | `intel_gpu.c` (Gen12 ids), `intel_gen8.c` (Gen8 ids) | one module per generation, each listing only its own ids, so a machine loads one generation's code ([gpu-driver-module.md](gpu-driver-module.md)) |
 | Rendering | `render*.c`, `execlists.c`, `lrc.c`, `gt.c`, `ppgtt.c`, `ggtt*.c` | one address space per open file, one batch at a time on the render or copy engine, polled; reset of a hung engine, banned context, watchdog |
 | Access | `render_guard.c`, `render_c3os.c` | root and the composer may submit; `igdaccess programs` lets apps in after four tests pass in this boot |
 | Mesa | `tools/anv/build.sh`, `libdrm.c` ([vulkan-package.md](vulkan-package.md#amd64-anv)) | unmodified ANV (Mesa 26.3.2), built with `-Dvulkan-drivers=intel` |
@@ -57,16 +64,19 @@ All files are in `drivers/intel/` unless named otherwise.
 ## What is fixed for this chip
 
 **To be made per chip.** A second chip of another generation needs each of these behind the chip table, with the
-`4C8B` values unchanged. The list is from reading the code and may not be complete.
+`4C8B` values unchanged. The list is from reading the code and may not be complete. For the display, most of it
+now sits in the generation table (`struct igd_gen` in `igd_gen.h`): pipe power wells, plane format and stride,
+cursor set-up, the interrupt tree and the GT layout the GTT search reads. A new generation's display is a new
+`igd_genN.c` and a module that links it; the rows below that name the render side are still Gen12 only.
 
 | Where | Fixed today |
 |---|---|
-| `igd_match()` (`igd.h`) | the six Rocket Lake ids |
+| `igd_match()` (`igd.h`) | the six Rocket Lake ids (Gen12 table); `igd8_match()` (`igd_gen8_regs.h`) holds `162B` (Gen8 table) |
 | `chip.c`, `chip.h`, `query.c` | one entry (`4c8b`); Gen12 fuse layout: one slice, 6 dual subslices of 16 units; two engines listed; no HWCONFIG blob |
 | `hdmi_audio_c3os.c`, `hdmi_audio*.c` | literal `0x4c8b`; DDI B; Gen12 audio, PLL and clock registers |
-| `igd_regs.h`, `igd.c` | 3 pipes, 5 planes; Gen11+ plane format bits and interrupt tree; pipe power well numbers; DBUF slices of 1024 blocks; cursor watermark |
+| `igd_regs.h`, `igd_gen12.c` | 3 pipes, 5 planes; Gen11+ plane format bits and interrupt tree; pipe power well numbers; DBUF slices of 1024 blocks; cursor watermark (all in the Gen12 table now) |
 | `execlists.c`, `scanout_below()` | the same display registers, read again by the render side |
-| `ggtt.c`, `ggtt.h` | entry format, table size from `GGC`, forcewake registers, one video decode and one video enhance engine at Gen11+ addresses, 32 fence registers |
+| `ggtt.c`, `ggtt.h` | entry format, table size from `GGC`, 32 fence registers; forcewake and engines come from a `struct ggtt_layout` per generation; `ggtt_plane_bytes()` is Gen12 plane math (Gen8 has `igd8_plane_bytes()`) |
 | `execlists.h` | global GTT range from entry `0x20000` (needs a table of 2 MB or more), 22 pages of context image |
 | `engine_regs.h` | render and copy bases, the two forcewake domains, TLB invalidation registers |
 | `execlists.c`, `reset()` and `set_up()` | reset bits in `0x941c`; `GFX_MODE` bits; PAT registers; submission through `0x510` and `0x550` |
@@ -87,14 +97,17 @@ All files are in `drivers/intel/` unless named otherwise.
    machine can, for example with `intel_reg read` of igt-gpu-tools (**not tried by us**).
 4. **Table entries:** the id in `IGD_DEVICE_IDS` (`igd.h`), which `igd_match()` and
    the device list of the module share, a `known[]` entry in `chip.c`. For another Rocket Lake id that may
-   be all the code (**untested**).
-5. **Another generation:** move each value of the list above behind a per-chip description, chosen once by id.
-   Do that first as a change that does not alter what `4C8B` does, then add the chip. An id that is not listed
-   stays refused.
+   be all the code (**untested**). A Broadwell id goes into `IGD8_DEVICE_IDS` (`igd_gen8_regs.h`).
+5. **Another generation:** a generation table `igd_genN.c` (as `igd_gen8.c`) with its own register header and
+   `igd_gen_for()`, a module file (as `intel_gen8.c`) whose list holds only that generation's ids, and the module
+   in `soc/qemu-pc/soc.mk` and the `Makefile`. The shared files stay shared; no second copy of `igd.c`. For the
+   render side, move each value of the list above behind a per-chip description, chosen once by id. Do that
+   first as a change that does not alter what `4C8B` does, then add the chip. An id that is not listed stays
+   refused.
 6. **Tests:** `make -C tests/host` (on macOS with `SDKROOT=$(xcrun --sdk macosx --show-sdk-path)`) and
    `make -C tests/host check-kernel`. Extend `render_test` (table, queries, image words), `execlists_test` (a
-   model of the new chip's registers), `igd_test` and `glue_test` (display), `render_guard_test` if the guard
-   changes. A model shows that the code does what you read, not that the chip does.
+   model of the new chip's registers), `igd_test` and `glue_test` (display; `igd8_test` and `igd_gen_test` show
+   how a second generation is tested beside the first), `render_guard_test` if the guard changes. A model shows that the code does what you read, not that the chip does.
 7. **Keep for the other chips:** unknown ids refused; the global GTT rule
    ([where in the global GTT](intel-render-design.md#where-in-the-global-gtt)); nothing written to the GPU at
    boot by `IGD_RENDER`; one address space per file; the `allowed()` list; the guard.
@@ -190,7 +203,7 @@ check them before relying on them.
 | Rocket Lake `4C80 4C8A 4C8C 4C90 4C9A` | Gen12 | the same engine and display as `4C8B` | figures in `chip.c`, a test run, HDMI sound ids |
 | Tiger Lake (11th gen mobile), Alder and Raptor Lake (12th to 14th) | Gen12 family | execlists on Tiger Lake; Mesa's docs expect GuC firmware from Alder Lake-P on, and we load none | GT set-up, figures, display differences; whether execlists is enough on Alder and Raptor Lake |
 | 6th to 10th generation Core | Gen9, Gen11 | execlists, full 48-bit per-process tables, ANV supports Gen9 and newer, i915 leaves GuC off | the whole per-chip list; older display registers (Gen9) |
-| 5th generation (Broadwell) | Gen8 | execlists; needs Mesa's second driver `hasvk`, which supports Gen8 fully | a `hasvk` build in `tools/anv/`, the per-chip list |
+| 5th generation (Broadwell) | Gen8 | display part built for `162B` (module `intel_gen8`, not run on hardware); execlists; needs Mesa's second driver `hasvk`, which supports Gen8 fully | a run on a MacBook, the render side (track G3 of [mbp2015-plan.md](mbp2015-plan.md)), a `hasvk` build in `tools/anv/`, the other `16xx` ids |
 | 4th generation (Haswell) | Gen7.5 | no execlists: ring submission and an aliasing 31-bit address space; `hasvk` calls its support incomplete | a second engine back end. CPU drawing suits it best; the display part alone is the useful goal |
 | Arc and other discrete cards | Xe | own video memory, GuC required | a project of its own, not a table entry |
 

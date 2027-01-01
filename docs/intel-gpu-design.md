@@ -212,6 +212,33 @@ Vulkan through Mesa's ANV driver, OpenGL through Zink, as an optional package. P
 kernel interface: [vulkan-plan.md](vulkan-plan.md). The 2D driver's obligations towards it are listed there
 under "What the 2D driver must not block".
 
+### Generations
+
+The display core (`igd.c`, `igd_c3os.c`, `ggtt.c`, `igd_flipcmd.c`) is shared; what differs per GPU generation is a
+table, `struct igd_gen` in `drivers/intel/igd_gen.h`, chosen once at attach by `igd_gen_for(vendor, device)`:
+
+| Field | Gen12 (`igd_gen12.c`, Rocket Lake) | Gen8 (`igd_gen8.c`, Broadwell `162B`) |
+|---|---|---|
+| pipe power | `PWR_WELL_CTL1/2` state bits of wells 1, 3, 4 | pipe A and the eDP transcoder always on; B, C and transcoders A, B, C on the display well, bit 30 of `0x45400`/`0x45404` |
+| `inspect()` | `TRANS_CONF` of the pipe, `PLANE_CTL` format `0x08 << 23`, `PLANE_SIZE`, stride in 64-byte units, pipe scalers | the eDP transcoder (`0x6F000`) when `TRANS_DDI_FUNC_CTL_EDP` selects the pipe, else the pipe's own; `DSPCNTR` format `6 << 26`, size from `PIPESRC`, stride in bytes, panel fitter |
+| planes scanned out | 5 universal planes + cursor | primary, sprite + cursor |
+| cursor set-up | DBUF blocks, `CUR_BUF_CFG`, `CUR_WM0` | `WM0_PIPE` cursor field raised to 8 if lower; restored at the final release |
+| interrupts | `GFX_MSTR_IRQ` `0x190010` above `DISPLAY_INT_CTL` `0x44200`; flip done bit 3 | `0x44200` is the master (same layout); flip done bit 4 |
+| GT for the GTT search | two forcewake domains with fallback; RCS, BCS, VCS, VECS (Gen11+ addresses) | one `FORCEWAKE_MT` domain; RCS, BCS, VCS, VCS2, VECS (`0x12000`, `0x1C000`, `0x1A000`) |
+| render hooks | `intel_render_*` (with `IGD_RENDER=1`) | none |
+
+Each generation file defines `igd_gen_for()`, so a build links exactly one: the module `intel_gpu` is the core with
+`igd_gen12.c` (and render and HDMI sound), the module `intel_gen8` the same core with `igd_gen8.c` and nothing of
+Gen12. Each module's device list holds only its own ids; `modules_init()` loads only the module that lists the GPU
+at `00:02.0` ([gpu-driver-module.md](gpu-driver-module.md)), so a machine loads one generation's code. The shared
+sources are compiled once and linked into both modules. `intel_gen8` exists only with `MODULES=1`; a `MODULES=0`
+kernel links the Gen12 table. The register dump (`IGD_DUMP=1`) is linked into the kernel and reads both
+generations, since it must read a chip no driver lists.
+
+Gen8 status: **built and host-tested (`tests/host/igd8_test.c`), not run on hardware**. Its register facts are in
+`drivers/intel/igd_gen8_regs.h` (Broadwell PRM, cross-checked with MIT i915 headers); what to check on a MacBook is
+in [mbp2015-plan.md](mbp2015-plan.md), track G.
+
 ## 2. The display interface and how the driver plugs into it
 
 The contract (`struct display`: present with damage rectangles, vsync wait, optional hardware cursor) is

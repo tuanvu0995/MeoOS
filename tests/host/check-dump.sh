@@ -18,7 +18,7 @@ fi
 echo "$symbols" | grep -Eq " T _?intel_igd_open\$" || { echo "check-dump: no intel_igd_open in the dump" >&2; exit 1; }
 
 # The driver stops a dump build that lists it
-for f in igd.c igd_c3os.c; do
+for f in igd.c igd_c3os.c igd_gen12.c igd_gen8.c; do
     if $cc $cflags -c "$root/drivers/intel/$f" -o "$out/refused.check.o" 2>"$out/refused.check.log"; then
         echo "check-dump: $f compiles in a dump build" >&2
         exit 1

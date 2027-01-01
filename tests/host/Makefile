@@ -265,17 +265,30 @@ $(OUT)/utimens_test: test_utimens.c test.h vfsstub/arch.h vfsstub/stubs.c $(ROOT
 	$(HOSTCC) -Ivfsstub -I$(ROOT)/fs -I$(ROOT)/senfs/include -I$(ROOT)/senfs/src $(HOSTCFLAGS) \
 	    test_utimens.c $(OUT)/utimens_stubs.o $(OUT)/utimens_drv.o $(ROOT)/fs/vfs.c $(ROOT)/senfs/src/*.c -o $@
 
-$(OUT)/igd_test: igd_test.c test.h $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/intel/ggtt.c $(ROOT)/drivers/display_core.c \
+$(OUT)/igd_test: igd_test.c test.h $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/intel/igd_gen12.c $(ROOT)/drivers/intel/ggtt.c \
+                 $(ROOT)/drivers/display_core.c \
                  $(wildcard $(ROOT)/drivers/intel/*.h) $(ROOT)/include/display.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/drivers/intel -DIGD_MOCK igd_test.c $(ROOT)/drivers/intel/igd.c \
-	    $(ROOT)/drivers/intel/ggtt.c \
+	    $(ROOT)/drivers/intel/igd_gen12.c $(ROOT)/drivers/intel/ggtt.c \
 	    $(ROOT)/drivers/display_core.c -o $@
+
+# The same display core with the Gen8 table instead, as the intel_gen8 module links it, against a Broadwell mock
+$(OUT)/igd8_test: igd8_test.c test.h $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/intel/igd_gen8.c $(ROOT)/drivers/intel/ggtt.c \
+                  $(ROOT)/drivers/display_core.c $(wildcard $(ROOT)/drivers/intel/*.h) $(ROOT)/include/display.h
+	@mkdir -p $(OUT)
+	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/drivers/intel -DIGD_MOCK igd8_test.c $(ROOT)/drivers/intel/igd.c \
+	    $(ROOT)/drivers/intel/igd_gen8.c $(ROOT)/drivers/intel/ggtt.c $(ROOT)/drivers/display_core.c -o $@
+
+# Which table the Gen12 build picks for which id
+$(OUT)/igd_gen_test: igd_gen_test.c test.h $(ROOT)/drivers/intel/igd_gen12.c $(wildcard $(ROOT)/drivers/intel/*.h)
+	@mkdir -p $(OUT)
+	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/drivers/intel -DIGD_MOCK igd_gen_test.c $(ROOT)/drivers/intel/igd_gen12.c -o $@
 
 # The Intel kernel glue (the real files) against a machine where physical addresses are not pointers. Built three
 # times: with the driver's bring-up switches as shipped, with page flips and the hardware cursor on, and for a
 # platform that cannot tell whether DMA remapping is on.
-GLUE_SRCS := glue_test.c $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/intel/ggtt.c $(ROOT)/drivers/intel/igd_c3os.c $(ROOT)/drivers/video/bootfb.c \
+GLUE_SRCS := glue_test.c $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/intel/igd_gen12.c $(ROOT)/drivers/intel/ggtt.c $(ROOT)/drivers/intel/igd_c3os.c $(ROOT)/drivers/video/bootfb.c \
              $(ROOT)/drivers/display_core.c $(ROOT)/drivers/iommu.c
 GLUE_PARTS := -DCONFIG_IGD -DCONFIG_IGD_RENDER
 GLUE_DEPS := $(GLUE_SRCS) test.h $(wildcard $(ROOT)/drivers/intel/*.h stubs/glue/*.h) $(ROOT)/include/display.h \
@@ -299,12 +312,18 @@ $(OUT)/dump_test: $(DUMP_SRCS) test.h $(wildcard $(ROOT)/drivers/intel/*.h stubs
 	@mkdir -p $(OUT)
 	$(HOSTCC) -Istubs/glue $(HOSTCFLAGS) -I$(ROOT)/drivers/intel -DIGD_DUMP=1 $(DUMP_SRCS) -o $@
 
+# The same mock machine (dump_test.c) with a Broadwell MacBook's screen
+$(OUT)/dump8_test: dump8_test.c $(DUMP_SRCS) test.h $(wildcard $(ROOT)/drivers/intel/*.h stubs/glue/*.h) $(ROOT)/include/pci.h \
+                   $(ROOT)/include/bootfb.h $(ROOT)/include/display.h
+	@mkdir -p $(OUT)
+	$(HOSTCC) -Istubs/glue $(HOSTCFLAGS) -I$(ROOT)/drivers/intel -DIGD_DUMP=1 dump8_test.c $(filter-out dump_test.c,$(DUMP_SRCS)) -o $@
+
 # The Intel driver and the boot-framebuffer backend are linked only by PC platforms that hand a boot
 # framebuffer over (none in this tree yet). Compile them with the kernel's flags, for both architectures,
 # so that an error shows before such a platform exists. Needs both cross compilers; not part of 'run'.
 KCFLAGS := -DIGD_GUARD=1 -DCONFIG_IGD -DCONFIG_IGD_RENDER -DCONFIG_IGD_AUDIO -ffreestanding -nostdlib -mgeneral-regs-only -O2 -Wall -Wextra -Wno-unused-parameter -Werror \
            -I$(ROOT)/include -I$(ROOT)/include/libc -I$(ROOT)/drivers -I$(ROOT)/drivers/intel -c -o /dev/null
-KSRCS := $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/intel/igd_c3os.c $(ROOT)/drivers/intel/igd_flipcmd.c \
+KSRCS := $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/intel/igd_gen12.c $(ROOT)/drivers/intel/igd_gen8.c $(ROOT)/drivers/intel/igd_c3os.c $(ROOT)/drivers/intel/igd_flipcmd.c \
          $(ROOT)/drivers/intel/ggtt.c $(ROOT)/drivers/video/bootfb.c \
          $(ROOT)/drivers/display_core.c $(ROOT)/drivers/intel/igd_dump.c $(ROOT)/drivers/iommu.c \
          $(ROOT)/drivers/intel/ppgtt.c $(ROOT)/drivers/intel/ggtt_range.c $(ROOT)/drivers/intel/render.c $(ROOT)/drivers/intel/turns.c \
@@ -415,7 +434,7 @@ $(OUT)/diskmount_test: diskmount_test.c test.h $(wildcard diskstub/*.h) $(ROOT)/
 	cp $(ROOT)/include/vfs.h $(OUT)/mountinc/vfs.h
 	$(HOSTCC) -Idiskstub -I$(OUT)/mountinc -Ishim/arch -I. $(HOSTCFLAGS) -DCONFIG_SENFS diskmount_test.c -o $@
 
-TESTS := dmar_test volname_test diskscan_test diskguard_test gpt_test rootdisk_test render_test ramrange_test bootpath_test gopmode_test cmos_time_test page_test splash_test display_test igd_test glue_test glue_test_full glue_test_nohook dump_test notify_test restrict_test devmark_test fullscreen_test rowspan_test pointer_accel_test helper_test privacy_test fsd_create_test fsync_dir_test usb_stall_test senfs_times_test utimens_test realpath_test sshd_keys_test firewall_test hwp_test usb_retry_test usb_ring_test hdmi_audio_test execlists_test render_guard_test render_guard_test_restart espfs_test installwrite_test installkeep_test diskreport_test diskseen_test diskmount_test bt_crypto_test bt_test usb_bt_test wifi_test mt7601u_test cdc_ecm_test frameshown_test screencopy_test turns_test compose_gate_test compose_gate_root_test test_handoff fifo_test gpu_desktop_test kmod_test driver_match_test driver_missing_test fsd_wb_test writeback_test pstate_test cstate_test cpupolicy_test
+TESTS := dmar_test volname_test diskscan_test diskguard_test gpt_test rootdisk_test render_test ramrange_test bootpath_test gopmode_test cmos_time_test page_test splash_test display_test igd_test glue_test glue_test_full glue_test_nohook dump_test notify_test restrict_test devmark_test fullscreen_test rowspan_test pointer_accel_test helper_test privacy_test fsd_create_test fsync_dir_test usb_stall_test senfs_times_test utimens_test realpath_test sshd_keys_test firewall_test hwp_test usb_retry_test usb_ring_test hdmi_audio_test execlists_test render_guard_test render_guard_test_restart espfs_test installwrite_test installkeep_test diskreport_test diskseen_test diskmount_test bt_crypto_test bt_test usb_bt_test wifi_test mt7601u_test cdc_ecm_test frameshown_test screencopy_test turns_test compose_gate_test compose_gate_root_test test_handoff fifo_test gpu_desktop_test kmod_test driver_match_test driver_missing_test fsd_wb_test writeback_test pstate_test cstate_test cpupolicy_test igd8_test igd_gen_test dump8_test
 run: $(TESTS:%=$(OUT)/%) check-dump
 	for t in $(TESTS); do $(OUT)/$$t || exit 1; done
 
