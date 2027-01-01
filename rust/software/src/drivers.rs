@@ -1,11 +1,12 @@
 //! Software's Drivers tab (docs/missing-drivers.md): the devices of this computer that have no driver, and the
 //! installed drivers that wait for a restart or did not start; and the graphics card whose GPU desktop needs a
-//! package. One state and at most one button for each. The work
+//! package. One state and at most one button for each, and "Add file" for a driver or firmware file of one's own. The work
 //! is pkgcore's (`drivers`), in a thread as for the repositories; this file is only what is shown.
 
 use crate::task::Task;
 use crate::{failed, meter, write, METER_ROW_H};
-use pkgcore::drivers;
+use pkgcore::{drivers, firmware};
+use meokit::chooser::{self, Answer, Chooser, Filter};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -35,6 +36,8 @@ enum State {
     Restart,
     Failed,
     Starting,
+    /// A driver waits for a firmware file.
+    Firmware,
 }
 
 struct Row {
@@ -65,7 +68,12 @@ pub struct Drivers {
     list: Option<Task<Result<Vec<drivers::Row>, String>>>,
     removing: Option<(String, Task<Result<(), String>>)>,
     install: Option<Install>,
+    /// A driver file that is being installed, and the drivers installed from files so far.
+    adding: Option<(String, Task<Result<drivers::LocalDriver, String>>)>,
+    local: Vec<drivers::LocalDriver>,
     confirm_restart: bool,
+    /// The open file dialog, and the driver of the row it was opened from (None: the button of the list).
+    choosing: Option<(Option<String>, Chooser)>,
     /// When the GPU desktop that is starting was last looked at.
     looked: u32,
 }
@@ -92,6 +100,11 @@ fn row(r: drivers::Row) -> Row {
         }
         Graphics { id, kind, package } => (State::Available, package.id, kind, id, String::new(), none),
         Starting { id, kind } => (State::Starting, String::new(), kind, id, String::new(), none),
+        Firmware { id, kind, driver, file } => {
+            let why = format!("Needs {file}. Download it, then add it here.");
+            (State::Firmware, driver, kind, id, why, none)
+        }
+        Added { id, kind } => (State::Restart, String::new(), kind, id, String::new(), none),
     };
     Row { state, name, title, id, why, source }
 }
@@ -103,7 +116,7 @@ impl Drivers {
     }
 
     fn busy(&self) -> bool {
-        self.list.is_some() || self.removing.is_some() || self.install.is_some()
+        self.list.is_some() || self.removing.is_some() || self.install.is_some() || self.choosing.is_some() || self.adding.is_some()
     }
 
     fn follow(&mut self, ui: &mut Ui) {
@@ -154,13 +167,48 @@ impl Drivers {
             State::Unknown => self.asked = false,
             State::Restart => self.confirm_restart = true,
             State::Failed => self.removing = Task::start(move |_| drivers::remove(&name)).map(|task| (title, task)),
-            State::Unsupported | State::Starting => {}
+            State::Unsupported | State::Starting | State::Firmware => {}     // Firmware: choose(), it needs the window
         }
+    }
+
+    fn choose(&mut self, ui: &mut Ui, driver: Option<String>) {
+        match chooser::choose_open(ui, Filter::All, "") {
+            Ok(chooser) => self.choosing = Some((driver, chooser)),
+            Err(_) => failed(ui, "add", "the file", "the file dialog did not open"),
+        }
+    }
+
+    /// Takes the dialog's answer and installs what was picked, in a thread as the other installs: a driver module
+    /// by its ending, anything else as firmware a driver asked for.
+    fn follow_chooser(&mut self, ui: &mut Ui) {
+        if let Some(result) = self.adding.as_mut().and_then(|(_, task)| task.take()) {
+            let Some((title, _)) = self.adding.take() else { return };
+            match result {
+                Ok(driver) => self.local.push(driver),
+                Err(why) => failed(ui, "install", &title, &why),
+            }
+            self.asked = false;
+        }
+        let Some(answer) = self.choosing.as_mut().and_then(|(_, c)| c.poll(ui)) else { return };
+        let Some((driver, _)) = self.choosing.take() else { return };
+        let Answer::Chosen(choice) = answer else { return };
+        let path = String::from(choice.path());
+        let title = String::from(path.rsplit('/').next().unwrap_or(""));
+        if title.ends_with(".kmod") {
+            self.adding = Task::start(move |_| drivers::install_file(&path)).map(|task| (title, task));
+            return;
+        }
+        let task = Task::start(move |_| {
+            let name = firmware::name_for(driver.as_deref(), &path)?;
+            firmware::install(&path, &name)
+        });
+        self.install = task.map(|task| Install { title, task });
     }
 
     /// One frame of the tab, from `top` of the window's content to the status bar.
     pub fn frame(&mut self, ui: &mut Ui, top: i32) {
         self.follow(ui);
+        self.follow_chooser(ui);
         let running = self.follow_install(ui);
         let starting = self.rows.iter().any(|r| r.state == State::Starting);
         if starting && !self.busy() && meokit::sys::now_ms().wrapping_sub(self.looked) >= STARTING_MS {
@@ -169,7 +217,8 @@ impl Drivers {
         }
         if !self.asked && !self.busy() {
             self.asked = true;
-            self.list = Task::start(|_| drivers::rows());
+            let local = self.local.clone();
+            self.list = Task::start(move |_| drivers::rows_with(&local));
             if self.list.is_none() {
                 (self.error, self.answered) = (String::from("Out of memory"), true);
             }
@@ -202,7 +251,12 @@ impl Drivers {
         let first = ui.scroll_rows(area, ROW_H, self.rows.len());
         let enabled = !self.busy() && !self.confirm_restart;
         let mut pressed = None;
-        ui.spacer(area.y - top);
+        let mut add = false;
+        ui.row_h(HEAD_H, |ui| {
+            ui.spacer(action_x - ROW_GAP);
+            add = ui.button_w("Add file", ACTION_W, false, enabled);
+        });
+        ui.spacer(area.y - top - HEAD_H);
         for (i, r) in self.rows.iter().enumerate().skip(first).take((area.h / ROW_H) as usize) {
             let (text, color, action) = match r.state {
                 State::Available => ("Driver available", theme::green(), Some("Install")),
@@ -211,6 +265,7 @@ impl Drivers {
                 State::Restart => ("Restart to finish", theme::yellow(), Some("Restart")),
                 State::Failed => ("Did not start", theme::red(), Some("Remove")),
                 State::Starting => ("Starting", theme::yellow(), None),
+                State::Firmware => ("Needs firmware", theme::yellow(), Some("Add file")),
             };
             ui.row_h(ROW_H, |ui| {
                 let y = ui.place(0, ROW_H).y + ROW_H / 2;
@@ -228,7 +283,16 @@ impl Drivers {
             });
         }
         if let Some(i) = pressed {
-            self.press(i);
+            if self.rows[i].state == State::Firmware {
+                let driver = self.rows[i].name.clone();
+                self.choose(ui, Some(driver));
+            } else {
+                self.press(i);
+            }
+            ui.request_frame();
+        }
+        if add {
+            self.choose(ui, None);
             ui.request_frame();
         }
         // the first reason is enough: a list that cannot be had has the same one for every device
@@ -238,6 +302,7 @@ impl Drivers {
             Some((title, _, 0)) => format!("Installing {title}..."),
             _ if self.list.is_some() => String::from("Checking..."),
             _ if !self.error.is_empty() => self.error.clone(),
+            _ if self.rows.iter().any(|r| r.state == State::Unknown) => format!("{why}. Add a file from a USB stick."),
             _ if !why.is_empty() => String::from(why),
             _ if !from.is_empty() => format!("A driver is from {from}. Not checked by MeoOS."),
             _ if self.answered && self.rows.is_empty() => String::from("Every device has a driver"),

@@ -19,6 +19,7 @@
 #include "monocypher.h"     /* crypto_wipe() */
 #include "disks.h"          /* disk_consent_words() */
 #include "handoff_server.h"
+#include "firmware.h"
 #include <string.h>
 
 #define GRANTS      4
@@ -117,6 +118,15 @@ static bool update_target(const char *t)
 /* A driver module: the form of a system app's update, always with a version and a name */
 static bool driver_target(const char *t) { return strlen(t) > 71 && update_target(t); }
 
+/* Firmware: the digest of the file, then the name it is kept under (include/session.h) */
+static bool firmware_target(const char *t)
+{
+    char digest[72];
+    if (strlen(t) < 73 || t[71] != ' ') return false;
+    strlcpy(digest, t, sizeof(digest));
+    return image_digest(digest) && firmware_name_ok(t + 72);
+}
+
 static bool fill_grant(struct grant *g, const char *action, const char *target)
 {
     struct task *me = caller_app();
@@ -126,6 +136,7 @@ static bool fill_grant(struct grant *g, const char *action, const char *target)
     if (of_repository(action) || of_package(action) ? !repo_target(target) :
         !strcmp(action, SESSION_ADMIN_UPDATE_INSTALL) ? !update_target(target) :
         !strcmp(action, "driver-install") ? !driver_target(target) :
+        !strcmp(action, "firmware-install") ? !firmware_target(target) :
         !strcmp(action, "driver-remove") ? !kmod_name_ok(target) : strlen(target) >= USER_NAME_MAX) return false;
     memset(g, 0, sizeof(*g));
     g->task = me->id;
@@ -258,6 +269,7 @@ static bool describe(const char *action, const char *target)
         { "pkg-remove",     "Remove %s?",               "Remove" },
         { "driver-install", "Install driver %s?",       "Install" },
         { "driver-remove",  "Remove driver %s?",        "Remove" },
+        { "firmware-install", "Install firmware %s?",   "Install" },
         { SESSION_ADMIN_DEVELOPER, "Developer tools for %s?", "Turn On" },
     };
     char digits[13];
@@ -305,6 +317,15 @@ static bool describe(const char *action, const char *target)
         /* no sandbox holds a driver: said where nobody at MeoOS has looked at it */
         strlcpy(dlg.detail[1], address ? "It gets full control of the computer." : "It is used after a restart.",
                 sizeof(dlg.detail[1]));
+    } else if (!strcmp(action, "firmware-install")) {   /* fill_grant() has checked the form */
+        target += 72;
+        const char *device = firmware_wanted(target);
+        if (!device) return false;
+        /* the file's own name asks the question: the folder is the vendor's, and the line is short */
+        for (const char *p = target; *p; p++) if (*p == '/') target = p + 1;
+        if (strlen(target) + sizeof("Install firmware ?") > sizeof(dlg.question)) return false;     /* never cut */
+        ksnprintf(dlg.detail[0], sizeof(dlg.detail[0]), "For: %s. Not checked by MeoOS.", device);
+        strlcpy(dlg.detail[1], "It is used after a restart.", sizeof(dlg.detail[1]));
     } else if (of_package(action)) {    /* fill_grant() has checked the form */
         target += 72;
         if (strlen(target) >= PKG_ID_MAX) return false;         /* never cut to fit */

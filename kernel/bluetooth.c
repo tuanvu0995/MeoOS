@@ -17,13 +17,15 @@
 #include "bt_bcm.h"
 #include "bt.h"
 #include "bt_service.h"
+#include "firmware.h"
 #include <string.h>
 
 #define QUEUE_LEN   16
 #define PACKET_MAX  (4 + 1021)
 #define FW_MAX      (256 * 1024)
-#define FW_DIR      "/data/firmware/brcm"
-#define FW_OLD      "/data/firmware/bluetooth/%04x-%04x.hcd"
+#define FW_DIR      FIRMWARE_DIR "/brcm"
+#define FW_OLD      "bluetooth/%04x-%04x.hcd"          /* below FIRMWARE_DIR, as FW_NAME is */
+#define FW_NAME     "brcm/BCM-%04x-%04x.hcd"
 #define DATA_WAIT_MS 30000              /* for the file system, at boot */
 #define FOUND_MAX   16
 #define SAVED_DIR   "/data/system"
@@ -324,24 +326,30 @@ static void event(void *arg, const struct bt_event *e)
 }
 
 /* ---- the task ---- */
-/* The vendor's patch for this adapter, if the user put one on the data partition: in FW_DIR as Linux names it
+/* The vendor's patch for this adapter, if the user installed one (docs/firmware.md): in FW_DIR as Linux names it
  * (bt_bcm_fw_file), else FW_OLD. The setup state is zeroed here for every open. */
 static void load_firmware(struct hci_transport *t)
 {
     struct bt_bcm *bcm = t->vendor_data;
     if (!bcm) return;
     *bcm = (struct bt_bcm){ 0 };
-    char path[VNAME_MAX + 32];
+    char name[VNAME_MAX + 16];
     struct vdirent de;
     int best = 0, dir = vfs_opendir(FW_DIR);
     while (dir >= 0 && vfs_readdir(dir, &de) == 1) {
         int how = de.type == VT_FILE ? bt_bcm_fw_file(de.name, t->vendor, t->product) : 0;
-        if (how > best) { best = how; ksnprintf(path, sizeof(path), FW_DIR "/%s", de.name); }
+        if (how > best) { best = how; ksnprintf(name, sizeof(name), "brcm/%s", de.name); }
     }
     if (dir >= 0) vfs_close(dir);
-    if (!best) ksnprintf(path, sizeof(path), FW_OLD, t->vendor, t->product);
+    if (!best) {
+        struct vstat st;
+        ksnprintf(name, sizeof(name), FIRMWARE_DIR "/" FW_OLD, t->vendor, t->product);
+        /* the name that is asked of the user is Linux's, unless the older one is there */
+        ksnprintf(name, sizeof(name), vfs_stat(name, &st) ? FW_NAME : FW_OLD, t->vendor, t->product);
+    }
+    struct firmware_request want = { "usb_bt", "Bluetooth", name, false };
     size_t got;
-    int r = vfs_load(path, FW_MAX, heap_caller(), &firmware, &got);
+    int r = firmware_load(&want, FW_MAX, heap_caller(), &firmware, &got);
     if (r == VE_NOENT || r == VE_INVAL) {
         kprintf("[bt] %04x:%04x: no patch in " FW_DIR " (<chip>-%04x-%04x.hcd): the adapter runs what is in its ROM\n",
                 t->vendor, t->product, t->vendor, t->product);
@@ -350,7 +358,7 @@ static void load_firmware(struct hci_transport *t)
     if (r) return;
     bcm->fw = firmware;
     bcm->len = got;
-    kprintf("[bt] loading %s\n", path);
+    kprintf("[bt] loading " FIRMWARE_DIR "/%s\n", name);
 }
 
 static void close_host(void)

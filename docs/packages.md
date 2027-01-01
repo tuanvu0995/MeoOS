@@ -19,6 +19,7 @@ From the repositories that were added ([repositories.md](repositories.md)):
     pkg install <id> [<repository>]             # download, then install as above
     pkg repo [add <address> | remove <name>]    # the repositories
     pkg driver [install <name> | remove <name>] # drivers for devices ([missing-drivers.md](missing-drivers.md))
+    pkg firmware [install <file> [<name>] | remove <name>]  # files drivers need ([firmware.md](firmware.md))
 
 Everyone may use `list`, `info`, `verify`, `keys`, `search` and `repo`. Root installs and removes; on a terminal
 somebody else may too, after typing an administrator's name and password, which approve exactly that file or that

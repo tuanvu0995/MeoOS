@@ -176,7 +176,8 @@ Broadcom BCM43602, `14e4:43ba`: 802.11ac 3x3, 2.4 and 5 GHz, FullMAC, on PCIe; t
 `bwfm_msg.c`) was written from OpenBSD's bwfm(4), ISC licence ([third-party-notes.md](third-party-notes.md)).
 It is a [module](driver-modules.md): `bwfm.kmod` is loaded only on a machine with that PCI device.
 
-* **Firmware.** `brcmfmac43602-pcie.bin` (linux-firmware) is not in the repository and not in the image. The
+* **Firmware.** `brcmfmac43602-pcie.bin` (linux-firmware) is not in the repository and not in the image; the user
+  adds it in Software, Drivers ([firmware.md](firmware.md)). The
   driver reads `/data/firmware/brcm/brcmfmac43602-pcie.bin` (at most 1 MiB) and, when it is there,
   `/data/firmware/brcm/brcmfmac43602-pcie.txt` (the board's NVRAM text, optional). Without the firmware it logs
   `[bwfm] firmware /data/firmware/brcm/brcmfmac43602-pcie.bin not found: the Wi-Fi chip is left alone` and

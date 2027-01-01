@@ -224,22 +224,28 @@ for MeoOS's: its name and its signers cannot be the vendor's.
 - Every text from the list is printable ASCII with a fixed length limit.
 - No new key of the vendor. A release key is handled by its owner only.
 
-## Installing from a USB stick
+## Installing from a file
 
-1. On another computer, copy the driver (`<name>.kmod`, signed by MeoOS and built for this system's module
-   interface) to a FAT32 stick.
-2. Plug it in and click its row in Files. It appears as `/volumes/<label>`
-   ([filesystem.md](filesystem.md#fat32-volumes)).
-3. In Terminal, as root (`su`): `module install "/volumes/<label>/<name>.kmod"`.
-4. Restart.
+For a machine that cannot download, for example one whose network card has no driver. The file is `<name>.kmod`,
+signed by MeoOS and built for this system's module interface, copied from another computer to a FAT32 USB stick (it
+appears as `/volumes/<label>` after a click in Files, [filesystem.md](filesystem.md#fat32-volumes)) or downloaded.
+
+In Software, Drivers, press **Add file** at the top and double-click the file. The administrator's password is asked
+for ("Install driver %s?", bound to the SHA-256, the version and the name), then the device says Restart to finish.
+Only a `.kmod` is taken there; another file is treated as [firmware](firmware.md). The kernel's checks are the same as
+for a download: `C3_driver_install` with no repository, so only the vendor's signature passes.
+
+## Installing from a terminal
+
+As root (`su`): `module install "/volumes/<label>/<name>.kmod"`, then restart.
 
 The kernel checks the file as it checks a downloaded one: a file that is not signed with the key of the system, or
 was built for another kernel, is refused.
 
 ## Limits
 
-- **No network, no download.** For a missing network driver the page can only say "Cannot check". The way out is
-  [installing from a USB stick](#installing-from-a-usb-stick), which Software does not offer yet.
+- **No network, no download.** For a missing network driver the page says "Cannot check" and to add a file from a USB
+  stick: [installing from a file](#installing-from-a-file). Only a driver signed by MeoOS can be added that way.
 - **A system update can change the interface.** An installed driver built for the old one is then not loaded. The
   image's own module is used if there is one; otherwise the device counts as one without a driver, and Software offers
   the version for the new interface. If that is the network card, it cannot be downloaded: see the point above.
