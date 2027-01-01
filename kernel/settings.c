@@ -8,6 +8,7 @@
 #include "hal.h"
 #include "pointer.h"
 #include "audio.h"
+#include "cpupower.h"
 
 #define MAX_SET 64
 #define SCONF "/etc/settings.conf"
@@ -35,6 +36,7 @@ static const struct def defs[] = {
     { "input.method",         S_STR,  0, 0, 0,  "en" },       /* id of the active input method (include/inputmethod.h) */
     { "trash.autoclean",      S_BOOL, 1, 0, 1,  NULL },       /* remove items from the Trash after 30 days (docs/trash.md) */
     { "keyboard.leader_alt",  S_BOOL, 0, 0, 1,  NULL },       /* Alt is the Leader key, the logo key is Alt */
+    { "cpu.idle",             S_STR,  0, 0, 0,  "auto" },     /* auto, deep or light: how idle cores wait (docs/cpu-power.md) */
     /* Mouse (include/pointer.h, docs/pointer.md): applied by the display server */
     { PTR_KEY_SPEED,          S_INT,  PTR_SPEED_DEF,  PTR_MOVE_MIN,   PTR_SPEED_MAX,  NULL },   /* percent, relative pointers only */
     { PTR_KEY_ACCEL,          S_BOOL, PTR_ACCEL_DEF, 0, 1,  NULL },
@@ -115,6 +117,7 @@ static void apply_side_effects(const char *key)
             time_zone_reload();
         }
     }
+    if (!strcmp(key, "cpu.idle")) cpu_idle_setting();
 }
 
 /* The file belongs to root and nobody else may read it (mode 0600): it is the registry of every app's and
@@ -168,6 +171,7 @@ static void load(void)
         }
     }
     rmutex_unlock(&lock);
+    cpu_idle_setting();                 /* the first point at which the setting can be known */
 }
 
 /* Write the table to SCONF. One save at a time (save_lock): the text buffer is shared, and settings_flush()

@@ -7,6 +7,7 @@
 #include "proc.h"
 #include "signal.h"
 #include "reliab.h"
+#include "cpupower.h"
 #include "service.h"
 #include "vfs.h"
 #include "netapi.h"
@@ -797,7 +798,7 @@ void task_yield(void) { arch_yield(); }
 void sched_idle(void)
 {
     if (this_cpu()->resched) task_yield();
-    else arch_idle();
+    else cpu_idle();
 }
 
 void task_sleep_until(uint64_t until_us)

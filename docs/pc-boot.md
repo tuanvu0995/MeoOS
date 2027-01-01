@@ -239,18 +239,61 @@ the key, no password offered, the same host key after a restart.
 
 ## Processor clock
 
-The firmware leaves a PC's cores at their base clock (the i5-11400 tried: 2.6 GHz of up to 4.4). Where CPUID
-reports hardware-managed performance states (leaf 6, EAX bit 7), each core turns them on (`IA32_PM_ENABLE`) and
-asks in `IA32_HWP_REQUEST` for the whole range `IA32_HWP_CAPABILITIES` reports, with no desired level and, where
-supported, a balanced energy preference (`soc/qemu-pc/hwp.c`, `tests/host/hwp_test.c`). The processor then sets
-clock and voltage itself and lowers them when idle or hot. **Nothing else is written**: no voltage, turbo ratio,
-power limit or overclocking register, and nothing at all if `IA32_MISC_ENABLE` says the firmware switched turbo
-off. A processor without HWP is left as it is. HWP stays on until the processor is reset, so a kernel started by
-another kernel finds it on.
+The firmware leaves a PC's cores at their base clock (the i5-11400 tried: 2.6 GHz of up to 4.4). The shared front
+for clock, idle and energy is in [cpu-power.md](cpu-power.md); this is what the PC offers it
+(`soc/qemu-pc/cpuclock.c`, in order of preference):
 
-The log says per core what was offered, what was asked and what the core runs at, the thermal status
-(`IA32_THERM_STATUS`, read only), and after boot the range of clocks with every core busy. QEMU reports none of
-this, and nothing is done there.
+| Kind | Backend | Chosen when (CPUID) | Code |
+|---|---|---|---|
+| clock | Intel HWP | leaf 6 EAX bit 7 (Skylake and later) | `cpuclock_hwp.c`, `hwp.c` |
+| clock | Intel Enhanced SpeedStep | no HWP, leaf 1 ECX bit 7, Intel family 6 (Broadwell and older) | `cpuclock_eist.c`, `pstate.c` |
+| deep idle | Intel MWAIT | MONITOR/MWAIT with leaf 5 sub-state counts, Intel | `cpuidle_mwait.c`, `cstate.c` |
+| energy | Intel RAPL | Intel family 6 from Sandy Bridge (model `0x2A`) on, not under a hypervisor | `rapl.c`, `cstate.c` |
+
+These are small files linked into the kernel, not modules: the module loader runs after the disk is mounted and
+matches PCI, virtio and USB devices ([driver-modules.md](driver-modules.md)), while the clock is set by every core
+as it starts and is driven from the timer interrupt. Only the chosen backend of each kind is set up.
+
+**HWP.** Each core turns it on (`IA32_PM_ENABLE`) and asks in `IA32_HWP_REQUEST` for the whole range
+`IA32_HWP_CAPABILITIES` reports, with no desired level and, where supported, a balanced energy preference
+(`tests/host/hwp_test.c`). The processor then sets clock and voltage itself and lowers them when idle or hot. Nothing
+is written if `IA32_MISC_ENABLE` says the firmware switched turbo off. HWP stays on until the processor is reset, so
+a kernel started by another kernel finds it on. The front does not govern it.
+
+**Enhanced SpeedStep.** Levels are ratios (times the 100 MHz bus clock), set per core by the front's governor:
+
+- `IA32_MISC_ENABLE` bit 16 is set if it is clear; if the firmware locked it clear (bit 20), the core is left
+  alone and the log says so.
+- The range is read from `MSR_PLATFORM_INFO` (lowest: bits 47:40, base: bits 15:8). The highest ratio is the
+  one-core turbo ratio of `MSR_TURBO_RATIO_LIMIT` (bits 7:0, read only) where CPUID leaf 6 reports turbo and
+  `IA32_MISC_ENABLE` bit 38 does not switch it off; else the base. Ratios that make no sense: nothing is written
+  (`eist_range()`, `tests/host/pstate_test.c`).
+- At start the core asks for the highest ratio, then the governor's level by load. A ratio goes to bits 15:8 of
+  `IA32_PERF_CTL`; its other bits are kept.
+
+**Deep idle.** An idle core runs `monitor`/`mwait` with the hint of the deepest C-state CPUID leaf 5 reports
+sub-states for (EAX bits 7:4 the C-state less one, bits 3:0 its deepest sub-state; Intel SDM vol. 2, MWAIT), and
+ECX bit 0 where leaf 5 offers it, so an interrupt always ends the wait (`mwait_hint()`, `tests/host/cstate_test.c`).
+Below C1 the local APIC timer stops unless leaf 6 EAX bit 2 (ARAT) is set, and the TSC unless leaf 0x80000007 EDX
+bit 8 (invariant TSC) is: the other cores' tick and sleep timer are the APIC timer and the kernel's clock is the
+TSC, so without both the hint stays in C1 (its deepest sub-state, C1E where there is one). The package C-states
+follow from the cores' and the firmware's package C-state limit, which is not changed. Under `cpu.idle auto` it is
+used on processors without HWP (Broadwell and older) and not yet on those with HWP, until it has been measured on
+the i5-11400; `settings set cpu.idle deep` turns it on there. QEMU's emulation reports no sub-states, so idle stays
+`hlt` there.
+
+**Energy.** `MSR_RAPL_POWER_UNIT` (`0x606`, energy unit bits 12:8) and the 32-bit `MSR_PKG_ENERGY_STATUS`
+(`0x611`) are only read; `/proc/power` shows the total ([cpu-power.md](cpu-power.md#package-energy)). Intel has no
+CPUID bit for RAPL and a missing MSR faults, hence the model check.
+
+**Nothing else is written**: no voltage, turbo ratio limit, power limit, C-state limit or overclocking register.
+
+The log says what was chosen: `[cpu] clock: Intel Enhanced SpeedStep; deep idle: Intel MWAIT MWAIT hint 0x60;
+package energy: Intel RAPL`, per core `[cpu] core 0: Intel Enhanced SpeedStep, levels 5 to 27, highest 31, by load
+every 20 ms` (for HWP what was offered and asked), `[cpu] idle: ... (cpu.idle auto)`, then what each core runs at
+and its thermal status (`IA32_THERM_STATUS`, read only), and after boot the range of clocks with every core busy.
+QEMU's emulation (also `QEMU_CPU=Broadwell`) reports none of them: `[cpu] clock: none, as the firmware left it;
+deep idle: none, plain wait; package energy: not readable`.
 
 ## Power off and restart
 

@@ -9,6 +9,7 @@
 #include "schedstat.h"
 #include "driver.h"
 #include "pagecache.h"
+#include "cpupower.h"
 #ifdef CONFIG_AUDIO
 #include "audio.h"
 #endif
@@ -167,7 +168,7 @@ static const struct { const char *name; int (*gen)(char *b, int max); int size; 
 #ifdef CONFIG_LOCKSTAT
     { "lockstat", lockstat_proc, LOCKSTAT_PROC_SIZE },
 #endif
-    { "mounts", gen_mounts },
+    { "mounts", gen_mounts }, { "power", cpu_power_text },
     { "procs", proc_gen_procs, 160 + MAX_TASKS * (176 + VPATH_MAX) },
     { "reset", reliab_proc_reset }, { "schedlat", schedlat_proc, SCHEDLAT_PROC_SIZE },
     { "services", init_proc_services, SVC_PROC_SIZE }, { "syslog", reliab_proc_syslog },

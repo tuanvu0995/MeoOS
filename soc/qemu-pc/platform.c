@@ -13,6 +13,7 @@
 #include "usb/usb.h"
 #include "display.h"
 #include "diskdrv.h"
+#include "cpupower.h"
 
 const char platform_name[] = "QEMU PC";
 
@@ -232,9 +233,10 @@ void platform_irq(unsigned irq)
         lapic_eoi();
         sched_tick();
         syspage_tick();         /* any core that ticks: the boot core may be asleep */
+        cpu_power_tick();
         return;
     }
-    if (irq == IRQ_TIMER) { sched_tick(); syspage_tick(); }
+    if (irq == IRQ_TIMER) { sched_tick(); syspage_tick(); cpu_power_tick(); }
     else if (irq == IRQ_COM1) uart_isr();
     else for (int i = 0; i < nshared; i++) if (shared[i].irq == irq) shared[i].handler(shared[i].arg);
     if (irq >= 8) outb(PIC2, 0x20);
