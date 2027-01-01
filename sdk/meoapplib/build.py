@@ -22,14 +22,19 @@ def _run(args, cwd, environment, what, fix):
         raise MeoError("build-failed", "%s failed (exit code %d); the compiler output is above" % (what, r.returncode), fix)
 
 
-def ensure_os(force=False):
-    """Build the OS image, the C library for apps and the system apps if they are missing. Returns the build dir."""
+def ensure_os(force=False, image=False):
+    """Build what is needed from the OS if it is missing, and return the build dir. `image` asks for the whole OS,
+    which `run` starts. Without it the default processor still builds all of it; any other builds the C
+    library for apps alone."""
     b = env.build_dir()
-    if force or not (os.path.isfile(os.path.join(b, "c3os.elf")) and os.path.isfile(os.path.join(b, "user", "libc3.a"))):
-        env.need(env.CROSS_GCC, "brew install aarch64-elf-gcc")
+    whole = image or env.ARCH == env.DEFAULT_ARCH
+    libc = os.path.join(b, "user", "libc3.a")
+    if force or not (os.path.isfile(libc) and (not whole or os.path.isfile(os.path.join(b, env.IMAGE)))):
+        env.need(env.CROSS_GCC, "brew install " + env.CROSS_GCC)
         env.need("make", "xcode-select --install")
         print("%s: building %s into %s (once; a few minutes)" % (TOOL, PRODUCT, b), file=sys.stderr)
-        _run(["make", "SOC=" + env.SOC, "BUILD=" + b, "-j%d" % max(1, (os.cpu_count() or 2) * 7 // 10)], env.ROOT, env.tool_env(),
+        _run(["make", "SOC=" + env.SOC, "BUILD=" + b, "-j%d" % max(1, (os.cpu_count() or 2) * 7 // 10),
+              *([] if whole else [libc])], env.ROOT, env.tool_env(),
              "building " + PRODUCT, "%s doctor   (then read the first error above)" % TOOL)
     return b
 
@@ -79,14 +84,14 @@ def rust_flags(build):
     return " ".join(["-C link-arg=" + a for a in link_args] + [env.USER_RUSTFLAGS, "-C strip=symbols"])
 
 
-def build_app(app_dir, rebuild_os=False):
+def build_app(app_dir, rebuild_os=False, image=False):
     """Build the app in `app_dir`. Returns its manifest facts and the path of the program."""
     conf = read_manifest(app_dir)
     cargo = env.cargo()
     if not cargo:
         raise MeoError("missing-tool", "cargo is not installed", "install rustup from https://rustup.rs, then: rustup target add " + env.RUST_TARGET,
                        EXIT_ENVIRONMENT)
-    build = ensure_os(rebuild_os)
+    build = ensure_os(rebuild_os, image)
     link_sdk(conf["dir"])
     environment = env.tool_env()
     environment["RUSTFLAGS"] = rust_flags(build)
@@ -100,4 +105,5 @@ def build_app(app_dir, rebuild_os=False):
         raise MeoError("build-failed", "the build produced no program named %s in %s" % (conf["id"], out_dir),
                        "the package name in Cargo.toml must be the id in package.conf (%s), and the app must use %s::app!" % (conf["id"], CRATE))
     return {"id": conf["id"], "name": conf["name"], "version": conf["version"], "dir": conf["dir"], "elf": elf,
+            "arch": env.ARCH,
             "size": os.path.getsize(elf), "permissions": [w.strip() for w in conf.get("permissions", "").split(",") if w.strip()]}
