@@ -56,7 +56,9 @@ Any AI agent implementing a stage from this document **must** obey all rules bel
    - Every PCI driver must register a `pci_set_stop(d, stop)` hook (`no sleeping, no lock`) so `poweroff`, `reboot`
      and `kexec` quiesce DMA cleanly.
 4. **Licences & firmware blobs ([AGENTS.md](../AGENTS.md) rule 3):**
-   - **Never copy GPL-only code** (no Linux `drivers/net/wireless/broadcom/` GPL files, no Linux `sound/pci/hda/patch_cirrus.c`, no GPL `applespi.c`).
+   - **Never copy GPL-only code** (no Linux `drivers/net/wireless/broadcom/` GPL files, no GPL `applespi.c`).
+     Linux `sound/pci/hda/patch_cirrus.c` is GPL-2.0-or-later: none of its code is copied either, only the CS4208's
+     register values are restated in `drivers/hda_out.c` ([NOTICE.md](../NOTICE.md)).
    - **Broadcom `BCM43602` (`bwfm`):** write from **OpenBSD `sys/dev/pci/if_bwfm_pci.c`, `sys/dev/ic/bwfm.c`,
      `bwfmreg.h`, `bwfmvar.h`** (**ISC licence**, compatible with AGPL-3.0-or-later). Record the ISC copyright and file
      names in `NOTICE.md` and `docs/third-party-notes.md` in the same commit.
