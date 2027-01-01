@@ -53,7 +53,11 @@ struct sync_file {
 
 static const char sync_key;             /* what every waiter watches */
 
-void gpu_sync_signalled(void) { poll_notify(&sync_key); }
+void gpu_sync_signalled(void)
+{
+    poll_notify(&sync_key);
+    gpu_queue_wake();
+}
 
 /* ---- sleeping ---- */
 
@@ -485,6 +489,8 @@ static bool deps_done(void *arg)
         if (!fence->deps[i]->signalled) return false;
     return true;
 }
+
+bool gpu_fence_deps_done(const struct gpu_fence *x) { return deps_done((void *)x); }
 
 long gpu_fence_wait_deps(struct gpu_fence *fence)
 {

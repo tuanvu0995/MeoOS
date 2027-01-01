@@ -101,6 +101,12 @@ $(OUT)/gpu_desktop_test: gpu_desktop_test.c test.h $(ROOT)/include/gpu_desktop.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) gpu_desktop_test.c -o $@
 
+GPUQ_SRCS := gpu_queue_test.c $(ROOT)/proc/gpu_queue.c $(ROOT)/proc/gpu_sched.c
+$(OUT)/gpu_queue_test: $(GPUQ_SRCS) test.h $(wildcard stubs/gpuq/*.h) $(ROOT)/proc/gpu_core.h $(ROOT)/proc/gpu_sched.h \
+                       $(ROOT)/include/gpu.h
+	@mkdir -p $(OUT)
+	$(HOSTCC) -Istubs/gpuq $(HOSTCFLAGS) -I$(ROOT)/proc $(GPUQ_SRCS) -o $@
+
 $(OUT)/turns_test: turns_test.c test.h $(ROOT)/drivers/intel/turns.c $(ROOT)/drivers/intel/turns.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/drivers/intel turns_test.c $(ROOT)/drivers/intel/turns.c -o $@
@@ -110,7 +116,7 @@ $(OUT)/ggtt_check: ggtt_check.c $(EXECLISTS_SRCS) $(wildcard $(ROOT)/drivers/int
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/drivers/intel ggtt_check.c $(EXECLISTS_SRCS) -o $@
 
-GUARD_SRCS := render_guard_test.c $(ROOT)/drivers/intel/render_guard.c $(ROOT)/drivers/intel/turns.c $(ROOT)/drivers/intel/igd_guard.c
+GUARD_SRCS := render_guard_test.c $(ROOT)/drivers/intel/render_guard.c $(ROOT)/drivers/intel/igd_guard.c
 $(OUT)/render_guard_test: $(GUARD_SRCS) test.h stubs/glue/kernel.h $(wildcard $(ROOT)/drivers/intel/*.h) $(ROOT)/include/igd_guard.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) -Istubs/glue $(HOSTCFLAGS) -I$(ROOT)/drivers/intel -DIGD_GUARD=1 $(GUARD_SRCS) -o $@
@@ -444,7 +450,7 @@ $(OUT)/diskmount_test: diskmount_test.c test.h $(wildcard diskstub/*.h) $(ROOT)/
 	cp $(ROOT)/include/vfs.h $(OUT)/mountinc/vfs.h
 	$(HOSTCC) -Idiskstub -I$(OUT)/mountinc -Ishim/arch -I. $(HOSTCFLAGS) -DCONFIG_SENFS diskmount_test.c -o $@
 
-TESTS := dmar_test volname_test diskscan_test diskguard_test gpt_test rootdisk_test render_test ramrange_test bootpath_test gopmode_test cmos_time_test page_test splash_test display_test igd_test glue_test glue_test_full glue_test_nohook dump_test notify_test restrict_test devmark_test fullscreen_test rowspan_test pointer_accel_test helper_test privacy_test fsd_create_test fsync_dir_test usb_stall_test senfs_times_test utimens_test realpath_test sshd_keys_test firewall_test hwp_test usb_retry_test usb_ring_test hdmi_audio_test execlists_test render_guard_test render_guard_test_restart espfs_test fatread_test installwrite_test installkeep_test diskreport_test diskseen_test diskmount_test bt_crypto_test bt_test usb_bt_test wifi_test mt7601u_test cdc_ecm_test frameshown_test screencopy_test turns_test compose_gate_test compose_gate_root_test test_handoff fifo_test gpu_desktop_test kmod_test driver_match_test driver_missing_test fsd_wb_test writeback_test pstate_test cstate_test cpupolicy_test igd8_test igd_gen_test dump8_test bwfm_test
+TESTS := dmar_test volname_test diskscan_test diskguard_test gpt_test rootdisk_test render_test ramrange_test bootpath_test gopmode_test cmos_time_test page_test splash_test display_test igd_test glue_test glue_test_full glue_test_nohook dump_test notify_test restrict_test devmark_test fullscreen_test rowspan_test pointer_accel_test helper_test privacy_test fsd_create_test fsync_dir_test usb_stall_test senfs_times_test utimens_test realpath_test sshd_keys_test firewall_test hwp_test usb_retry_test usb_ring_test hdmi_audio_test execlists_test render_guard_test render_guard_test_restart espfs_test fatread_test installwrite_test installkeep_test diskreport_test diskseen_test diskmount_test bt_crypto_test bt_test usb_bt_test wifi_test mt7601u_test cdc_ecm_test frameshown_test screencopy_test turns_test gpu_queue_test compose_gate_test compose_gate_root_test test_handoff fifo_test gpu_desktop_test kmod_test driver_match_test driver_missing_test fsd_wb_test writeback_test pstate_test cstate_test cpupolicy_test igd8_test igd_gen_test dump8_test bwfm_test
 run: $(TESTS:%=$(OUT)/%) check-dump
 	for t in $(TESTS); do $(OUT)/$$t || exit 1; done
 

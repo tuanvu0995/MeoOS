@@ -66,7 +66,7 @@
 #define GPU_EXPORTS(X) \
     X(gpu_register) X(gpu_driver_is_lost) X(gpu_page_alloc) X(gpu_page_free) X(gpu_from_user) X(gpu_to_user) \
     X(gpu_file_composer) X(gpu_bo_add) X(gpu_bo_get) X(gpu_bo_put) X(gpu_bo_set_cache) \
-    X(gpu_fence_hold) X(gpu_fence_new) X(gpu_fence_publish) X(gpu_fence_signal) \
+    X(gpu_queue_busy) X(gpu_queue_drain) X(gpu_queue_push) X(gpu_fence_hold) X(gpu_fence_new) X(gpu_fence_publish) X(gpu_fence_signal) \
     X(gpu_fence_signals) X(gpu_fence_wait_deps) X(gpu_fence_waits_for) \
     X(display_native_register) X(display_native_is_lost) X(display_copy_rects) X(screen_alloc) \
     X(platform_boot_fb) X(mm_flush_dcache) \

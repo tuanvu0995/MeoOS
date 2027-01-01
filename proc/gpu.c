@@ -564,6 +564,7 @@ static bool retire(struct gpu_file *f)
         f->drained = true;
     }
     if (!f->shut && !g.lost) {
+        gpu_queue_cancel(f);            /* what has not run by now never does */
         g.driver->close(f->priv);
         f->shut = true;
     }

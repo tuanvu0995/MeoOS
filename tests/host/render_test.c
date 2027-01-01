@@ -193,6 +193,23 @@ long gpu_fence_wait_deps(struct gpu_fence *x) { note("d"); clock_us += cost_deps
 void gpu_fence_publish(struct gpu_fence *x, bool submitted) { note(submitted ? "P" : "p"); x->published = submitted; }
 void gpu_fence_signal(struct gpu_fence *x, bool ok) { note("S"); x->signals++; x->ok = ok; }
 
+/* The core's job queue (proc/gpu_queue.c, its own test): here a pushed job runs at once. 'q' in the calls: queued
+ * without a wait, 'W': the push waits for the start; queue_busy pretends that earlier jobs are still queued. */
+static int queue_busy, drained;
+bool gpu_queue_busy(const struct gpu_file *f) { return queue_busy; }
+void gpu_queue_drain(const struct gpu_file *f) { drained++; queue_busy = 0; }
+int gpu_queue_push(struct gpu_fence *fence, const struct gpu_job *job, bool wait)
+{
+    note(wait ? "W" : "q");
+    if (!wait) gpu_fence_publish(fence, true);
+    int err = job->ops->start(job->ctx, job->data, fence);
+    if (wait) gpu_fence_publish(fence, !err);
+    if (err) gpu_fence_signal(fence, false);
+    else if (job->ops->finish(job->ctx) && job->ops->done)
+        job->ops->done(job->ctx, job->data, job->composer, cost_deps, cost_submit, cost_run);
+    return wait ? err : 0;
+}
+
 /* The core's answer about the composer (proc/gpu.c in the kernel): asked once, with no lock of the driver's held */
 static bool composer_file;
 static unsigned composer_asked;
@@ -214,11 +231,12 @@ static int e_submit(void *ctx, const struct igd_job *j, struct gpu_fence *fence)
     job = *j;
     return engine_error;
 }
-static void e_finish(void *ctx)
+static bool e_finish(void *ctx)
 {
     CHECK(the_fence.published);                 /* or the core may free the fence under gpu_fence_publish() */
     clock_us += cost_run;
     finished++;
+    return true;
 }
 static bool e_busy(void *ctx, uint64_t pml4) { return engine_busy; }
 static void e_release(void *ctx, const void *file, uint32_t context)
@@ -230,7 +248,10 @@ static void e_release(void *ctx, const void *file, uint32_t context)
 static uint32_t e_resets(void *ctx, const void *file, uint32_t context) { return resets_seen; }
 static bool gpu_lost;
 static bool e_lost(void *ctx) { return gpu_lost; }
-static const struct igd_engine mock_engine = { NULL, e_submit, e_finish, e_busy, e_release, e_resets, NULL, e_lost };
+static int admitted;                            /* admit()'s answer */
+static int e_admit(void *ctx, struct igd_job *j) { return admitted; }
+static const struct igd_engine mock_engine = { .admit = e_admit, .submit = e_submit, .finish = e_finish,
+    .busy = e_busy, .release = e_release, .resets = e_resets, .lost = e_lost };
 
 /* ---- tests ---- */
 
@@ -739,7 +760,7 @@ static void test_execbuffer(void)
     eb.flags |= I915_EXEC_FENCE_ARRAY;
     eb.num_cliprects = 3;
     eb.cliprects_ptr = (uintptr_t)f;
-    CHECK(run() == 0 && !strcmp(calls, "nw5.0 w6.0 hs4.0 s6.0 dEP"));
+    CHECK(run() == 0 && !strcmp(calls, "nw5.0 w6.0 hs4.0 s6.0 qPE"));
     CHECK(the_fence.nheld == 3 && held[2] == 3 && !the_fence.signals);        /* the engine's to signal */
     CHECK(held_flags[0] == GPU_HOLD_WRITE && held_flags[1] == GPU_HOLD_ASYNC && !held_flags[2]);
     CHECK(job.batch == 0x300000 + 64 && job.engine_class == I915_ENGINE_CLASS_RENDER && job.context == 0);
@@ -763,21 +784,24 @@ static void test_execbuffer(void)
     eb_start(2);
     eb.flags |= I915_EXEC_USE_EXTENSIONS;
     eb.cliprects_ptr = (uintptr_t)&ext;
-    CHECK(run() == 0 && !strcmp(calls, "nw4.7 hs5.9 dEP"));
+    CHECK(run() == 0 && !strcmp(calls, "nw4.7 hs5.9 qPE"));
     ext.base.name = 1;                              CHECK(run() == -C3_EINVAL);
     ext.base.name = 0, ext.base.next_extension = (uintptr_t)&ext;
     CHECK(run() == -C3_EINVAL);
     ext.base.next_extension = 0, ext.values_ptr = 0;
-    CHECK(run() == 0 && !strcmp(calls, "nw4.0 hs5.0 dEP"));
+    CHECK(run() == 0 && !strcmp(calls, "nw4.0 hs5.0 qPE"));
 
     SECTION("execbuffer: a submission that fails never counts as done");
     eb_start(2);
-    engine_error = -C3_EIO;
-    CHECK(run() == -C3_EIO && !strcmp(calls, "nhdEpS") && !the_fence.ok);
+    engine_error = -C3_EIO;                     /* queued: EXECBUFFER2 has succeeded, the fence tells */
+    CHECK(run() == 0 && !strcmp(calls, "nhqPES") && !the_fence.ok);
+    admitted = 1;                               /* waited for: the program hears it, and nothing is published */
+    CHECK(run() == -C3_EIO && !strcmp(calls, "nhWEpS") && !the_fence.ok);
+    admitted = 0;
     engine_error = 0;
-    deps_error = -C3_EINTR;
-    CHECK(run() == -C3_EINTR && !strcmp(calls, "nhdpS") && !the_fence.ok);
-    deps_error = 0;
+    admitted = -C3_EPERM;                       /* refused before it is queued */
+    CHECK(run() == -C3_EPERM && !strcmp(calls, "nhpS") && !the_fence.ok);
+    admitted = 0;
     hold_error = -C3_ENOMEM;
     CHECK(run() == -C3_ENOMEM && !strcmp(calls, "nhpS") && !the_fence.ok);
     hold_error = 0;
@@ -807,6 +831,11 @@ static void test_execbuffer(void)
     engine_busy = 1;
     CHECK(run() == -C3_EBUSY);
     engine_busy = 0;
+    queue_busy = 1, drained = 0;                    /* jobs still queued: waited for, not refused */
+    CHECK(run() == 0 && drained == 1);
+    obj[0] = first;
+    CHECK(run() == 0);
+    obj[0].handle = 3;
     CHECK(run() == 0 && walk(job.pml4, 0x100000) == ppgtt_pte(m_phys(NULL, page_of(handles[2], 0)), PPGTT_WB));
     obj[0] = first, obj[0].offset = 0x900000;       /* a buffer that moves */
     CHECK(run() == 0);
@@ -896,9 +925,9 @@ static void test_times(void)
     eb_start(1);
     for (int i = 0; i < 4; i++) CHECK(run() == 0);
     CHECK(!told_count[0]);                      /* not yet 5 seconds */
-    engine_error = -C3_EIO;
+    engine_error = -C3_EIO, admitted = 1;
     CHECK(run() == -C3_EIO);                    /* never ran: not counted */
-    engine_error = 0;
+    engine_error = 0, admitted = 0;
     composer_file = true;
     CHECK(run() == 0);
     composer_file = false;

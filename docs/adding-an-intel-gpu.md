@@ -38,7 +38,7 @@ include HDMI sound unless built with `IGD_AUDIO=`.
 flowchart TD
     mesa["Mesa ANV + tools/anv/libdrm.c"] --> core["/dev/gpu0 core (proc/gpu*.c): any GPU"]
     core --> render["render.c, context.c, execbuf.c, query.c, ppgtt.c"]
-    render --> guard["render_guard.c, turns.c, igd_guard*.c: deadline, sharing"]
+    render --> guard["render_guard.c, turns.c, igd_guard*.c: deadline, memory per program"]
     guard --> engine["execlists.c, lrc.c"]
     engine --> tables["per chip: chip.c (figures), gt.c (i915's set-up)"]
     disp["igd.c, igd_c3os.c: the firmware's screen"] --> ggtt["ggtt.c: global GTT"]

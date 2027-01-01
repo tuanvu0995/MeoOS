@@ -10,8 +10,6 @@
 #include "igd_guard.h"
 #include "render_guard.h"
 #include "render.h"
-#include "turns.h"
-#include "hal.h"
 
 static struct igd_execlists *engines;
 static const struct igd_engine *real;
@@ -27,12 +25,6 @@ static bool normal;                             /* set by igd_render_guard_norma
  * waited for a mode switch gets the mode that the switch left. */
 static bool holding;
 static bool programs;                           /* programs without root may submit (igd_render_guard_programs()) */
-/* Whose turn it is, and who keeps hanging the engine */
-static struct igd_turns turns;
-static struct rmutex turns_lock = RMUTEX_INIT;
-static int place = -1;                          /* in the queue, of the operation under way */
-static uint32_t owner;
-static uint64_t began;
 static void (*guard_step)(void *ctx, const char *what);
 
 #define say(...)    kprintf("[igd-render] " __VA_ARGS__)
@@ -161,85 +153,45 @@ static void end(void)
     after();
 }
 
-/* 'lock' is taken in submit and given back in finish */
 static bool allowed_caller(bool composer)
 {
     return igd_guard_caller_is_root() || ((programs || composer) && normal);
 }
 
-static sem_t turn_given[TURNS_SLOTS];           /* by place in the queue: posted when somebody gives the turn back */
-
-/* A place in the queue, held until it is this program's turn. -1: the queue is full, the lock decides alone. A
- * task that faulted in the driver keeps its turn for ever: then nobody waits, and begin() refuses the work. */
-static int wait_turn(uint32_t key, bool composer)
-{
-    rmutex_lock(&turns_lock);
-    int at = turns_join(&turns, key, platform_time_us(), composer);
-    if (at >= 0) sem_init(&turn_given[at], 0);
-    bool mine = at < 0 || turns_start(&turns, at, platform_time_us());
-    rmutex_unlock(&turns_lock);
-    while (!mine && !gpu_driver_is_lost()) {
-        sem_wait_timeout(&turn_given[at], 1);   /* the limit: a lost driver and stale waiters announce nothing */
-        rmutex_lock(&turns_lock);
-        mine = turns_start(&turns, at, platform_time_us());
-        rmutex_unlock(&turns_lock);
-    }
-    return at;
-}
-
-static void give_turn(int at, uint64_t used_us)
-{
-    if (at < 0) return;
-    rmutex_lock(&turns_lock);
-    turns_end(&turns, at, used_us);
-    for (int i = 0; i < TURNS_SLOTS; i++)
-        if (turns.waiter[i].used) sem_post(&turn_given[i]);
-    rmutex_unlock(&turns_lock);
-}
-
-/* 'lock' is taken in submit and given back in finish */
-static int submit(void *ctx, const struct igd_job *job, struct gpu_fence *fence)
+/* Who asks can only be told here, in the caller's process; the answer travels with the job (job->program) */
+static int admit(void *ctx, struct igd_job *job)
 {
     if (!allowed_caller(job->composer)) {
         say("programs without root may not submit\n");
         return -C3_EPERM;
     }
-    rmutex_lock(&turns_lock);
-    bool refused = turns_refused(&turns, job->owner, platform_time_us());
-    rmutex_unlock(&turns_lock);
-    if (refused) return -C3_EIO;                /* it hung the engine too often: it waits a minute */
-    int at = wait_turn(job->owner, job->composer);
+    job->program = !igd_guard_caller_is_root();
+    int r = real->admit ? real->admit(real->ctx, job) : 0;
+    return r >= 0 && !normal ? 1 : r;           /* guarded mode: one at a time, as the program asks */
+}
+
+/* 'lock' is taken in submit and given back in finish */
+static int submit(void *ctx, const struct igd_job *job, struct gpu_fence *fence)
+{
     rmutex_lock(&lock);
     int err = -C3_EIO;
-    if (begin()) {
-        uint64_t start = platform_time_us();
+    /* guarded, or programs shut out, since the job was queued */
+    if (job->program && (!normal || (!programs && !job->composer))) err = -C3_EPERM;
+    else if (begin()) {
         err = real->submit(real->ctx, job, fence);
-        if (!err) {
-            place = at, owner = job->owner, began = start;
-            return 0;
-        }
+        if (!err) return 0;
         end();
     }
     rmutex_unlock(&lock);
-    give_turn(at, 0);
     return err;
 }
 
-static void finish(void *ctx)
+static bool finish(void *ctx)
 {
-    real->finish(real->ctx);
-    uint64_t now = platform_time_us(), used = now - began;
-    bool ran = engines->last_ok;
-    uint32_t who = owner;
-    int at = place;
+    bool ran = real->finish(real->ctx);
     end();
     rmutex_unlock(&lock);
-    if (!ran) {
-        rmutex_lock(&turns_lock);
-        turns_hung(&turns, who, now);
-        rmutex_unlock(&turns_lock);
-    }
-    give_turn(at, used);
+    return ran;
 }
 
 static bool busy(void *ctx, uint64_t pml4) { return real->busy(real->ctx, pml4); }
@@ -343,7 +295,7 @@ const struct igd_engine *igd_render_guard(struct igd_execlists *e, const struct 
 {
     engines = e;
     real = engine;
-    guarded = (struct igd_engine){ .ctx = e, .submit = submit, .finish = finish, .busy = busy, .release = release,
+    guarded = (struct igd_engine){ .ctx = e, .admit = admit, .submit = submit, .finish = finish, .busy = busy, .release = release,
                                    .resets = resets, .timestamp = timestamp, .lost = is_lost };
     return &guarded;
 }

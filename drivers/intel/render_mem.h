@@ -14,8 +14,8 @@ struct igd_submit_times {
     uint32_t jobs;
     uint64_t prepare_us;                                /* the lists of buffers and fences */
     uint64_t place_us;                                  /* the page tables */
-    uint64_t deps_us;                                   /* the wait for other jobs' fences */
-    uint64_t queue_us;                                  /* the wait for a turn and the locks, and the start */
+    uint64_t deps_us;                                   /* queued: for other jobs and their fences */
+    uint64_t queue_us;                                  /* giving it to the GPU */
     uint64_t run_us;                                    /* until the job was seen to be done */
     uint32_t longest_us;                                /* of one submission, all of it */
 };

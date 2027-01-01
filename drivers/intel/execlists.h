@@ -23,7 +23,6 @@ struct igd_hw {
     void (*sleep_ms)(void *ctx, uint32_t ms);
     bool (*dma_direct)(void *ctx);                      /* the GPU reaches memory at physical addresses (no VT-d) */
     bool (*powered)(void *ctx);                         /* the PCI function is in power state D0 */
-    bool (*root)(void *ctx);                            /* the task that submits is root's */
     void (*lock)(void *ctx);                            /* recursive; held from submit to finish */
     void (*unlock)(void *ctx);
     /* lock() without waiting: false, and nothing is held, if another task has it. Only used with idle_timer. */

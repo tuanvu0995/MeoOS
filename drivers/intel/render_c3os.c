@@ -91,7 +91,7 @@ static uint64_t mem_time_us(void *ctx) { return platform_time_us(); }
 
 static void mem_times(void *ctx, bool composer, const struct igd_submit_times *t)
 {
-    kprintf("[igd-render] %s: %u jobs, mean us: prepare %u, place %u, fences %u, queue %u, run %u; longest %u\n",
+    kprintf("[igd-render] %s: %u jobs, mean us: prepare %u, place %u, waiting %u, start %u, run %u; longest %u\n",
             composer ? "composer" : "programs", (unsigned)t->jobs, (unsigned)(t->prepare_us / t->jobs),
             (unsigned)(t->place_us / t->jobs), (unsigned)(t->deps_us / t->jobs), (unsigned)(t->queue_us / t->jobs),
             (unsigned)(t->run_us / t->jobs), (unsigned)t->longest_us);
@@ -118,7 +118,6 @@ static uint64_t ram_top(void)
 static uint32_t hw_rd(void *ctx, uint32_t reg) { return mmio_read32(mmio + reg); }
 static void hw_wr(void *ctx, uint32_t reg, uint32_t v) { mmio_write32(mmio + reg, v); }
 static uint64_t hw_time_us(void *ctx) { return platform_time_us(); }
-static bool hw_root(void *ctx) { return igd_guard_caller_is_root(); }
 static void hw_delay_us(void *ctx, uint32_t us) { platform_delay_us(us); }
 static void hw_sleep_ms(void *ctx, uint32_t ms) { task_sleep(ms); }
 
@@ -491,7 +490,7 @@ bool intel_render_init(void)
         .rd = hw_rd, .wr = hw_wr, .time_us = hw_time_us, .delay_us = hw_delay_us, .sleep_ms = hw_sleep_ms,
         .dma_direct = hw_dma_direct, .powered = hw_powered, .screen_range = hw_screen_range,
         .lock = hw_lock, .unlock = hw_unlock, .try_lock = hw_try_lock, .log = hw_log, .entry = hw_entry,
-        .step = hw_step, .root = hw_root,
+        .step = hw_step,
     };
     if (IGD_CLOCK) {
         ktimer_init();
