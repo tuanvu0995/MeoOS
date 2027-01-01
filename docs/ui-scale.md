@@ -250,7 +250,8 @@ What this costs:
    for any resize, for 500 ms at most; an app that hangs has not drawn into its new buffer, which still holds it).
 
 A window without `WIN_F_REAL_PIXELS` keeps a buffer at 100 %, which is stretched when it is drawn (bilinear, the
-composer's arithmetic, `winlayers_blend`). It hears nothing unless its logical size had to change.
+composer's arithmetic, `winlayers_blend`: each source row is stretched across once and kept for the rows below that
+need it, with the same pixels as the shader). It hears nothing unless its logical size had to change.
 
 ### The GPU desktop
 

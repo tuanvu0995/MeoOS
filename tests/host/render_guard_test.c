@@ -25,8 +25,25 @@ static bool driver_lost;                         /* the module faulted (proc/gpu
 static unsigned waits, lose_after;               /* looks at the queue, and the one at which another task faults */
 void task_sleep(uint32_t ms)
 {
-    if (ms == 1 && lose_after && ++waits >= lose_after) driver_lost = true;
     if (ms == IGD_LOST_CHECK_MS && ++naps >= leave_after) longjmp(left_task, 1);
+}
+static unsigned posts;                           /* wake-ups of who waits for the turn */
+static void (*while_waiting)(void);              /* what another task does meanwhile, once */
+void sem_init(sem_t *s, int count) { s->count = count; }
+void sem_post(sem_t *s) { s->count++; posts++; }
+bool sem_wait_timeout(sem_t *s, uint32_t ms)
+{
+    CHECK(ms == 1);                              /* a lost driver wakes nobody: the limit stays short */
+    waits++;
+    if (lose_after && waits >= lose_after) driver_lost = true;
+    if (while_waiting) {
+        void (*fn)(void) = while_waiting;
+        while_waiting = NULL;
+        fn();
+    }
+    if (!s->count) return false;
+    s->count--;
+    return true;
 }
 static void (*lost_fn)(void *);
 static unsigned lost_tasks, sync_tasks;
@@ -126,6 +143,9 @@ bool igd_execlists_has_image(struct igd_execlists *x, const void *file, uint32_t
 bool igd_execlists_lost(const struct igd_execlists *e) { return lost; }
 
 #define DID(s) (!strcmp(done, s))
+
+static const struct igd_engine *turn_holder;
+static void holder_finishes(void) { turn_holder->finish(turn_holder->ctx); }
 
 int main(void)
 {
@@ -323,6 +343,14 @@ int main(void)
     driver_lost = false, lose_after = 0;
     e.state = EL_IDLE;
     g->finish(g->ctx);
+
+    SECTION("who gives the turn back wakes who waits for it");
+    CHECK(g->submit(g->ctx, &job, NULL) == 0);
+    waits = 0, posts = 0, turn_holder = g, while_waiting = holder_finishes;
+    CHECK(g->submit(g->ctx, &job, NULL) == 0 && waits == 1 && posts == 1);
+    e.state = EL_IDLE;
+    g->finish(g->ctx);
+    CHECK(posts == 1);                              /* nobody waits any more */
 
     SECTION("a refused submission lets go at once");
     done[0] = 0, submit_error = -C3_ENODEV;

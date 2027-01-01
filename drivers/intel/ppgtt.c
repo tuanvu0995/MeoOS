@@ -32,6 +32,13 @@ static void set(struct ppgtt *vm, struct ppgtt_table *t, unsigned i, uint64_t va
     vm->mem->flush(vm->mem->ctx, &t->entry[i], sizeof(value));
 }
 
+/* How many of the n pages from va on have their entries in one page table */
+static uint32_t run_of(uint64_t va, uint32_t n)
+{
+    uint32_t room = PPGTT_ENTRIES - index_of(va, 0);
+    return n < room ? n : room;
+}
+
 static void fill(struct ppgtt *vm, uint64_t *entry, uint64_t value)
 {
     for (unsigned i = 0; i < PPGTT_ENTRIES; i++) entry[i] = value;
@@ -167,11 +174,15 @@ int ppgtt_bind(struct ppgtt *vm, uint64_t va, void *const *pages, uint32_t n, en
             return r;
         }
     }
-    for (uint32_t i = 0; i < n; i++) {
+    /* one flush for the entries of a table: eight of them share a cache line */
+    for (uint32_t i = 0, run; i < n; i += run) {
         uint64_t at = va + (uint64_t)i * RENDER_PAGE;
         struct ppgtt_table *t = leaf(vm, at, false);
-        set(vm, t, index_of(at, 0), ppgtt_pte(vm->mem->phys(vm->mem->ctx, pages[i]), cache));
-        t->used++;
+        uint64_t *entry = &t->entry[index_of(at, 0)];
+        run = run_of(at, n - i);
+        for (uint32_t k = 0; k < run; k++) entry[k] = ppgtt_pte(vm->mem->phys(vm->mem->ctx, pages[i + k]), cache);
+        vm->mem->flush(vm->mem->ctx, entry, run * sizeof(*entry));
+        t->used += run;
     }
     return 0;
 }
@@ -184,11 +195,14 @@ int ppgtt_unbind(struct ppgtt *vm, uint64_t va, uint32_t n)
         struct ppgtt_table *t = leaf(vm, at, false);
         if (!t || t->entry[index_of(at, 0)] == vm->empty[0]) return -C3_EINVAL;
     }
-    for (uint32_t i = 0; i < n; i++) {
+    for (uint32_t i = 0, run; i < n; i += run) {
         uint64_t at = va + (uint64_t)i * RENDER_PAGE;
         struct ppgtt_table *t = leaf(vm, at, false);
-        set(vm, t, index_of(at, 0), vm->empty[0]);
-        t->used--;
+        uint64_t *entry = &t->entry[index_of(at, 0)];
+        run = run_of(at, n - i);
+        for (uint32_t k = 0; k < run; k++) entry[k] = vm->empty[0];
+        vm->mem->flush(vm->mem->ctx, entry, run * sizeof(*entry));
+        t->used -= run;
     }
     release(vm, va, n);
     return 0;

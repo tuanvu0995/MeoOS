@@ -132,10 +132,46 @@ static long fences(const struct igd_mem *mem, struct work *w, const struct drm_i
     return fence_list(mem, w, t.fence_count, t.handles_ptr, t.values_ptr, p);
 }
 
+/* ---- where the time goes ---- */
+
+#define TIMES_US 5000000u                       /* one report of each kind in this time */
+
+enum { T_BEGIN, T_PREPARED, T_PLACED, T_DEPS, T_STARTED, T_DONE, T_POINTS };
+
+static struct { struct igd_submit_times sum; uint64_t since; } spent[2];       /* [1]: the composer's; mem->lock */
+
+static void mark(const struct igd_mem *mem, uint64_t *at, int point)
+{
+    if (mem->time_us) at[point] = mem->time_us(mem->ctx);
+}
+
+/* One submission that ran to its end */
+static void account(const struct igd_mem *mem, bool composer, const uint64_t *at)
+{
+    if (!mem->time_us || !mem->times) return;
+    struct igd_submit_times report = { 0 };
+    mem->lock(mem->ctx);
+    struct igd_submit_times *t = &spent[composer].sum;
+    if (!t->jobs++) spent[composer].since = at[T_BEGIN];
+    t->prepare_us += at[T_PREPARED] - at[T_BEGIN];
+    t->place_us += at[T_PLACED] - at[T_PREPARED];
+    t->deps_us += at[T_DEPS] - at[T_PLACED];
+    t->queue_us += at[T_STARTED] - at[T_DEPS];
+    t->run_us += at[T_DONE] - at[T_STARTED];
+    uint64_t all = at[T_DONE] - at[T_BEGIN];
+    if (all > t->longest_us) t->longest_us = (uint32_t)all;
+    if (at[T_DONE] > spent[composer].since && at[T_DONE] - spent[composer].since >= TIMES_US) {
+        report = *t;
+        *t = (struct igd_submit_times){ 0 };
+    }
+    mem->unlock(mem->ctx);
+    if (report.jobs) mem->times(mem->ctx, composer, &report);
+}
+
 /* Hand the job to the engine, in the order the core asks for: what it waits for, then its buffers, then what it
  * signals. Whatever fails, the fence ends as not done and no syncobj changes. */
-static long submit(const struct igd_engine *engine, struct gpu_file *f, const struct work *w,
-                   const struct igd_job *job)
+static long submit(const struct igd_mem *mem, const struct igd_engine *engine, struct gpu_file *f,
+                   const struct work *w, const struct igd_job *job, uint64_t *at)
 {
     struct gpu_fence *fence = gpu_fence_new(f);
     if (!fence) return -C3_ENOMEM;
@@ -148,10 +184,16 @@ static long submit(const struct igd_engine *engine, struct gpu_file *f, const st
         if (w->fence[i].flags & I915_EXEC_FENCE_SIGNAL)
             r = gpu_fence_signals(fence, w->fence[i].handle, w->fence[i].point);
     if (!r) r = gpu_fence_wait_deps(fence);         /* the engine cannot wait by itself */
+    mark(mem, at, T_DEPS);
     if (!r) r = engine->submit(engine->ctx, job, fence);
+    mark(mem, at, T_STARTED);
     gpu_fence_publish(fence, !r);                   /* before the fence can signal and go */
     if (r) gpu_fence_signal(fence, false);          /* never sent */
-    else engine->finish(engine->ctx);
+    else {
+        engine->finish(engine->ctx);
+        mark(mem, at, T_DONE);
+        account(mem, job->composer, at);
+    }
     return r;
 }
 
@@ -162,6 +204,8 @@ long igd_execbuffer(const struct igd_mem *mem, const struct igd_engine *engine, 
     if ((a->flags & ~(uint64_t)EXEC_FLAGS) || a->DR1 || a->DR4 || a->rsvd2 || a->rsvd1 >> 32 || !a->buffer_count ||
         a->buffer_count > MAX_BUFFERS)
         return -C3_EINVAL;
+    uint64_t at[T_POINTS] = { 0 };
+    mark(mem, at, T_BEGIN);
     struct igd_job job = { .file = render, .context = (uint32_t)a->rsvd1, .pml4 = igd_render_root(render),
                            .owner = mem->owner ? mem->owner(mem->ctx) : 0,
                            .composer = composer };
@@ -173,8 +217,10 @@ long igd_execbuffer(const struct igd_mem *mem, const struct igd_engine *engine, 
     if (!r) r = batch(w, a, &job.batch);
     if (!r) job.batch = igd_render_batch(render, job.batch);
     if (!r) r = fences(mem, w, a, p);
+    mark(mem, at, T_PREPARED);
     if (!r) r = igd_render_place(render, w->bo, w->va, w->n, !engine || !engine->busy(engine->ctx, job.pml4));
-    if (!r) r = engine ? submit(engine, f, w, &job) : -C3_ENODEV;
+    mark(mem, at, T_PLACED);
+    if (!r) r = engine ? submit(mem, engine, f, w, &job, at) : -C3_ENODEV;
     work_free(mem, w);
     return r;
 }
