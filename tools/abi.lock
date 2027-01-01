@@ -1,4 +1,4 @@
-version 22
+version 23
 8b18129d6d7be160661edae502d3fa8d782b968970287b9b47150bdb9defc180 include/alarm.h
 97ccfde4683be9b433bc26efa9d25066cedb191e33d5787df19f13186726cbf8 include/camera.h
 d014c294e912c08bc0d921f736f079ffebe5825c726f00d9746bec2ab5e22148 include/c3os_syscall.h

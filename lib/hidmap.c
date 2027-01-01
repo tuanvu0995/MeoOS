@@ -1,9 +1,9 @@
 /* A HID report descriptor, reduced to the fields a keyboard or a mouse reports: modifiers, key array,
  * buttons, X, Y and wheel (HID 1.11, 6.2.2). Everything else is skipped over by its size. The input comes from
  * the device, so every size and offset is bounded. */
-#include "bt_int.h"
+#include <string.h>
+#include "hidmap.h"
 
-enum { F_MODIFIERS = 1, F_KEYS, F_BUTTONS, F_X, F_Y, F_WHEEL };
 #define PAGE_DESKTOP    0x01
 #define PAGE_KEYBOARD   0x07
 #define PAGE_BUTTON     0x09
@@ -44,16 +44,16 @@ static void input(struct hid_map *m, struct parser *s, uint32_t flags)
     if (flags & 1) return;                              /* constant: padding */
     bool variable = flags & 2;
     if (s->page == PAGE_KEYBOARD) {
-        if (!variable && s->size == 8) add(m, s, F_KEYS, off, (uint8_t)(s->count < 6 ? s->count : 6), 0);
+        if (!variable && s->size == 8) add(m, s, HID_F_KEYS, off, (uint8_t)(s->count < 6 ? s->count : 6), 0);
         else if (variable && s->size == 1 && s->usage_min == 0xE0 && s->count <= 8)
-            add(m, s, F_MODIFIERS, off, (uint8_t)s->count, 0xE0);
+            add(m, s, HID_F_MODIFIERS, off, (uint8_t)s->count, 0xE0);
     } else if (s->page == PAGE_BUTTON && variable && s->size == 1 && s->usage_min == 1) {
-        add(m, s, F_BUTTONS, off, (uint8_t)(s->count < 8 ? s->count : 8), 1);
+        add(m, s, HID_F_BUTTONS, off, (uint8_t)(s->count < 8 ? s->count : 8), 1);
     } else if (s->page == PAGE_DESKTOP && variable) {
         for (uint32_t k = 0; k < s->count && k < MAX_USAGES; k++) {
             if (!s->nusage) break;
             uint16_t u = s->usages[k < (uint32_t)s->nusage ? k : (uint32_t)s->nusage - 1];
-            uint8_t kind = u == 0x30 ? F_X : u == 0x31 ? F_Y : u == 0x38 ? F_WHEEL : 0;
+            uint8_t kind = u == 0x30 ? HID_F_X : u == 0x31 ? HID_F_Y : u == 0x38 ? HID_F_WHEEL : 0;
             if (kind) add(m, s, kind, off + k * s->size, 1, u);
         }
     }
@@ -114,16 +114,16 @@ bool hid_decode(const struct hid_map *m, uint8_t report_id, const uint8_t *d, si
     for (int i = 0; i < m->n; i++) {
         const struct hid_field *f = &m->f[i];
         if (f->report_id != report_id) continue;
-        if (f->kind == F_KEYS || f->kind == F_MODIFIERS) out->kind = BT_INPUT_KEYBOARD;
+        if (f->kind == HID_F_KEYS || f->kind == HID_F_MODIFIERS) out->kind = BT_INPUT_KEYBOARD;
         else out->kind = BT_INPUT_MOUSE;
         for (uint8_t k = 0; k < f->count; k++) {
-            if (f->kind == F_KEYS) out->keys[k] = (uint8_t)bits(d, len, f->offset + 8u * k, 8);
-            else if (f->kind == F_MODIFIERS) out->modifiers |= (uint8_t)(bits(d, len, f->offset + k, 1) << k);
-            else if (f->kind == F_BUTTONS) out->buttons |= (uint8_t)(bits(d, len, f->offset + k, 1) << k);
+            if (f->kind == HID_F_KEYS) out->keys[k] = (uint8_t)bits(d, len, f->offset + 8u * k, 8);
+            else if (f->kind == HID_F_MODIFIERS) out->modifiers |= (uint8_t)(bits(d, len, f->offset + k, 1) << k);
+            else if (f->kind == HID_F_BUTTONS) out->buttons |= (uint8_t)(bits(d, len, f->offset + k, 1) << k);
         }
-        if (f->kind == F_X) out->dx = relative(d, len, f);
-        else if (f->kind == F_Y) out->dy = relative(d, len, f);
-        else if (f->kind == F_WHEEL) out->wheel = relative(d, len, f);
+        if (f->kind == HID_F_X) out->dx = relative(d, len, f);
+        else if (f->kind == HID_F_Y) out->dy = relative(d, len, f);
+        else if (f->kind == HID_F_WHEEL) out->wheel = relative(d, len, f);
     }
     return out->kind != 0;
 }
