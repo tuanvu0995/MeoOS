@@ -3,6 +3,7 @@
 #include "proc.h"
 #include "gpu.h"
 #include "gpu_abi.h"
+#include "gpu_core.h"           /* GPU_HANDLES */
 #include "vgpu.h"
 #include "c3os_syscall.h"
 
@@ -14,6 +15,7 @@ struct virtio_file {
     uint32_t refs;                      /* the open file and every buffer made through it */
     volatile uint32_t ctx;              /* 0: CONTEXT_INIT has not been made */
     uint32_t claimed;                   /* set by the one CONTEXT_INIT that makes it */
+    volatile bool early;                /* a buffer was imported before there was a context to attach it to */
 };
 
 struct virtio_bo {
@@ -60,13 +62,31 @@ static void *bo_page(struct gpu_bo *bo, uint64_t off, enum gpu_cache *cache)
     return (uint8_t *)((struct virtio_bo *)bo)->blob.ptr + off;
 }
 
-/* The renderer lets a context use the buffers attached to it. The one that made the buffer stays attached. */
+/* The renderer lets a context use the buffers attached to it. The one that made the buffer stays attached. A file
+ * without a context may import, as on Linux: GBM's own file only looks handles up. CONTEXT_INIT attaches them. */
 static int bo_import(void *priv, struct gpu_bo *bo)
 {
-    const struct virtio_file *v = priv;
+    struct virtio_file *v = priv;
     const struct virtio_bo *b = (const struct virtio_bo *)bo;
     if (v == b->file) return 0;
-    return v->ctx ? (int)error(vgpu_blob_share(v->ctx, &b->blob, true)) : -C3_EINVAL;
+    if (!v->ctx) {
+        v->early = true;
+        __sync_synchronize();               /* then look again: attach_early() reads them the other way round */
+    }
+    return v->ctx ? (int)error(vgpu_blob_share(v->ctx, &b->blob, true)) : 0;
+}
+
+/* What the file had imported when its context was made. Attached twice is as good as once. */
+static void attach_early(struct gpu_file *f, struct virtio_file *v)
+{
+    __sync_synchronize();
+    if (!v->early) return;
+    for (uint32_t h = 1; h <= GPU_HANDLES; h++) {
+        struct gpu_bo *bo = gpu_bo_get(f, h);
+        if (!bo) continue;
+        if (((struct virtio_bo *)bo)->file != v) vgpu_blob_share(v->ctx, &((struct virtio_bo *)bo)->blob, true);
+        gpu_bo_put(bo);
+    }
 }
 
 static void bo_close(void *priv, struct gpu_bo *bo)
@@ -113,7 +133,8 @@ static long get_caps(const struct drm_virtgpu_get_caps *a, struct proc *p)
     return r;
 }
 
-static long context_init(struct virtio_file *v, const struct drm_virtgpu_context_init *a, struct proc *p)
+static long context_init(struct gpu_file *f, struct virtio_file *v, const struct drm_virtgpu_context_init *a,
+                         struct proc *p)
 {
     bool venus = false;
     if (a->num_params > 8) return -C3_EINVAL;
@@ -129,9 +150,13 @@ static long context_init(struct virtio_file *v, const struct drm_virtgpu_context
     if (__sync_lock_test_and_set(&v->claimed, 1)) return -C3_EEXIST;
     uint32_t ctx;
     long r = error(vgpu_ctx_create(VIRTGPU_CAPSET_VENUS, p->app_id, &ctx));
-    if (r) v->claimed = 0;
-    else v->ctx = ctx;
-    return r;
+    if (r) {
+        v->claimed = 0;
+        return r;
+    }
+    v->ctx = ctx;
+    attach_early(f, v);
+    return 0;
 }
 
 static void fence_done(void *arg, bool ok) { gpu_fence_signal(arg, ok); }
@@ -250,7 +275,7 @@ static long ioctl(struct gpu_file *f, void *priv, unsigned nr, void *arg, struct
     switch (nr) {
     case VIRTGPU_NR_GETPARAM:               return getparam(arg, p);
     case VIRTGPU_NR_GET_CAPS:               return get_caps(arg, p);
-    case VIRTGPU_NR_CONTEXT_INIT:           return context_init(v, arg, p);
+    case VIRTGPU_NR_CONTEXT_INIT:           return context_init(f, v, arg, p);
     case VIRTGPU_NR_EXECBUFFER:             return execbuffer(f, v, arg, p);
     case VIRTGPU_NR_RESOURCE_CREATE_BLOB:   return create_blob(f, v, arg, p);
     case VIRTGPU_NR_RESOURCE_INFO:

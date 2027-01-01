@@ -395,6 +395,15 @@ static void prime(long fd)
     check(!ioc(other, DRM_IOCTL_PRIME_FD_TO_HANDLE, &a) && !ioc(other, DRM_IOCTL_PRIME_FD_TO_HANDLE, &b) &&
           a.handle == b.handle, "imported twice into another file: one handle");
 
+    long bare = gpu_open();
+    struct drm_test_features on4 = { GPU_FEATURE_PRIME_TEST };
+    struct drm_prime_handle early = { .fd = out.fd };
+    check(bare >= 0 && !ioc(bare, DRM_IOCTL_TEST_FEATURES, &on4) && !ioc(bare, DRM_IOCTL_PRIME_FD_TO_HANDLE, &early) &&
+          early.handle, "imported into a file without a context, as GBM does");
+    check(!context(bare) && !close_bo(bare, early.handle), "which then makes one");
+    SC1(NR_close, bare);
+    nap(300);                                   /* its place is free again before they are counted below */
+
     long seen = map(out.fd, BLOB, PROT_R | PROT_W, SHARED, 0);
     check(seen > 0 && *(volatile uint32_t *)seen == 0x1234abcd, "the descriptor maps the same memory");
     check(map(ro.fd, BLOB, PROT_R | PROT_W, SHARED, 0) == -13, "read-only export, writable mapping: -EACCES");
