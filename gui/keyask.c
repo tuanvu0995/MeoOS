@@ -16,12 +16,13 @@
 #define UNATTACHED_MS 10000         /* a dialog that is not up by then is given up */
 #define ENDING_MS     1000          /* an agent told to end that has not by then is killed */
 #define SAVE_PRESS_MS 30000         /* how long after the sign-in click or key a save may still be asked */
+#define UNTAKEN_MS    30000         /* an answer the app has not fetched by then is wiped */
 
 enum { IDLE, WAITING, SHOWN, ANSWERED };
 
 static struct {
     int state, token, win, app_pid, uid;
-    uint32_t since;                 /* millis() of the request */
+    uint32_t since;                 /* millis() of the request; ANSWERED: of the answer */
     bool attached;
     struct c3_keyapp_request req;   /* WAITING, SHOWN */
     struct c3_keyapp_result result; /* ANSWERED */
@@ -31,6 +32,7 @@ static struct {
     int pid, uid;                   /* pid 0: none */
     uint32_t serial, ending_at;     /* ending_at: 0, or millis() when it was told to end */
     bool starting;
+    bool doomed;                    /* told to forget while it was still starting */
 } agent;
 
 static struct { int pid; uint32_t serial; } locked;
@@ -62,7 +64,8 @@ int keyask_begin(int win, int app_pid, int uid, const struct c3_keyapp_request *
 {
     static int tokens;
     gui_lock();
-    int r = slot.state == WAITING || slot.state == SHOWN ? -C3_EBUSY : 0;
+    /* the question and the vault belong to the user at the screen, so only that user's programs may ask */
+    int r = uid != session_uid() ? -C3_EPERM : slot.state == WAITING || slot.state == SHOWN ? -C3_EBUSY : 0;
     /* A fill hands a password out, so it takes a fresh, unused press. A save hands nothing back and can only be
      * asked once the site has accepted the sign-in, which may be a while after the press. */
     if (!r && !(req->kind == KEYAPP_FILL ? win_gesture_in(win) : win_recent_press(win, SAVE_PRESS_MS))) r = -C3_EPERM;
@@ -109,9 +112,10 @@ int keyask_take(int win, int app_pid, struct c3_keyapp_result *out)
 bool keyask_wants_agent(int uid)
 {
     gui_lock();
-    if (agent.pid && agent.uid != uid) keyask_forget(agent.uid);
     bool start = !agent.starting && (!agent_alive() || agent.ending_at || agent.uid != uid);
     if (start) {
+        /* one that was told to end, or is another user's, is replaced: it must not live on unwatched */
+        if (agent_alive()) task_kill_serial(agent.pid, agent.serial);
         agent.pid = 0;
         agent.ending_at = 0;
         agent.starting = true;
@@ -129,7 +133,9 @@ void keyask_agent_started(int uid, int pid, uint32_t serial)
         agent.pid = pid;
         agent.serial = serial;
         agent.uid = uid;
+        if (agent.doomed) agent.ending_at = millis() | 1;
     } else if (slot.state == WAITING) cancelled();
+    agent.doomed = false;
     gui_unlock();
 }
 
@@ -178,6 +184,7 @@ int keyask_agent_answer(int pid, uint32_t serial, uint32_t id, const struct c3_k
                 strlcpy(slot.result.account, result->account, sizeof(slot.result.account));
             crypto_wipe(&slot.req, sizeof(slot.req));
             slot.state = ANSWERED;
+            slot.since = millis();
             win_keyapp_event(slot.win, slot.token, (int)result->result);
             if (result->result != KEYAPP_SAVED && result->result != KEYAPP_FILLED) clear();     /* nothing to fetch */
         }
@@ -197,6 +204,7 @@ bool keyask_agent_pending(int pid, uint32_t serial, uint32_t id)
 void keyask_forget(int uid)
 {
     gui_lock();
+    if (agent.starting && (uid < 0 || agent.uid == uid)) agent.doomed = true;
     if (agent.pid && !agent.ending_at && (uid < 0 || agent.uid == uid)) {
         agent.ending_at = millis() | 1;
         if (slot.state == SHOWN) cancelled();
@@ -251,4 +259,5 @@ void keyask_tick(void)
     if ((slot.state == WAITING || slot.state == SHOWN) &&
         ((!agent.starting && !agent_alive()) || (!slot.attached && millis() - slot.since > UNATTACHED_MS)))
         cancelled();
+    if (slot.state == ANSWERED && millis() - slot.since > UNTAKEN_MS) clear();
 }

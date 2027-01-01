@@ -448,7 +448,7 @@ sequenceDiagram
 **Who may ask**: the main program of an installed package **signed by the vendor** (`pkg_signer_is_vendor`; today
 Lara). Refused: helpers (so no web process), restricted and masked processes, programs started outside their
 loader, system programs. The kernel judges this from its own process record (`exe` is the package's `app.elf`),
-never from anything the program passes. Giving other apps this right later changes only that check.
+never from anything the program passes; and it must run as the user signed in at the screen. Giving other apps this right later changes only that check.
 
 **What an app gets**: only logins it saved itself. There is no call that lists anything. A web login is an item of
 kind Login whose `owner` is `<app id>@vendor`, set from the kernel's record, so a package with the same id from
@@ -468,7 +468,7 @@ page is left.
 * **Fill** needs a click or key press that has just happened and was not used before (the rule of the Open dialog),
   because it hands a password out.
 * **Save** needs one at most 30 s old, used or not: a browser asks only once the site has accepted the sign-in,
-  which takes a while, and a save hands nothing back.
+  which takes a while, and a save hands nothing back. One press allows one save request.
 
 **The question**: the dialog shows the app's name and id (a package chooses its own name), the whole origin, which
 is wrapped and never cut, "Not secure" for `http`, and the account. A save offers Save, Not now and Never (the title
@@ -476,19 +476,20 @@ is "Update password?" when the account is saved already, and the account name ca
 Fill and Cancel, with a choice of accounts when several are saved and the app named none. It is the system's
 trusted window, with the rules of the Open dialog ([sandbox-design.md](sandbox-design.md#a-file-the-user-picks));
 in addition its buttons do nothing for the first 0.5 s, Enter confirms only from the login password field, and it
-gives up after 110 s. When unlocking leaves nothing to choose (a save, or one account to fill), the button press
-that unlocked is the yes. A fill with nothing saved answers "not saved" without a dialog when no password is needed
+gives up after 110 s. When unlocking leaves nothing to choose (a save of a new account, or one account to fill),
+the button press that unlocked is the yes; an update still waits for its own yes under "Update password?". A fill with nothing saved answers "not saved" without a dialog when no password is needed
 to know it.
 
 **Results**: saved, filled, not now, never, not saved, failed (the vault cannot be read or written) and cancelled.
 "Never" is only reported: the app keeps that list. A lock of the screen, log out, a dialog that is not up within
 10 s, the end of `keyapp ask` and the closing of the app's window all end a request without a password. One
 request waits at a time, system wide (`-EBUSY`). The kernel holds the password only until the app takes it (or
-until the request ends) and wipes it.
+until the request ends, or 30 s after an answer it did not take) and wipes it.
 
 **How long the vault stays open**: `keyapp ask` keeps the unlocked vault, without a window, for
 `ASK_UNLOCKED_MIN` = **5 minutes** after the user's last yes (the one place it is set, in keyask.rs); in that time
-a request takes one click. A cancelled request does not extend it. The process ends, and the key with it, when
+a request takes one click. A shorter `keyapp.autolock_min` wins. A cancelled request does not extend it.
+The process ends, and the key with it, when
 the time is over, and at once on a lock of the screen, log out, a change of the login password, and the Lock
 button or Ctrl+L in KeyApp's window. While nothing is held and nothing asked, no process runs. There are no core
 dumps.

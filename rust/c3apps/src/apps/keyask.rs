@@ -12,10 +12,12 @@ use keyvault::{Item, KdfParams, Vault};
 use meokit::editor::{wipe_password, PASSWORD_MAX};
 use meokit::fs;
 use meokit::gfx::{font_height, Font};
+use meokit::settings;
 use meokit::sys;
 use meokit::ui::{self, theme, wrap_text, Ui};
 
-/// How long the vault stays open here after the user's last yes. The only place this is set.
+/// How long the vault stays open here after the user's last yes, at most: a shorter auto-lock time of KeyApp
+/// (`keyapp.autolock_min`) wins. The only place this is set.
 const ASK_UNLOCKED_MIN: u32 = 5;
 const IDLE_END_MS: u32 = 3000; // nothing held and nothing asked: no process is kept for that
 const ARM_MS: u32 = 500; // the buttons do nothing at first, so a dialog is not answered by accident
@@ -105,7 +107,9 @@ struct Held {
 
 impl Held {
     fn drop_if_old(&mut self) {
-        let old = sys::now_ms().wrapping_sub(self.agreed_ms) >= ASK_UNLOCKED_MIN * 60_000;
+        let autolock = settings::get_int("keyapp.autolock_min", 0); // 0: never, or not set
+        let minutes = if autolock > 0 { ASK_UNLOCKED_MIN.min(autolock as u32) } else { ASK_UNLOCKED_MIN };
+        let old = sys::now_ms().wrapping_sub(self.agreed_ms) >= minutes * 60_000;
         if old || sys::lock_count() != self.locks || sys::session_status() != sys::Session::Active {
             self.vault = None; // dropping the vault wipes the key
         }
@@ -168,10 +172,18 @@ impl Dialog<'_> {
         }
     }
 
-    /// Nothing left to choose, so the yes that unlocked the vault is the answer: a save, or a fill with one
-    /// account to give.
+    /// A save would replace the password of an account that is saved already.
+    fn replaces(&self, vault: &Vault) -> bool {
+        vault.logins(&self.owner, self.origin).any(|i| i.account == self.account)
+    }
+
+    /// Nothing left to choose, so the yes that unlocked the vault is the answer: a save of a new account, or a
+    /// fill with one account to give. An update is asked about once it is known to be one.
     fn one_choice(&self, held: &Held) -> bool {
-        self.save || held.vault.as_ref().is_some_and(|v| matches(v, &self.owner, self.origin, &self.account).count() == 1)
+        held.vault.as_ref().is_some_and(|v| match self.save {
+            true => !self.replaces(v),
+            false => matches(v, &self.owner, self.origin, &self.account).count() == 1,
+        })
     }
 
     /// The height the dialog needs as it is when it opens.
@@ -238,7 +250,7 @@ fn line(ui: &mut Ui, font: Font, text: &str, dim: bool) {
 }
 
 fn title(d: &Dialog, held: &Held) -> &'static str {
-    let update = held.vault.as_ref().is_some_and(|v| matches(v, &d.owner, d.origin, &d.account).next().is_some());
+    let update = held.vault.as_ref().is_some_and(|v| d.replaces(v));
     match (d.save, update) {
         (false, _) => "Fill password?",
         (true, false) => "Save password?",
@@ -340,6 +352,7 @@ fn handle(q: &Request, held: &mut Held) {
         picked: 0,
         focus_pw: true,
     };
+    held.drop_if_old();
     refresh(held, &d.path);
     if !d.save {
         // nothing to ask when there is nothing to give
