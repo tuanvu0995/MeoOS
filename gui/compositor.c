@@ -41,6 +41,7 @@
 #include "discovered.h"
 #include "handoff_server.h"
 #include "filepick_server.h"
+#include "keyask_server.h"
 #include "display.h"
 #include "composer.h"
 #include "compose_abi.h"
@@ -187,6 +188,7 @@ struct win {
     bool restore_due;               /* no memory for its old size yet (fullscreen_leave) */
     int full_x, full_y, full_w, full_h;     /* or at this place with this client size */
     struct fs_press press;          /* the last real key press or click it got */
+    uint32_t save_press;            /* press.ms of the one that already let a password save be asked */
     int rx, ry, rw, rh;             /* position and client size to restore after maximizing */
     uint32_t *old_px;               /* pixels before a resize, freed when the owner has fetched the new ones */
     size_t old_bytes;
@@ -1022,6 +1024,7 @@ static void destroy(struct win *w)
     thumb_drop(w);
     dnd_window_gone(w->id);
     filepick_window_gone(w->id);
+    keyask_window_gone(w->id);
     transition_close(w);
     if (w->id == full_id) fullscreen_clear();
     if (w->id == lock_id) lock_id = -1;
@@ -1940,6 +1943,21 @@ static bool gesture(int id)
 
 bool win_handoff_gesture(void) { return gesture(0); }
 
+/* A key or button press in `id`, the focused window, within `ms`, used or not: for a question that gives the
+ * app nothing back (saving a web password, which comes when the next page has loaded). One press, one question. */
+bool win_recent_press(int id, uint32_t ms)
+{
+    const struct task *me = current_task->app ? &tasks[current_task->app] : current_task;
+    rmutex_lock(&lock);
+    struct win *w = by_id(focus_id);
+    bool ok = w && w->id == id && !w->over && !has_over(id) && !is_bottom(w) && w->owner == me->id &&
+              w->owner_serial == me->serial && !w->trusted && session_state() == SESSION_ACTIVE && !session_shield() &&
+              !system_prompt() && w->press.ms && w->press.ms != w->save_press && millis() - w->press.ms <= ms;
+    if (ok) w->save_press = w->press.ms;
+    unlock_and_wake();
+    return ok;
+}
+
 /* ---- the Open dialog of sandboxed apps (gui/filepick.c): what needs the windows ---- */
 bool win_gesture_in(int id) { return id > 0 && gesture(id); }
 
@@ -1948,6 +1966,15 @@ void win_filepick_event(int id, int request, bool chosen)
     rmutex_lock(&lock);
     struct win *w = by_id(id);
     if (w) push_event(w, &(struct win_event){ .type = WIN_EV_FILE_PICKED, .button = chosen,
+                                                  .key = (uint32_t)request });
+    unlock_and_wake();
+}
+
+void win_keyapp_event(int id, int request, int result)
+{
+    rmutex_lock(&lock);
+    struct win *w = by_id(id);
+    if (w) push_event(w, &(struct win_event){ .type = WIN_EV_KEYAPP, .button = (uint8_t)result,
                                                   .key = (uint32_t)request });
     unlock_and_wake();
 }
@@ -8463,6 +8490,7 @@ int gui_end_apps(struct end_app *out, int max, int skip)
 void gui_end_ask(int reason, int skip)
 {
     filepick_cancel_all();                  /* the panel that may follow is not to stand under a dialog */
+    keyask_cancel_all();
     for_each_win(w)
         if (end_counts(w, skip) && !w->over) {                  /* a question is not dismissed by the system */
             w->asked = true;
@@ -8907,6 +8935,7 @@ APP_DEFINE(gui, "", "display server (compositor)", CMD_ROOT | CMD_SERVICE, GUI_S
             dnd_tick(millis());
             handoff_tick();
             filepick_tick();
+            keyask_tick();
         }
         if (privsign_update()) {                                    /* camera, microphone, screen: the signs */
             if (shield || pop.kind == P_PRIVACY) scene_dirty = true;    /* the popup lists the apps, live */

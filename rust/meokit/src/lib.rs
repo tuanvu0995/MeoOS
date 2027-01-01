@@ -29,6 +29,7 @@ pub mod gfx;
 pub mod grid_layout;
 pub mod handoff;          // hand data or a file to another app (needs user processes)
 pub mod intake;
+pub mod keyapp;
 pub mod layoutmodel;
 pub mod media;
 pub mod menumodel;

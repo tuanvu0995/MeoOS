@@ -428,3 +428,4 @@ extern const uint8_t driver_repo_key[32];
 #define C3_ENOSYS 38
 #define C3_EOPNOTSUPP 95
 #define C3_ETIMEDOUT 110
+#define C3_ECANCELED 125

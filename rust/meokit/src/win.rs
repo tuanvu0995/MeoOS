@@ -126,6 +126,8 @@ pub const EV_FILE_PICKED: u8 = 25;
 pub const EV_RAW_MOTION: u8 = 26;
 /// `down` 0: the system ended the pointer lock.
 pub const EV_POINTER_LOCK: u8 = 27;
+/// A request of `keyapp` ended; button: its result, key: its number.
+pub const EV_KEYAPP: u8 = 28;
 pub const MOD_SHIFT: u8 = 1;
 pub const KEY_ENTER: u32 = 0x102;
 pub const KEY_ESC: u32 = 0x103;
