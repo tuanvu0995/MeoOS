@@ -15,6 +15,70 @@
 #include "poll.h"
 #include "monocypher.h"         /* crypto_wipe() */
 
+/* ---- the terminal of a command as Linux programs set it (termios) ---- */
+#define TERMIOS_IFLAG 0         /* offsets in Linux's struct termios */
+#define TERMIOS_LFLAG 12
+#define TERMIOS_CC    17
+#define L_ICRNL  0x100u
+#define L_ISIG   0x1u
+#define L_ICANON 0x2u
+#define L_ECHO   0x8u
+#define L_VMIN   6
+
+/* The settings of a terminal nobody has touched: lines, echo, signals */
+static const uint8_t termios_default[36] = {
+    0x00, 0x05, 0, 0,   0x05, 0, 0, 0,   0xbf, 0, 0, 0,   0x3b, 0x8a, 0, 0,    /* ICRNL IXON, OPOST ONLCR, ... */
+    0,  3, 28, 127, 21, 4, 0, 1,                              /* line, then cc: INTR QUIT ERASE KILL EOF TIME MIN */
+};
+
+static uint32_t termios_word(const uint8_t *t, int at)
+{
+    uint32_t v;
+    memcpy(&v, t + at, sizeof(v));
+    return v;
+}
+
+/* Without ICANON: the keys as they arrive, at least one of them unless the program asked not to wait */
+static long tty_read_keys(struct tty *t, const struct app_termios *tm, char *buf, size_t n)
+{
+    if (!t->avail(t) && !app_input_ended()) {
+        if (tm->nonblock) return -C3_EAGAIN;
+        if (!tm->linux_termios[TERMIOS_CC + L_VMIN]) return 0;
+    }
+    size_t got = 0;
+    do {
+        int c = tty_getc(t);
+        if (c < 0) break;
+        if (c == '\r' && (termios_word(tm->linux_termios, TERMIOS_IFLAG) & L_ICRNL)) c = '\n';
+        buf[got] = (char)c;
+        if (termios_word(tm->linux_termios, TERMIOS_LFLAG) & L_ECHO) t->write(t, buf + got, 1);
+        got++;
+    } while (got < n && t->avail(t) > 0);
+    return (long)got;
+}
+
+/* TCSETS, TCSETSW, TCSETSF: output is not held back, so only the last one differs, by dropping what was typed */
+static long tty_set_termios(unsigned long req, uint64_t arg, struct proc *p)
+{
+    struct tty *t = current_task->tty;
+    struct app_termios *tm = app_termios(t);
+    if (!tm) return -C3_ENOTTY;
+    uint8_t new[sizeof(tm->linux_termios)];
+    if (copy_from_user(p, new, arg, sizeof(new))) return -C3_EFAULT;
+    if (req == 0x5404) while (t->avail(t) > 0 && tty_getc(t) >= 0) { }
+    memcpy(tm->linux_termios, new, sizeof(new));
+    tm->set = true;
+    app_raw(!(termios_word(new, TERMIOS_LFLAG) & L_ISIG));         /* Ctrl-C is then a key like any other */
+    return 0;
+}
+
+static long tty_nonblock(void *obj, bool on)
+{
+    struct app_termios *tm = app_termios(current_task->tty);
+    if (tm) tm->nonblock = on;
+    return 0;
+}
+
 /* ---- file descriptors ---- */
 static long tty_read(void *obj, void *buf, size_t n)
 {
@@ -22,9 +86,12 @@ static long tty_read(void *obj, void *buf, size_t n)
     if (!t || !n) return 0;
     if (t->pipe) return shell_stdin_read(t, buf, (int)n);       /* piped input: bytes as they come, 0 at its end */
     if (app_in_background()) return 0;                          /* no keyboard for a background program */
+    const struct app_termios *tm = app_termios(t);
+    if (tm && tm->set && !(termios_word(tm->linux_termios, TERMIOS_LFLAG) & L_ICANON)) return tty_read_keys(t, tm, buf, n);
+    bool echo = !tm || !tm->set || (termios_word(tm->linux_termios, TERMIOS_LFLAG) & L_ECHO);
     /* a terminal: one edited line at a time, as a Unix terminal in its default mode */
     char line[256];
-    int len = shell_read_line(t, line, (int)(n < sizeof(line) - 1 ? n : sizeof(line) - 1), true);
+    int len = shell_read_line(t, line, (int)(n < sizeof(line) - 1 ? n : sizeof(line) - 1), echo);
     if (len >= 0) {
         line[len++] = '\n';
         if ((size_t)len > n) len = (int)n;
@@ -62,12 +129,12 @@ static long tty_ioctl(void *obj, unsigned long req, uint64_t arg, struct proc *p
     }
     if (req == 0x540F) return pgrp_foreground(p, arg);          /* TIOCGPGRP */
     if (req == 0x5410) return pgrp_set_foreground(p, arg);      /* TIOCSPGRP */
-    if (req == 0x5401) {                                        /* TCGETS: "yes, this is a terminal" */
-        uint8_t termios[36];                /* Linux's kernel struct, not a C library's larger one: a caller may
-                                               pass no more room than this */
-        memset(termios, 0, sizeof(termios));
-        return copy_to_user(p, arg, termios, sizeof(termios));
+    if (req == 0x5401) {                                        /* TCGETS */
+        const struct app_termios *tm = app_termios(current_task->tty);
+        /* Linux's kernel struct, not a C library's larger one: a caller may pass no more room than this */
+        return copy_to_user(p, arg, tm && tm->set ? tm->linux_termios : termios_default, sizeof(termios_default));
     }
+    if (req >= 0x5402 && req <= 0x5404) return tty_set_termios(req, arg, p);
     return -C3_ENOTTY;
 }
 
@@ -82,9 +149,9 @@ static unsigned tty_poll(void *obj)
     return POLLOUT | (app_input_ended() || (t->avail && t->avail(t) > 0) ? POLLIN : 0);
 }
 
-static const struct fdops tty_ops = { .read = tty_read, .write = tty_write, .ioctl = tty_ioctl, .poll = tty_poll };
+static const struct fdops tty_ops = { .read = tty_read, .write = tty_write, .ioctl = tty_ioctl, .nonblock = tty_nonblock, .poll = tty_poll };
 static const struct fdops tty_error_ops =
-    { .read = tty_read, .write = tty_write_error, .ioctl = tty_ioctl, .poll = tty_poll };
+    { .read = tty_read, .write = tty_write_error, .ioctl = tty_ioctl, .nonblock = tty_nonblock, .poll = tty_poll };
 
 /* /dev/tty: the caller's own terminal, whatever its descriptors 0 to 2 lead to; ENXIO for one that has none */
 static int devtty_open(void *ctx, const struct proc *p, int flags, void **obj)
@@ -92,7 +159,7 @@ static int devtty_open(void *ctx, const struct proc *p, int flags, void **obj)
     return current_task->tty ? 0 : -C3_ENXIO;
 }
 static const struct fdops devtty_ops = { .open = devtty_open, .read = tty_read, .write = tty_write, .ioctl = tty_ioctl,
-                                         .poll = tty_poll };
+                                         .nonblock = tty_nonblock, .poll = tty_poll };
 
 /* The table is changed with interrupts masked: threads change it at the same time */
 static bool same_object(const struct pfd *a, const struct pfd *b)

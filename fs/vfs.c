@@ -841,6 +841,9 @@ int vfs_stat_ino(const char *path, struct vstat *st, uint64_t *ino)
     if (m != M_DISK) {
         if (!*sub) { st->type = VT_DIR; st->mode = 0555; *ino = virtual_ino(m, sub); return 0; }
         if (m == M_PROC) {
+            /* "self" is a folder to stand in: programs chdir() to it. Its entries are made by the calls that take
+             * their paths (proc/maps.c, proc/syscall.c) */
+            if (!strcmp(sub, "self")) { st->type = VT_DIR; st->mode = 0555; *ino = virtual_ino_at(m, 0xffffff); return 0; }
             if (proc_find(sub) < 0) return VE_NOENT;
             st->type = VT_FILE; st->mode = 0444;
             *ino = virtual_ino(m, sub);
@@ -1146,6 +1149,23 @@ int vfs_fstat_ino(int fd, struct vstat *st, uint64_t *ino)
     }
     case K_BUF:  st->type = VT_FILE; st->size = v->len; st->mode = 0444; *ino = v->vino; return 0;
     case K_DEV:  st->type = VT_DEV; st->mode = 0666; *ino = v->vino; return 0;
+    case K_DIR: {
+        /* A folder of the disk says who owns it, as stat() of its path does: programs check that through the
+         * descriptor before they use a folder they made. A driver's folder handle holds no attributes. */
+        struct fsd_info info;
+        int r = VE_NOENT;
+        if (!mounted) return VE_IO;
+        lock();
+        if (v->path && !v->gone) r = fsd_stat(v->path, &info);
+        unlock();
+        st->type = VT_DIR; st->mode = 0755;
+        if (r) return 0;                    /* removed since: nothing left to ask */
+        st->uid = info.uid; st->gid = info.gid; st->mode = info.mode;
+        st->atime = info.atime; st->mtime = info.mtime; st->ctime = info.ctime;
+        st->nlink = info.nlink;
+        *ino = info.ino;
+        return 0;
+    }
     default:     st->type = VT_DIR; st->mode = 0755; *ino = v->vino; return 0;
     }
 }

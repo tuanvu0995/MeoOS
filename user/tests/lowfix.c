@@ -49,6 +49,20 @@ void _start(void)
                                        && status == 7 << 8);
     check("and its writes are its own", data == 1 && heap[0] == 1);
 
+    /* "/proc/self/fd/<n>" stands for the open file, but is not a name by which it can be removed */
+    char link[] = "/proc/self/fd/0";
+    long fd = sys4(56 /* openat */, -100 /* AT_FDCWD */, (long)"/tmp/lowfix", 0102 /* O_CREAT | O_RDWR */, 0600);
+    link[sizeof(link) - 2] = (char)('0' + fd);
+    long again = fd > 0 && fd < 10 ? sys4(56, -100, (long)link, 0, 0) : -1;
+    check("a descriptor's path opens its file", again > 0);
+    check("and cannot remove it", sys4(35 /* unlinkat */, -100, (long)link, 0, 0) == -1 /* EPERM */
+                                  && sys4(35, -100, (long)"/tmp/lowfix", 0, 0) == 0);
+    long dir = sys4(56, -100, (long)"/tmp", 0, 0);
+    link[sizeof(link) - 2] = (char)('0' + dir);
+    check("a folder's path can be gone into", dir > 0 && dir < 10 && sys4(49 /* chdir */, (long)link, 0, 0, 0) == 0);
+    long usage[18];
+    check("getrusage answers", sys4(165 /* getrusage */, 0, (long)usage, 0, 0) == 0);
+
     say(bad ? "lowfix: FAILED\n" : "lowfix: all passed\n");
     sys4(94, bad != 0, 0, 0, 0);
     __builtin_unreachable();

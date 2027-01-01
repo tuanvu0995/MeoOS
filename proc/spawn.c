@@ -381,7 +381,10 @@ static int wait_status(const struct task_exit *how)
 static long sys_wait4(struct proc *p, const uint64_t *a)
 {
     int pid = (int)a[0], options = (int)a[2], status = 0;
-    if (pid == 0 || pid < -1 || (options & ~C3_WNOHANG) || a[3]) return -C3_EINVAL;
+    if (pid == 0 || pid < -1 || (options & ~C3_WNOHANG)) return -C3_EINVAL;
+    /* the child's resource use (struct rusage, 144 bytes) is not kept: all zero */
+    static const uint64_t no_usage[18];
+    if (a[3] && copy_to_user(p, a[3], no_usage, sizeof(no_usage))) return -C3_EFAULT;
     if (a[1] && copy_to_user(p, a[1], &status, sizeof(status))) return -C3_EFAULT;     /* before a child is used up */
     struct task_exit how;
     int got = task_child_wait(pid, (options & C3_WNOHANG) != 0, &how);

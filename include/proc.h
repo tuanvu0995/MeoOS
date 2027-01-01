@@ -97,6 +97,7 @@ struct pfd { const struct fdops *ops; void *obj; uint8_t kind; uint32_t flags; }
                                                     F_SETFL and FIONBIO change O_NONBLOCK (ops->nonblock is told) */
 enum { PFD_FREE = 0, PFD_TTY, PFD_FILE, PFD_DIR, PFD_OTHER,
        PFD_PASS };         /* a folder a developer tool only passes through (proc/syscall.c) */
+bool proc_folder_share(const struct pfd *f);         /* one more holder of a folder, for fork and vfork */
 bool pipe_is(const struct pfd *f);                 /* an end of a pipe: fstat() says it is a FIFO */
 long pipe_allocate_error(const struct pfd *f);     /* what fallocate() answers for a descriptor of PFD_OTHER */
 /* Named pipes (proc/fifo.c). fifo_open() is what follows VFS_IS_FIFO of vfs_create_or_fifo(), flags as given to

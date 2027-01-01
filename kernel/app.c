@@ -26,12 +26,16 @@ struct app_proc {
     volatile uint8_t in_head, in_tail;
     char in[IN_SIZE];
     volatile bool raw, detached, eof;
+    struct app_termios termios;
     bool redirected;                /* input comes from a redirection (out->read), not from the keys */
     volatile uint8_t leader, fg;    /* the group the program leads, and the foreground group (0: that one) */
     int code;
 };
 
 static struct app_proc *proc_of(struct tty *t) { return t->priv; }
+static int app_tty_getc(struct tty *t);
+
+struct app_termios *app_termios(struct tty *t) { return t && t->getc == app_tty_getc ? &proc_of(t)->termios : NULL; }
 
 /* A block of redirected input, 0 at its end. A detached app has none: the shell closes the file. */
 static int app_tty_read(struct tty *t, void *buf, int n)
