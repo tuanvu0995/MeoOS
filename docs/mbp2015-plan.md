@@ -360,7 +360,8 @@ What exists (`igd_gen8.c` with the shared `igd.c`, `igd_c3os.c`, `ggtt.c`, teste
 5. Render: none. The `intel_gen8` module registers only the display; `/dev/gpu0` stays absent until G3.
 
 **On the MacBook** (`make SOC=qemu-pc IGD=1`; the bring-up switches `IGD_USE_FLIP`, `IGD_USE_IRQ`,
-`IGD_USE_CURSOR` in `igd_c3os.c` are off by default, as for Rocket Lake, and are turned on one at a time):
+`IGD_USE_CURSOR` in `igd_c3os.c` are off by default, as for Rocket Lake, and are turned on one at a time; page flips
+are on all the same, because the Gen8 table asks for them):
 
     [modules] intel_gen8 ...                         (loaded; intel_gpu not loaded)
     [igd] 162b pipe A: 2560x1600 at 59.9xx Hz, ...   (any refusal prints "[igd] 162b: <reason>: not started")

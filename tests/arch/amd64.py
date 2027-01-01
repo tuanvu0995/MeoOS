@@ -2,7 +2,7 @@
 in this file; see docs/testing.md ("Adding an architecture")."""
 
 SOC = 'qemu-pc'                         # make SOC=...
-UNAME = ('amd64', 'QEMU PC')            # what `uname -a` names: architecture and machine
+UNAME = ('amd64', 'PC')            # what `uname -a` names: architecture and machine
 BUILD = 'build-test-amd64'              # default build directory of the test image
 KERNEL = 'c3os.bin'                     # QEMU's Multiboot loader takes the flat binary, not the 64-bit ELF
 SYMBOLS = 'c3os.elf'                    # the file with the function names, next to KERNEL

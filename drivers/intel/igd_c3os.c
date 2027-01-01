@@ -27,7 +27,8 @@
  * IGD_USE_IRQ     vertical blank by interrupt. Off: the frame counter is polled and the device cannot assert
  *                 its INTx line at all.
  * IGD_USE_CURSOR  hardware cursor plane. Off: the display server keeps drawing its software cursor.
- * IGD_USE_FLIP    page flips from the start. Off: they start with the screenflip command (igd_flipcmd.c). */
+ * IGD_USE_FLIP    page flips from the start on every generation. Off: the generation's table says (flips_at_start);
+ *                 where that is false they start with the screenflip command (igd_flipcmd.c). */
 #ifndef IGD_USE_IRQ
 #define IGD_USE_IRQ 0
 #endif
@@ -123,6 +124,8 @@ static void restore(bool final)
             kprintf("[igd] the display did not confirm the firmware's buffer: its mappings stay\n");
             if (final) safe = false;
         }
+        disp.caps &= ~DISPLAY_CAP_ASYNC;                        /* flips have ended: the firmware's buffer is shown */
+        disp.mode.front = gpu.buf[0].px;
     }
     if (!safe && d) pci_set_stop(d, not_stopped);
 }
@@ -389,7 +392,7 @@ const struct display *intel_igd_open(void)
     disp.draw_end = draw_end;
     disp.wait_vsync = wait_vsync;
     if (gpu.has_cursor) { disp.cursor_set = cursor_set; disp.cursor_move = cursor_move; disp.cursor_hide = cursor_hide; }
-    if (IGD_USE_FLIP) {
+    if (IGD_USE_FLIP || gpu.gen->flips_at_start) {
         err = igd_c3os_flip(true);
         if (err) kprintf("[igd] no page flips: %s\n", igd_flip_strerror(err));
     }

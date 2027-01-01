@@ -538,6 +538,13 @@ static void test_render_stop(void)
     display_restore_firmware(true);
     CHECK(render_asked == 1 && !stop_hook);             /* stopped: bus mastering is left alone */
 
+    SECTION("a fault screen has a visible buffer to draw in, also after page flips");
+    boot();
+    render_asked = 0;
+    const struct display *d = display_open(800, 600);
+    display_restore_firmware(false);
+    CHECK(d && d->mode.front && !(d->caps & DISPLAY_CAP_ASYNC));
+
     SECTION("a GPU that cannot be stopped: pci_stop_all() is told, and a kexec goes through the firmware");
     render_stops = false;
     display_restore_firmware(true);
