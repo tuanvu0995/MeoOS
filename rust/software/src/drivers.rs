@@ -1,5 +1,6 @@
 //! Software's Drivers tab (docs/missing-drivers.md): the devices of this computer that have no driver, and the
-//! installed drivers that wait for a restart or did not start. One state and at most one button for each. The work
+//! installed drivers that wait for a restart or did not start; and the graphics card whose GPU desktop needs a
+//! package. One state and at most one button for each. The work
 //! is pkgcore's (`drivers`), in a thread as for the repositories; this file is only what is shown.
 
 use crate::task::Task;
@@ -15,6 +16,8 @@ use meokit::theme_tokens::DS_ACTION_ROW_H as ROW_H;
 use meokit::ui::{fit_text, Rect, Ui};
 
 const POLL_MS: u32 = 200;
+/// The look at a GPU desktop that is starting.
+const STARTING_MS: u32 = 2000;
 /// The columns, 8 px apart and from the sides: Device (the rest), ID, State, the action.
 const GAP: i32 = 8;
 const ID_W: i32 = 112;
@@ -31,6 +34,7 @@ enum State {
     Unknown,
     Restart,
     Failed,
+    Starting,
 }
 
 struct Row {
@@ -62,6 +66,8 @@ pub struct Drivers {
     removing: Option<(String, Task<Result<(), String>>)>,
     install: Option<Install>,
     confirm_restart: bool,
+    /// When the GPU desktop that is starting was last looked at.
+    looked: u32,
 }
 
 fn row(r: drivers::Row) -> Row {
@@ -75,7 +81,17 @@ fn row(r: drivers::Row) -> Row {
         Unsupported { id, kind } => (State::Unsupported, String::new(), kind, id, String::new(), none),
         Unknown { id, kind, why } => (State::Unknown, String::new(), kind, id, why, none),
         Restart { name, title, .. } => (State::Restart, name, title, String::new(), String::new(), none),
-        Failed { name, title, why } => (State::Failed, name, title, String::new(), why, none),
+        // what the system says about the GPU desktop is for the log; the window says what it means
+        Failed { name, title, why } => {
+            let why = if drivers::is_package(&name) {
+                String::from("Graphics did not start. The desktop works without it.")
+            } else {
+                why
+            };
+            (State::Failed, name, title, String::new(), why, none)
+        }
+        Graphics { id, kind, package } => (State::Available, package.id, kind, id, String::new(), none),
+        Starting { id, kind } => (State::Starting, String::new(), kind, id, String::new(), none),
     };
     Row { state, name, title, id, why, source }
 }
@@ -138,7 +154,7 @@ impl Drivers {
             State::Unknown => self.asked = false,
             State::Restart => self.confirm_restart = true,
             State::Failed => self.removing = Task::start(move |_| drivers::remove(&name)).map(|task| (title, task)),
-            State::Unsupported => {}
+            State::Unsupported | State::Starting => {}
         }
     }
 
@@ -146,6 +162,11 @@ impl Drivers {
     pub fn frame(&mut self, ui: &mut Ui, top: i32) {
         self.follow(ui);
         let running = self.follow_install(ui);
+        let starting = self.rows.iter().any(|r| r.state == State::Starting);
+        if starting && !self.busy() && meokit::sys::now_ms().wrapping_sub(self.looked) >= STARTING_MS {
+            self.looked = meokit::sys::now_ms();
+            self.asked = drivers::graphics_starting();      // ended: ask for all rows again
+        }
         if !self.asked && !self.busy() {
             self.asked = true;
             self.list = Task::start(|_| drivers::rows());
@@ -189,6 +210,7 @@ impl Drivers {
                 State::Unknown => ("Cannot check", theme::yellow(), Some("Try again")),
                 State::Restart => ("Restart to finish", theme::yellow(), Some("Restart")),
                 State::Failed => ("Did not start", theme::red(), Some("Remove")),
+                State::Starting => ("Starting", theme::yellow(), None),
             };
             ui.row_h(ROW_H, |ui| {
                 let y = ui.place(0, ROW_H).y + ROW_H / 2;
@@ -227,6 +249,8 @@ impl Drivers {
         }
         if self.busy() {
             ui.request_frame_in(POLL_MS);
+        } else if starting {
+            ui.request_frame_in(STARTING_MS);
         }
     }
 }

@@ -212,6 +212,23 @@ pub(crate) fn fetch(address: &str, name: &str, limit: usize) -> Result<Vec<u8>, 
 
 /// Fetch a repository's list and check it: against `known`, the list accepted before, or as a new one.
 fn current(address: &str, known: Option<(&Listing, u32)>) -> Result<(Listing, Vec<u8>), String> {
+    signed(address, &Against {
+        pinned: known.map(|(l, _)| l.key),
+        next: known.and_then(|(l, _)| l.next),
+        min_serial: known.map_or(0, |k| k.1),
+        now: settings::now_utc(),
+    })
+}
+
+/// The list of the MeoOS repository at `address`, signed with the key the system was built with and not older than
+/// `min_serial`. It is not one of the added repositories: nothing of it is stored.
+pub(crate) fn official(address: &str, key: [u8; 32], min_serial: u32) -> Result<Listing, String> {
+    let against = Against { pinned: Some(key), next: None, min_serial, now: settings::now_utc() };
+    Ok(signed(address, &against)?.0)
+}
+
+/// Fetch repo.list and its signature and read it against `against`.
+fn signed(address: &str, against: &Against) -> Result<(Listing, Vec<u8>), String> {
     if !address.starts_with('/') && !address.starts_with("https://") {
         return Err(String::from("an address is https://... or a folder"));
     }
@@ -220,13 +237,7 @@ fn current(address: &str, known: Option<(&Listing, u32)>) -> Result<(Listing, Ve
     if sig.len() != 64 {
         return Err(String::from("invalid signature"));
     }
-    let against = Against {
-        pinned: known.map(|(l, _)| l.key),
-        next: known.and_then(|(l, _)| l.next),
-        min_serial: known.map_or(0, |k| k.1),
-        now: settings::now_utc(),
-    };
-    Ok((Listing::read(data, Some(&sig), &against)?, sig))
+    Ok((Listing::read(data, Some(&sig), against)?, sig))
 }
 
 /// Would the list the server has now be accepted? For the window's state column; nothing is stored.

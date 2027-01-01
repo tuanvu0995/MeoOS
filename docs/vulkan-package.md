@@ -12,7 +12,7 @@ Intel UHD 730 ([amd64: ANV](#amd64-anv), [intel-render-design.md](intel-render-d
 | Rust apps | they stay `no_std` and are linked against glibc through a small C layer; no new Rust target |
 | glibc | shipped unmodified as shared libraries, with the licence text and the exact source version named. Publishing the source is a **release task** |
 | Keys | the build's test keys only. The release key and where packages are hosted are open |
-| Composer | the system starts it from the vendor-signed package; no new permission that a manifest can ask for; off by default (**Planned**) |
+| Composer | the system starts it from the vendor-signed package; no new permission that a manifest can ask for; on by default once the package is there ([gpu-compositor.md](gpu-compositor.md#at-boot)) |
 | Two copies of glibc (here and in `webkit`) | accepted for now |
 
 ## Summary
@@ -158,6 +158,9 @@ Venus; amd64 holds ANV, and Venus too once it is built for amd64. Each driver ha
 - The size (about 26 MB of driver) is the price on real hardware; nothing loads it unless a program uses Vulkan.
 
 ### amd64: ANV
+
+The amd64 package is shown as **Intel graphics**, version 1.1.1 (the id stays `meo-vulkan`): Software's Drivers tab
+offers it on a machine with an Intel GPU ([missing-drivers.md](missing-drivers.md#the-graphics-package)).
 
 ```sh
 tools/anv/build.sh <mesa install dir> <work dir>            # on Debian trixie with the amd64 cross toolchain

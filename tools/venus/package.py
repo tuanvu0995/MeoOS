@@ -238,7 +238,7 @@ def amd64(tree, keys, out):
     write(os.path.join(licences, "NOTICE.txt"), AMD64_NOTICE +
           "".join("    %s  lib/%s\n" % (sha256(os.path.join(lib, n)), n) for n in sorted(AMD64_LIBRARIES)))
     conf = write(os.path.join(work, "meo-vulkan.conf"),
-                 "id = meo-vulkan\nname = Vulkan\nversion = 1.1.0\nshared-library = yes\nabi = 1\n")
+                 "id = meo-vulkan\nname = Intel graphics\nversion = 1.1.1\nshared-library = yes\nabi = 1\n")
     # the GPU composer, which the kernel starts from here (include/compose_gate.h)
     os.makedirs(os.path.join(stage, "libexec"))
     shutil.copy2(os.path.join(tree, "data/composer/composer"), os.path.join(stage, "libexec/composer"))
@@ -285,7 +285,7 @@ def main():
                   [cross.compile(os.path.join(HERE, "composer.c"), "composer", "-I" + os.path.join(ROOT, "include"),
                                  "-I" + HERE)])
     conf = write(os.path.join(work, "meo-vulkan.conf"),
-                 "id = meo-vulkan\nname = Vulkan\nversion = 1.1.0\nshared-library = yes\nabi = 1\n")
+                 "id = meo-vulkan\nname = Intel graphics\nversion = 1.1.1\nshared-library = yes\nabi = 1\n")
     package(os.path.join(out, "meo-vulkan.c3pkg"), vendor, conf, files=stage)
     package(os.path.join(out, "third-party", "meo-vulkan.c3pkg"), third, conf, files=stage)
     # to test updates of the library: the same files as a newer version, and as another ABI
