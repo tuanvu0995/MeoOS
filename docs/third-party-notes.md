@@ -11,13 +11,13 @@ advice**. The system is under the GNU AGPL version 3 or later; SenFS is under LG
 | lwIP 2.2.1 (IPv4 core, API, ethernet; subset, unmodified) | `third_party/lwip` | BSD-3-Clause | `COPYING`, `README.c3os`, SPDX lines in headers |
 | Linux i915 v6.12: interrupt and power well register numbers and the interrupt reset order, restated in our own code (no code copied) | `drivers/intel/igd_regs.h`, `igd.c` | MIT | the SPDX lines of the files in `display/` and `gt/`; the MIT text at the top of `i915_reg.h` and `i915_irq.c` |
 | Linux i915 v4.4, v5.4 and v6.12: Broadwell (Gen8) register numbers (display, interrupts, watermarks, forcewake, engines, fuses) and device ids, cross-checked with Intel's Broadwell PRM and restated in our own code (no code copied). Files: v4.4 `i915_reg.h`, `i915_drv.h`, `i915_gem_gtt.h`, `intel_lrc.h`, `include/drm/i915_drm.h`; v5.4 `i915_reg.h`, `gt/intel_lrc.h`, `include/drm/i915_pciids.h`; v6.12 `display/intel_display_power_map.c`. The Broadwell GT3 topology and timestamp clock in `docs/mbp2015-plan.md` were checked against Mesa 24.0 `src/intel/dev/intel_device_info.c` (MIT) | `drivers/intel/igd_gen8_regs.h`, `igd_gen8.c`, `igd_dump.c` | MIT | the MIT text at the top of `i915_reg.h`, `i915_drv.h`, `i915_gem_gtt.h`, `intel_lrc.h`, `i915_drm.h` and `i915_pciids.h`; the SPDX line of `intel_display_power_map.c` |
-| libdrm 2.4.125, core library (subset, unmodified); part of the package `meo-vulkan`, not of the system image | `third_party/libdrm`, built by `tools/libdrm` | MIT | the notice in each file, collected in `LICENSE`; `README.c3os` |
-| Monocypher (unmodified) | `third_party/monocypher` | BSD-2-Clause **or** CC0-1.0, user's choice | `LICENCE.md`, `README.c3os` |
+| libdrm 2.4.125, core library (subset, unmodified); part of the package `meo-vulkan`, not of the system image | `third_party/libdrm`, built by `sdk/tools/libdrm` | MIT | the notice in each file, collected in `LICENSE`; `README.c3os` |
+| Monocypher (unmodified) | `sdk/third_party/monocypher` | BSD-2-Clause **or** CC0-1.0, user's choice | `LICENCE.md`, `README.c3os` |
 | Symphonia 0.6.1, ten crates (**modified**: made `no_std`, faults fixed) | `third_party/symphonia`, rebuilt by its `port.py`; used by `rust/audiodec` | MPL-2.0 | crate manifests, `LICENSE`, `README.c3os` |
 | Opus 1.6.1, fixed-point decoder (subset, unmodified) | `third_party/opus`, copied by its `vendor.py`; used by `rust/audiodec` | BSD-3-Clause | `COPYING`, `README.c3os` |
 | FFmpeg 9.1 headers (unmodified, only those the decoder includes; no FFmpeg code) | `third_party/ffmpeg-headers`; used by `rust/video-decoder` | LGPL-2.1-or-later | header notices, `COPYING.LGPLv2.1`, `README.c3os` |
 | hashbrown, libm, log, num-traits, bytemuck, smallvec and the like: small crates that Symphonia needs | `rust/audiodec/Cargo.lock`, `rust/musiccore/Cargo.lock`, downloaded by cargo | MIT OR Apache-2.0, except `libm` (MIT) and `foldhash` (Zlib) | crate manifests |
-| JetBrains Mono typeface: rendered glyph bitmaps only (the one font of the whole interface) | `gui/gfx_fontdata.c`, generator `tools/genfont.py`; license text `third_party/fonts/JetBrainsMono-OFL.txt` | SIL OFL 1.1 | license text from the JetBrains Mono repository |
+| JetBrains Mono typeface: rendered glyph bitmaps only (the one font of the whole interface) | `sdk/gui/gfx_fontdata.c`, generator `sdk/tools/genfont.py`; license text `third_party/fonts/JetBrainsMono-OFL.txt` | SIL OFL 1.1 | license text from the JetBrains Mono repository |
 | JetBrains Mono typeface: a TrueType font cut down from JetBrains Mono Regular (no hinting or layout tables, zlib compressed), embedded in the programs that print text and, cut down further, in the PDF files they write | `third_party/fonts/JetBrainsMono-Regular-print.ttf.z`, generator `tools/genprintfont.py`; license text `third_party/fonts/JetBrainsMono-OFL.txt` | SIL OFL 1.1 (no reserved font name) | license text from the JetBrains Mono repository |
 | IANA Time Zone Database 2026f: `tzdata.zi`, unmodified; the time zone table is generated from it by `tools/mktz.py` | `third_party/tzdata` | Public domain | statement in the file, `README.c3os` |
 | dav1d 1.5.4 (AV1 decoder in C with ARM64 assembly; subset, unmodified; `config/` is our own) | `third_party/dav1d` | BSD-2-Clause | `COPYING`, `README.c3os` |
@@ -32,7 +32,7 @@ advice**. The system is under the GNU AGPL version 3 or later; SenFS is under LG
 | GCC runtime library (`-lgcc`, linked into the kernel image) | toolchain, not in the repository | GPL-3.0-or-later with the GCC Runtime Library Exception | toolchain documentation |
 | Rust `core`, `alloc`, `compiler_builtins` (linked into each Rust app, which the system image contains) | toolchain, not in the repository | MIT OR Apache-2.0 | Rust toolchain |
 | External Rust crates linked into the system image: TLS (rustls and the crates under it, part of `wget`), media (helpers of Symphonia), compression (`miniz_oxide`) | fetched by cargo; versions in the `Cargo.lock` of `rust/c3apps`, `rust/music`, `rust/video` and `rust/wget` | mostly MIT or Apache-2.0; also BSD-3-Clause, ISC and Zlib, listed crate by crate with the texts in [rust-crates.txt](../third_party/licenses/rust-crates.txt) | crate sources on crates.io |
-| Unicode Character Database 13.0.0: tables of zero-width and wide characters derived from it | `lib/utf8.c` | Unicode License V3 ([text](../third_party/licenses/Unicode-3.0.txt)) | unicode.org/license.txt |
+| Unicode Character Database 13.0.0: tables of zero-width and wide characters derived from it | `sdk/lib/utf8.c` | Unicode License V3 ([text](../third_party/licenses/Unicode-3.0.txt)) | unicode.org/license.txt |
 | Mozilla's root CA set, as published by the curl project (the certificates; and their subject names, keys and name constraints) | `data/ca/cacert.pem`, and `data/ca/roots.c3ca` built from it by `tools/mkcabundle.py` | MPL-2.0 | `NOTICE.md` |
 | libm 0.2.16 (mathematical functions), unmodified, fetched by cargo; linked into `/system/apps/awk` | `rust/awk/Cargo.lock` | MIT | crate manifest |
 | zune-jpeg 0.5.19 with zune-core 0.5.6 (JPEG decoder; from crates.io, not vendored). **Test reference only**: a dev-dependency of `c3pixel`, compiled for `cargo test` and the host benchmark, never linked into the library, an app or the system image | `rust/c3pixel/Cargo.toml` (`[dev-dependencies]`), `rust/c3pixel/Cargo.lock` | MIT OR Apache-2.0 OR Zlib, user's choice | `Cargo.toml` and the `LICENSE-*` files of both crates |
@@ -58,7 +58,7 @@ KeyApp (`rust/keyvault`, `rust/c3apps/src/apps/keyapp.rs`, [keyapp-design.md](ke
 Argon2id, XChaCha20-Poly1305 and `crypto_wipe` are the Monocypher already in the tree, called through a small FFI layer
 (`rust/keyvault/src/mono.rs`), and the vault format around them was written for this project. `user/user.mk` builds
 Monocypher into the C library for apps; only KeyApp links it. For the host tests
-`rust/keyvault/build.rs` compiles `third_party/monocypher/monocypher.c` with the host compiler. The test vectors in
+`rust/keyvault/build.rs` compiles `sdk/third_party/monocypher/monocypher.c` with the host compiler. The test vectors in
 `rust/keyvault/src/tests.rs` are the published ones from RFC 9106 (Argon2id) and the XChaCha20-Poly1305 IETF draft;
 `rust/keyvault/testdata/golden-v1.kv` is a vault generated by the tests from made-up data.
 
@@ -69,12 +69,12 @@ finding that none existed.
 
 | Art | Where | Origin |
 |---|---|---|
-| Account pictures (avatars) | `gui/avatars/`, generated into `lib/avatars.c` | SVG shapes written in code by Claude (an AI model). No image generator, no reference recorded. The source script is not in the repository yet, and the committed PNG files have not been checked against it |
+| Account pictures (avatars) | `sdk/gui/avatars/`, generated into `sdk/lib/avatars.c` | SVG shapes written in code by Claude (an AI model). No image generator, no reference recorded. The source script is not in the repository yet, and the committed PNG files have not been checked against it |
 | App icons of the system's apps (the first set) | `gui/appicons/`, generated into `gui/appicons.c` | drawn in code by Claude, no reference recorded |
-| 12 px line icons | `tools/design/genicons.py`, generated into `gui/icons12.c` | the icons that are in the design were drawn by Claude, with no icon library imported. The file has not been compared with the design's list: the origin of any icon not in that list is unknown |
-| Cat logo | `tools/design/logo.py`, generated into `gui/icons12.c`, `gui/splash_logo.c` and the Hills wallpaper (`rust/c3apps/src/desktop/pictures.rs`) | The logo was drawn for MeoOS from the project owner's own sketch, with the help of Claude. |
+| 12 px line icons | `sdk/tools/design/genicons.py`, generated into `sdk/gui/icons12.c` | the icons that are in the design were drawn by Claude, with no icon library imported. The file has not been compared with the design's list: the origin of any icon not in that list is unknown |
+| Cat logo | `sdk/tools/design/logo.py`, generated into `sdk/gui/icons12.c`, `gui/splash_logo.c` and the Hills wallpaper (`rust/c3apps/src/desktop/pictures.rs`) | The logo was drawn for MeoOS from the project owner's own sketch, with the help of Claude. |
 | Pointer shapes | `tools/pointers/*.svg`, generated into `gui/cursor_art.c` | SVG shapes written by Claude for MeoOS; nothing traced or taken from another cursor set. The generator draws them with `rsvg-convert` (librsvg), a tool that is not distributed |
-| Window buttons (close, minimize, maximize) | `include/uitheme.h` (`UI_DS_TB_*`), drawn by `gui/compositor.c` | MeoOS's own colours; plain circles drawn by the code |
+| Window buttons (close, minimize, maximize) | `sdk/include/uitheme.h` (`UI_DS_TB_*`), drawn by `gui/compositor.c` | MeoOS's own colours; plain circles drawn by the code |
 
 ## Documentation tools
 

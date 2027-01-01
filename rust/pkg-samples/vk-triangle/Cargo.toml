@@ -10,9 +10,9 @@ crate-type = ["staticlib"]
 path = "src/lib.rs"
 
 [dependencies]
-meokit = { path = "../../meokit" }
+meokit = { path = "../../../sdk/rust/meokit" }
 # Vulkan (ash) and the window, on glibc
-meovk = { path = "../../meovk" }
+meovk = { path = "../../../sdk/rust/meovk" }
 
 [profile.release]
 opt-level = "s"

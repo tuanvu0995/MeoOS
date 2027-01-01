@@ -28,7 +28,7 @@ at the same folder: nothing of the system's own C library is mixed in.
 The packages that only **write** video or sound (`libx264`, `libx265` and others) cannot be left out: `libavcodec`
 names them, so the loader refuses it without them.
 
-Its icon is `rust/c3apps/src/apps/mediacodecs.icon.txt`, converted with `tools/c3pkg.py icon` and compiled into
+Its icon is `rust/c3apps/src/apps/mediacodecs.icon.txt`, converted with `sdk/tools/c3pkg.py icon` and compiled into
 Software.
 
 ## The pinned list
@@ -88,7 +88,7 @@ flowchart LR
    boot.
 3. **Updating** is the same with a newer list: the new folder replaces the old one as a whole.
 
-The system call is `C3_pkg_codecs` (0x10D1, `include/pkg.h`): state, begin (uses up the consent), commit, remove.
+The system call is `C3_pkg_codecs` (0x10D1, `sdk/include/pkg.h`): state, begin (uses up the consent), commit, remove.
 It needs the "system" permission class. The consent given at "begin" lasts an hour for that program.
 
 Disk space: about twice the installed size and one package are needed while installing.

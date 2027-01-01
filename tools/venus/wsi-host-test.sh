@@ -10,8 +10,8 @@ plain=
 trap 'rm -rf "$work"' EXIT
 ${CC:-cc} -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-misleading-indentation -shared -fPIC \
     $plain \
-    -iquote "$src" -iquote "$src/../../include" -o "$work/libwsi.so" "$src/wsi.c" -lpthread
-${CC:-cc} -O1 -g -Wall -Wextra -Wno-missing-field-initializers -rdynamic $plain -iquote "$src" -iquote "$src/../../include" \
+    -iquote "$src" -iquote "$src/../../sdk/tools/venus" -iquote "$src/../../sdk/include" -iquote "$src/../../include" -o "$work/libwsi.so" "$src/wsi.c" -lpthread
+${CC:-cc} -O1 -g -Wall -Wextra -Wno-missing-field-initializers -rdynamic $plain -iquote "$src" -iquote "$src/../../sdk/tools/venus" -iquote "$src/../../sdk/include" -iquote "$src/../../include" \
     -o "$work/test" "$src/wsi-host-test.c" -lvulkan
 cat > "$work/layer.json" <<JSON
 { "file_format_version": "1.2.0", "layer": { "name": "VK_LAYER_MEOOS_wsi", "type": "GLOBAL",

@@ -1,7 +1,7 @@
 // Host test wrapper for the events of a window under a question and the queue of launches (run by
 // tools/test-input.sh).
 extern crate alloc;
-#[path = "../rust/meokit/src/owner.rs"]
+#[path = "../sdk/rust/meokit/src/owner.rs"]
 mod owner;
 use owner::{route, OpenQueue, Route};
 

@@ -110,7 +110,7 @@ asks no search permission: the operation that follows does.
 - **A link inside an always-closed place is not followed for a sandboxed app; the call is refused.** The caller
   passes a predicate that the resolver asks, with the link's own path, before it reads the link. It must not
   prompt. It fits the code: the `SBX_PATH_NEVER` answers of `sbx_core_path` are decided before any grant is
-  read (`kernel/sandbox_core.c:583-617`), so they can be split into a pure function that takes no sandbox lock
+  read (`sdk/kernel/sandbox_core.c:583-617`), so they can be split into a pure function that takes no sandbox lock
   under `fs_lock`. "Closed" means closed for reading.
 - **No path buffer on the stack, and no length written as a number.** The work buffers come from the heap and
   take their sizes from `VPATH_MAX`, so the resolver works unchanged with 256 or 1024. A target that does not
@@ -186,7 +186,7 @@ take a path as written (a program file that is a link is not started).
 32-bit inode number, so the sizes (`include/vfs.h:31`, shared with `meokit`) do not change. Programs need
 `st_ino` to see that two paths are one file (`cp`, `du`, Go's `SameFile`).
 
-**The user library keeps "never follows":** programs reach the file system through `user/lib/fs.c`, so
+**The user library keeps "never follows":** programs reach the file system through `sdk/user/lib/fs.c`, so
 `vfs_stat` there passes `AT_SYMLINK_NOFOLLOW` and `vfs_opendir` passes `O_NOFOLLOW`, and a new
 `vfs_stat_follow` serves callers that want the target. Walkers that list and stat never enter a link without
 edits. `vfs_open` follows, as on Linux, so code that writes needs section 7.
@@ -224,7 +224,7 @@ sandboxed app EACCES, although reading what it leads to might be allowed. This i
 
 **Every check receives the result of `vfs_realpath` and looks at that path only.** The one other check is the
 closed-place question about a link's own location (section 3). With that, the path rules
-(`kernel/sandbox_core.c:581-637`) need no change, and the statement that there are no links
+(`sdk/kernel/sandbox_core.c:581-637`) need no change, and the statement that there are no links
 (`docs/sandbox-design.md:281-282`, `proc/syscall.c:84-85`) is replaced by section 1.
 
 | Concern | Rule |
@@ -254,7 +254,7 @@ over any file.
 | Work | Where |
 |---|---|
 | App data creation and removal | `kernel/sandbox.c:408, 1057-1157` |
-| Package install and upgrade, and removal. Packages hold only files today (`include/pkg.h:74-77`), so link entries cannot occur; a format that gains them must refuse them | `kernel/pkg.c` |
+| Package install and upgrade, and removal. Packages hold only files today (`sdk/include/pkg.h:74-77`), so link entries cannot occur; a format that gains them must refuse them | `kernel/pkg.c` |
 | Account creation and removal, ownership walks: a link met in a walk is skipped, not followed | `kernel/users.c:508-531` |
 | Writes to the settings and grant databases | `kernel/users.c:80-100`, `kernel/sandbox.c` |
 | Logs | `kernel/svc_log.c:46-150` |
@@ -334,7 +334,7 @@ answers on its standard output, so the asker must start it with a pipe. A progra
 spawn only its own helpers (`proc/spawn.c:224, 256`), and putting a window over the asker's is refused to it
 (`proc/spawn.c:225-226`). `C3_launch` (`proc/sys_c3.c:42-50`) gives the starter no pipe, and a chooser without
 an asking window answers "cancelled" (`rust/c3apps/src/apps/filechooser.rs:6-10`). `meokit::chooser` says the
-same (`rust/meokit/src/chooser.rs:2-3`). The check is needed when the chooser is opened to sandboxed apps.
+same (`sdk/rust/meokit/src/chooser.rs:2-3`). The check is needed when the chooser is opened to sandboxed apps.
 
 ## 8. Order of work
 

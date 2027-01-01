@@ -12,7 +12,7 @@ bench = false
 
 [dependencies]
 music = { path = "../music" }
-meokit = { path = "../meokit" }
+meokit = { path = "../../sdk/rust/meokit" }
 songfile = { path = "../songfile" }
 
 [profile.release]

@@ -66,7 +66,7 @@ inside the display server (section 6).
 
 ## 2. App present contract
 
-What an app can rely on when it shows its drawing (`include/win.h`):
+What an app can rely on when it shows its drawing (`sdk/include/win.h`):
 
 | Question | Answer |
 |---|---|
@@ -141,7 +141,7 @@ falls into the window. *Frames per key* tells the two cases apart. Keys are sent
 `tools/guiperf.py keys` runs only this scenario. *Loop passes*: iterations of the display server's loop.
 
 A baseline is the same tip with only the counters: take `gui/guiperf.c`, `gui/guiperf.h`, the `COUNT`
-lines of `gui/gfx.c`, and the calls `guiperf_wakeup`, `guiperf_frame`, `guiperf_key`, `guiperf_shown`,
+lines of `sdk/gui/gfx.c`, and the calls `guiperf_wakeup`, `guiperf_frame`, `guiperf_key`, `guiperf_shown`,
 `guiperf_part`, `gui_mem_stats` and `gui_win_info` in `gui/compositor.c`, on top of the commit before this work.
 
 ## 4. Results

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Prepare an Ubuntu x86-64 CI machine to build and test MeoOS (docs/ci.md): QEMU, the Rust toolchain, <arch>-elf
-# toolchains and the SenFS submodule. For a throw-away machine: it installs packages with sudo.
+# toolchains and the sdk and senfs submodules. For a throw-away machine: it installs packages with sudo.
 #     tools/ci/setup.sh amd64 [arm64]
 set -eu
 [ $# -gt 0 ] || { echo "usage: tools/ci/setup.sh amd64 [arm64]" >&2; exit 2; }
@@ -25,5 +25,5 @@ sudo apt-get install -y -qq --no-install-recommends $packages
 rustup toolchain install "$rust" --profile minimal --component rustfmt $(printf -- '--target %s ' $targets)
 dir=${RUNNER_TEMP:-/tmp}/toolchain
 for a in $toolchains; do tools/ci/elf-toolchain.sh "$a" "$dir"; done
-git submodule update --init senfs
+git submodule update --init sdk senfs
 if [ -n "${GITHUB_PATH:-}" ]; then echo "$dir" >> "$GITHUB_PATH"; else echo "add to PATH: $dir"; fi

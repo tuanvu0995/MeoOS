@@ -242,9 +242,9 @@ def main():
 
     @test
     def rust_keygen():
-        check("the Rust binding's structures match include/ssh.h", run([RCLIENT, "layout"])[0] == 0)
+        check("the Rust binding's structures match sdk/include/ssh.h", run([RCLIENT, "layout"])[0] == 0)
         rc, out, _ = run([sys.executable, os.path.join(HERE, "check-binding.py")])
-        check("the Rust binding's functions and constants match include/ssh.h", rc == 0, out.decode())
+        check("the Rust binding's functions and constants match sdk/include/ssh.h", rc == 0, out.decode())
         rc, text, _ = rust(["ssh-keygen"])
         key = T("rhome/.ssh/id_ed25519")
         check("ssh-keygen: key pair, fingerprint shown", rc == 0 and "Fingerprint: SHA256:" in text and os.path.exists(key), text)

@@ -30,7 +30,7 @@ handler. What is not built is marked *Planned* and listed in [Open ends](#open-e
 
 ## Permissions
 
-`include/sandbox.h`, `enum sbx_perm`. The numbers are part of the manifest and the grant file: append only.
+`sdk/include/sandbox.h`, `enum sbx_perm`. The numbers are part of the manifest and the grant file: append only.
 The key is the name used in `package.conf`, by the `sandbox` command and in the log.
 
 | # | Key | Shown as | Lets an app | Enforced |
@@ -63,7 +63,7 @@ the screen. The three folders are separate permissions and are resolved by path 
 sandbox never creates them. "All files" covers them.
 
 Settings lists only permissions with something behind them (`sbx_desc.live`), in keeping with the rule that
-Settings shows no fake controls. Setting `live` to 1 in `kernel/sandbox_core.c` is all it takes to show one.
+Settings shows no fake controls. Setting `live` to 1 in `sdk/kernel/sandbox_core.c` is all it takes to show one.
 
 Always allowed, no permission needed: the app's own data folder, reading its own program folder, reading
 `/proc`, `/bin` and `/system`, the devices under `/dev`, its own windows, time, memory, ending itself.
@@ -77,7 +77,7 @@ Input control and installing development builds are only for packages signed by 
 run in the sandbox; third-party apps never get them. Screen capture and listening on the network were
 restricted in the same way until the owner decided that third-party apps may ask for them.
 
-Every app has an **origin**, `enum app_origin` in `include/app_origin.h` (shared with the installer):
+Every app has an **origin**, `enum app_origin` in `sdk/include/app_origin.h` (shared with the installer):
 
 | Value | Name | What | Sandboxed |
 |---|---|---|---|
@@ -90,9 +90,9 @@ Every app has an **origin**, `enum app_origin` in `include/app_origin.h` (shared
   `bool pkg_signer_is_vendor(const char *id)` (`kernel/pkg.c`, referenced weakly in one place,
   `vendor_signed()` in `kernel/sandbox.c`). Nothing in the manifest or anything else the app says plays a part.
   Zero is third party, so every failure is closed.
-* **Restricted permissions** are one mask, `SBX_RESTRICTED` in `include/sandbox.h`: `input`, `dev-install`. An app may hold one only if it is first party (or system) **and** its manifest
+* **Restricted permissions** are one mask, `SBX_RESTRICTED` in `sdk/include/sandbox.h`: `input`, `dev-install`. An app may hold one only if it is first party (or system) **and** its manifest
   declares it. For a third-party app they are removed from what it "asks for" (`may_hold()` in
-  `kernel/sandbox_core.c`), so with one rule the check answers deny, the prompt is never shown, `sbx_set`
+  `sdk/kernel/sandbox_core.c`), so with one rule the check answers deny, the prompt is never shown, `sbx_set`
   and the Settings switch refuse, a record in the grant store is not honoured, and Settings does not list
   them. A first-party app is still asked like any app: the user decides.
 * `screen` is asked for like any permission, by third-party apps too, and can be switched off again in System
@@ -147,7 +147,7 @@ controls. **The kernel does not enforce this yet**: see the end of this section.
 
     jit = app.elf, libexec/jsengine
 
-`tools/c3pkg.py` stores it in the package as the file `app.jit`, one program per line, `app.elf` or
+`sdk/tools/c3pkg.py` stores it in the package as the file `app.jit`, one program per line, `app.elf` or
 `libexec/<name>`, each ending in a newline ([packages.md](packages.md#running-generated-code)). The package
 signature covers it. A file with anything else in it declares nothing. The manifest note cannot declare it: bit
 17 there is ignored, so a program file alone never gets the permission.
@@ -220,7 +220,7 @@ package declares `jit` or not and whatever the user answered.
 
 A process with the [developer mark](developer-mark.md) is a tool the user runs from their own shell: a compiler,
 `git`, a build. It gets what a build needs and nothing else. All of this is in `kernel/sandbox.c` and
-`kernel/sandbox_core.c`.
+`sdk/kernel/sandbox_core.c`.
 
 **The switch.** Each user has a Developer switch, **off** by default, kept in the grant store. Turning it on takes
 an administrator's consent (`developer-on`, target: the user's name): the dialog for System Settings > Privacy,
@@ -288,7 +288,7 @@ Unknown bits in `request`, an unknown bit in `flags`, a non-zero `reserved`, ano
 manifest invalid; an app with an invalid or missing manifest may ask for nothing.
 
 It is the descriptor of an **ELF note** with owner `c3os` and type 1, in the input section **`.note.c3os`**
-(`user/app.ld` keeps it and gives it a `PT_NOTE` segment). 36 bytes in all:
+(`sdk/user/app.ld` keeps it and gives it a `PT_NOTE` segment). 36 bytes in all:
 
 ```
 05 00 00 00   namesz = 5
@@ -301,12 +301,12 @@ It is the descriptor of an **ELF note** with owner `c3os` and type 1, in the inp
 The loader keeps the descriptor in `proc->manifest`. One parser exists and everyone uses it:
 `sbx_manifest_parse(desc, len, &m)` for a descriptor, `sbx_note_find(notes, len, &m)` for the bytes of a
 `PT_NOTE` segment and `sbx_elf_manifest(read, ctx, scratch, len, &m)` for a whole program file, all in
-`kernel/sandbox_core.c`. Reading a file tells three things apart: a manifest (0), a well-formed program
+`sdk/kernel/sandbox_core.c`. Reading a file tells three things apart: a manifest (0), a well-formed program
 without one (`SBX_E_NONE`: it declares nothing and is let in), and a file that cannot be read, is cut short or
 is not a program (`SBX_E_FILE`) or has a malformed note: those are refused at install
 (`pkg_install_check`: `-EIO`, `-EINVAL`) and get no permissions at all when run. "Cannot tell" is never taken
 as "declares nothing". That file has no kernel dependencies: the installer and
-host tools compile it as it is (`cc -Iinclude kernel/sandbox_core.c`).
+host tools compile it as it is (`cc -Iinclude sdk/kernel/sandbox_core.c`).
 
 In Rust, once, in the program file (`src/bin/<name>.rs`) so that only that program carries it:
 
@@ -378,7 +378,7 @@ path: `[sandbox] demo: documents denied (/root/Documents/doc.txt)`.
 **Launching.** With the "Open other apps" permission a sandboxed app starts a program **by its name and
 nothing else**: the whole command line must be exactly one program name (a system app or an installed app;
 spaces around it are ignored). No arguments at all, no path, no built-in command, no package that runs inside
-the kernel, no shell syntax: anything else is `-EACCES` (`sbx_launch_name()` in `kernel/sandbox_core.c`,
+the kernel, no shell syntax: anything else is `-EACCES` (`sbx_launch_name()` in `sdk/kernel/sandbox_core.c`,
 `perm_check_launch()`). The started program runs under its own identity and sandbox. Why no arguments: a
 system app started this way runs unrestricted as the caller's user, so a path handed to it would make it read
 or write where the caller may not (a confused deputy). System callers are not limited. A later "open this file
@@ -411,7 +411,7 @@ does not see. A hidden file is not selected while hidden files are not listed.
 
 **Settings.** A sandboxed app reaches only the settings that are about looks and sound: keys starting with
 `ui.`, `menubar.`, `time.`, `input.` or `sound.` (one table, `sbx_setting_key_ok()` in
-`kernel/sandbox_core.c`). It may read those freely and change them with the "System settings" permission.
+`sdk/kernel/sandbox_core.c`). It may read those freely and change them with the "System settings" permission.
 Every other key (`session.*`, `privacy.*`, `keyapp.*`, `notify.*`, anything new) is `-EACCES` for reading and
 writing, whatever was granted: some of them steer the system (`session.autostart` is a command line run at
 login, `privacy.remote_dev` is the remote development switch). The hook is
@@ -438,7 +438,7 @@ with no permission, no manifest entry and no prompt:
 
 Only what is root's: every existing part of the path belongs to root and is writable by nobody else (no
 group or other write bit). `perm_check_path()` asks the file system, with `sbx_system_path()` (and for a library's
-folder `sbx_package_of()`) and `sbx_system_trusted()` of `kernel/sandbox_core.c`. An app's own libraries are the
+folder `sbx_package_of()`) and `sbx_system_trusted()` of `sdk/kernel/sandbox_core.c`. An app's own libraries are the
 exception: they are allowed by the [dependency rule](#shared-libraries-of-an-app), which asks the installer only.
 Anything else at these places (a user's file, a file or a
 folder that others may write) falls under the [path rule](#path-rule) like any other path. A file that is not
@@ -478,7 +478,7 @@ that opens a path, and a helper without the files right still reads its own pack
   [library](#system-libraries), and follows the links there. The browser's web process needs it for web media.
 * **The rest of `/data/codecs`** no sandboxed app reads, lists or follows a link in, whatever was granted.
 * **A codec reader** started without the files right (`C3_SPAWN_NO_FILES`, [helpers.md](helpers.md)) reads and maps
-  the one folder named for it in `sbx_codec_folder()` (`kernel/sandbox_core.c`), and nothing else there:
+  the one folder named for it in `sbx_codec_folder()` (`sdk/kernel/sandbox_core.c`), and nothing else there:
 
   | Program | Folder |
   |---|---|
@@ -555,7 +555,7 @@ named.
 
 ### Path rule
 
-`sbx_core_path(app, uid, abs, home, write)` in `kernel/sandbox_core.c`, in this order:
+`sbx_core_path(app, uid, abs, home, write)` in `sdk/kernel/sandbox_core.c`, in this order:
 
 1. the grant store (`/etc/sandbox.db*`), the keychain vault (`/data/keyapp`), the
    [codec folder](#the-codec-folder) (`/data/codecs`, its libraries excepted), the Trash of any user on any
@@ -668,10 +668,10 @@ so only it decides that a paste happened, never from what an app says and never 
 * Ctrl+V, Ctrl+Shift+V, Leader+V or Shift+Insert, pressed on the focused window, after the keymap; a repeat of a held key
   does not count;
 * a pick in the [clipboard history](text-input.md#clipboard-history);
-* choosing a menu bar item that the app declared as its **paste item** (third field `p`, `include/win.h`). The
+* choosing a menu bar item that the app declared as its **paste item** (third field `p`, `sdk/include/win.h`). The
   system writes "Paste" on it itself. An open menu that has such an item, before or after, closes on any change
   of the app's menus, and a dimmed item cannot be chosen. The toolkit declares every item named "Paste" this way
-  (`rust/meokit/src/menumodel.rs`).
+  (`sdk/rust/meokit/src/menumodel.rs`).
 
 What it gives is one read of the content that was on the clipboard at that moment, to the program that owns that
 window, within one second (`PASTE_MS`) and while the window keeps the focus. It **ends at once** with a focus change,
@@ -697,7 +697,7 @@ Limits:
 ### A file the user picks
 
 A sandboxed app opens one file of the user's choice without any files permission: `meokit::chooser::choose_open`,
-or `file_pick()` in C ([filepick.h](../include/filepick.h)). The user picks in the system's file chooser, and the
+or `file_pick()` in C ([filepick.h](../sdk/include/filepick.h)). The user picks in the system's file chooser, and the
 app gets a **read-only descriptor and the base name**, never a path. Nothing is stored: the right is the
 descriptor. Saving works the same way with `choose_save` or a `C3_PICK_SAVE` request, described below.
 
@@ -776,7 +776,7 @@ refuses this one call and asks again next time.
 * The prompt is shown only while a display runs and the session is active (`session_state() == SESSION_ACTIVE`).
   Otherwise the call is refused and the permission stays **undecided**: never allowed, and asked again at the
   next use after unlocking.
-* One question on the screen at a time; up to 8 wait in order (`sbx_pq_*` in `kernel/sandbox_core.c`). An app
+* One question on the screen at a time; up to 8 wait in order (`sbx_pq_*` in `sdk/kernel/sandbox_core.c`). An app
   holds at most one place per user. When others wait, an unanswered question gives way after 30 seconds; with
   nobody waiting permd closes it after 110 seconds (the kernel's own limit is two minutes), which counts as
   closing the window. Either way it ends **undecided**: never allowed, never recorded as denied. After two
@@ -864,7 +864,7 @@ The two are different sets, not steps of one ladder: a helper cannot ask to beco
 
 ### The server level
 
-`C3_sbx_confine(const struct c3_confine *)` (`include/confine.h`, `proc/confine.c`): a **system app running as
+`C3_sbx_confine(const struct c3_confine *)` (`sdk/include/confine.h`, `proc/confine.c`): a **system app running as
 root** becomes an ordinary account and keeps only what a file server needs, on files below at most 8 folders,
 each read-only or read-write. For good: a second call, and any other restriction, is refused. Its one user is
 the sharing server ([sharing.md](sharing.md)).
@@ -898,12 +898,12 @@ trust. A decoder taken over by a crafted file then reaches the screen area and t
 had, the file it was playing, and nothing else.
 
 ```rust
-sandbox::restrict_player() -> Result<(), i32>          // rust/meokit/src/sandbox.rs, with an example
+sandbox::restrict_player() -> Result<(), i32>          // sdk/rust/meokit/src/sandbox.rs, with an example
 ```
 
 ```c
 long C3_sbx_restrict(int level);                       /* level = C3_RESTRICT_PLAYER */
-int  sbx_restrict_player(void);                        /* user/lib/sandbox.c */
+int  sbx_restrict_player(void);                        /* sdk/user/lib/sandbox.c */
 ```
 
 Returns 0 (also when the process is a player already), `-EINVAL` for another level, `-EBUSY` when a descriptor
@@ -1007,7 +1007,7 @@ For the archive extractor and file previews: a strict level that keeps one folde
 
 ## System calls
 
-`0x1050`-`0x105F` (`include/sandbox.h`, `kernel/sandbox_sys.c`); C wrappers in `user/lib/sandbox.c`.
+`0x1050`-`0x105F` (`sdk/include/sandbox.h`, `kernel/sandbox_sys.c`); C wrappers in `sdk/user/lib/sandbox.c`.
 
 | Nr | Call | Who | Result |
 |---|---|---|---|
@@ -1031,7 +1031,7 @@ peer as the user both run as.
 
 ## API
 
-Rust, for apps (`rust/meokit/src/sandbox.rs`):
+Rust, for apps (`sdk/rust/meokit/src/sandbox.rs`):
 
 ```rust
 sandbox::status(Permission::Documents) -> Status      // Allowed / Denied / NotAsked, never asks
@@ -1050,7 +1050,7 @@ sandbox::query("notes", Permission::KeychainOthers) -> Status     // the peer's 
 sandbox::request_for("notes", Permission::KeychainOthers) -> bool // prompt in the peer's name
 ```
 
-C, for the kernel and other subsystems (`include/sandbox.h`; these trust their caller):
+C, for the kernel and other subsystems (`sdk/include/sandbox.h`; these trust their caller):
 
 | Function | For |
 |---|---|
@@ -1064,9 +1064,9 @@ C, for the kernel and other subsystems (`include/sandbox.h`; these trust their c
 | `int sbx_set(int app, int uid, int perm, bool allow)`, `int sbx_reset(int app, int uid)`, `int sbx_app_info(int index, int uid, out)` | Settings-like kernel code; `app` from `sbx_find(id)` |
 | `int sbx_on_change(cb)` with `cb(const char *app_id, int uid, int perm, bool allowed)`, `uint32_t sbx_version()` | the service manager (audio polls `sbx_version()`): called after a user's grant changed (switch, prompt answer, reset, an upgrade that asks for less, removal of the app: then `allowed` = false for each grant that went away). Task context, no sandbox lock held; it may call `sbx_query()` and take its own locks, and must be short. Two quick changes may arrive in either order: read the standing again with `sbx_query()`. Loading the store at boot is not a change. `sbx_version()` is the generation counter to poll. Up to 8 subscribers (`SBX_MAX_WATCHERS`) |
 | `bool sbx_remote_allowed(uid, what)` | the [remote development](#remote-development) commands (*Planned*) |
-| `sbx_manifest_parse`, `sbx_note_find`, `sbx_id_ok`, `sbx_by_key`, `sbx_describe` | the standalone parser and names (`kernel/sandbox_core.c`) |
+| `sbx_manifest_parse`, `sbx_note_find`, `sbx_id_ok`, `sbx_by_key`, `sbx_describe` | the standalone parser and names (`sdk/kernel/sandbox_core.c`) |
 
-Adding a permission: append to `enum sbx_perm` and to `descs[]` in `kernel/sandbox_core.c`, to `Permission`
+Adding a permission: append to `enum sbx_perm` and to `descs[]` in `sdk/kernel/sandbox_core.c`, to `Permission`
 in `sandbox.rs`, and, if a system call class should require it, add the class to `include/perm.h` and to
 `class_to_perm` in `kernel/sandbox.c`.
 
@@ -1081,7 +1081,7 @@ performs one operation without a window and exits with 0 or 1 (`demo read /etc/p
 
 **Locking** (several cores: [smp.md](smp.md)).
 
-* **The tables** (apps, grants, the question queue, all in `kernel/sandbox_core.c`) are touched only inside
+* **The tables** (apps, grants, the question queue, all in `sdk/kernel/sandbox_core.c`) are touched only inside
   `TABLE_LOCK()` .. `TABLE_UNLOCK()` in `kernel/sandbox.c`: interrupts masked, which on several cores is the
   one kernel lock. Table work only: no sleep, file access, `kprintf` or call into another module inside (the
   clock, the login code's session hooks and the system image are asked before the section; the one exception
@@ -1127,7 +1127,7 @@ layer exists there.
 
 ## Tests
 
-* `tools/sandbox-test.sh`: host unit tests of `kernel/sandbox_core.c` (manifest and note parsing, the table, the
+* `tools/sandbox-test.sh`: host unit tests of `sdk/kernel/sandbox_core.c` (manifest and note parsing, the table, the
   path rule, folders, the store with every single-bit error, who may capture the screen or inject input, and the
   jit declaration and its standing), with sanitizers where available. `perm_jit_allowed` itself (the restriction
   level, system apps) has no host test: **Planned** with the process work, in QEMU.

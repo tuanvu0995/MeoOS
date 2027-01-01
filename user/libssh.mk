@@ -2,18 +2,18 @@
 # agent, a packaged sshd). See docs/ssh-client-design.md. Included by the top-level Makefile after user/user.mk,
 # whose USER_CFLAGS and object rule it uses.
 #
-#   lib/ssh/*.c, lib/sha256.c, Monocypher, user/ssh/ssh_port.c   -> $(BUILD)/user/libssh.a
+#   lib/ssh/*.c, sdk/lib/sha256.c, Monocypher, user/ssh/ssh_port.c   -> $(BUILD)/user/libssh.a
 #
 # A C program links it before libc3.a (it uses the C library's string functions, clock and system calls) and
-# includes include/ssh.h. The Rust programs get it on their link line here, also before libc3.a; what a program
+# includes sdk/include/ssh.h. The Rust programs get it on their link line here, also before libc3.a; what a program
 # does not use is dropped by the linker. The same sources are built into the kernel image by the top-level
 # Makefile, for the kernel's SSH server.
-USER_SSH_SRCS := $(wildcard lib/ssh/*.c) lib/sha256.c third_party/monocypher/monocypher.c \
-                 third_party/monocypher/monocypher-ed25519.c user/ssh/ssh_port.c
+USER_SSH_SRCS := $(wildcard lib/ssh/*.c) sdk/lib/sha256.c sdk/third_party/monocypher/monocypher.c \
+                 sdk/third_party/monocypher/monocypher-ed25519.c user/ssh/ssh_port.c
 USER_SSH_OBJS := $(patsubst %,$(BUILD)/user/%.o,$(USER_SSH_SRCS))
 USER_SSH_LIB  := $(BUILD)/user/libssh.a
 
-$(USER_SSH_OBJS): USER_CFLAGS += -Ithird_party/monocypher
+$(USER_SSH_OBJS): USER_CFLAGS += -Isdk/third_party/monocypher
 # third-party code is built without warnings, as in the kernel image (TP_FLAGS)
 $(BUILD)/user/third_party/%.o: USER_CFLAGS += -w
 

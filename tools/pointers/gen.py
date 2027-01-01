@@ -17,7 +17,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', 'gui', 'cursor_art.c')
 
-# file name and enum name (include/win.h), in the order of the enum
+# file name and enum name (sdk/include/win.h), in the order of the enum
 SHAPES = [('arrow', 'DEFAULT'), ('text', 'TEXT'), ('text-vertical', 'TEXT_VERTICAL'), ('link', 'LINK'),
           ('context-menu', 'CONTEXT_MENU'), ('help', 'HELP'), ('progress', 'PROGRESS'), ('busy', 'BUSY'),
           ('cell', 'CELL'), ('crosshair', 'CROSSHAIR'), ('alias', 'ALIAS'), ('copy', 'COPY'), ('move', 'MOVE'),

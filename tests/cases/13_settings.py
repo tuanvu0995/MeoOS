@@ -1,7 +1,7 @@
 """The settings store: key length, a full table, and what survives a restart.
 
 Status: NOT YET RUN (no image has had the change it needs). Depends on the change that allows keys of up to
-43 characters and refuses longer ones (SETTINGS_KEY_MAX in include/settings.h); on an image without it the
+43 characters and refuses longer ones (SETTINGS_KEY_MAX in sdk/include/settings.h); on an image without it the
 tests are skipped. Uses the `settings` command only, so it also runs against a normal build.
 
 A full table is 64 entries. A line of /etc/settings.conf is at most 43 (key) + 1 + 47 (value) + 1 bytes.

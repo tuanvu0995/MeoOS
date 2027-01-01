@@ -19,7 +19,7 @@ bench = false
 [dependencies]
 c3audio = { path = "../c3audio" }
 musiccore = { path = "../musiccore" }
-meokit = { path = "../meokit" }
+meokit = { path = "../../sdk/rust/meokit" }
 # pictures: a helper process decodes them (src/covers.rs)
 song-helper = { path = "../song-helper" }
 thumbs = { path = "../thumbs" }

@@ -5,7 +5,7 @@ model and widget reference are in [ui-guide.md](ui-guide.md); this page is the s
 
 ## What the crates are
 
-There are two `#![no_std]` crates with `alloc`. `rust/meokit` is what an app is built from: the entry point,
+There are two `#![no_std]` crates with `alloc`. `sdk/rust/meokit` is what an app is built from: the entry point,
 panic handler and allocator, the bindings and the toolkit. `rust/c3apps` holds the system apps and uses meokit
 by path, the way an app from outside would; meokit never depends on it. `c3apps` is a library with the code of
 every app, and one small entry file per app in `src/bin/`. Cargo builds **one program per app**
@@ -19,12 +19,12 @@ user process of its own ([syscall-design.md](syscall-design.md)).
   [coding-style.md](coding-style.md#4-rust-style).
 - The make rules are in `user/user.mk`; the target triple comes from `arch/<arch>/arch.mk`.
 
-An app that draws with Vulkan adds `rust/meovk` and is linked against glibc
+An app that draws with Vulkan adds `sdk/rust/meovk` and is linked against glibc
 ([vulkan-package.md](vulkan-package.md#3-rust)).
 
 ## Modules
 
-All modules are in `rust/meokit/src`, except `pty.rs`, `apps/` and `bin/`, which are in `rust/c3apps/src`.
+All modules are in `sdk/rust/meokit/src`, except `pty.rs`, `apps/` and `bin/`, which are in `rust/c3apps/src`.
 The "C side" column names the header whose functions the module binds. In a process these are implemented
 by `user/lib` on top of system calls, with the kernel's names and prototypes.
 
@@ -35,7 +35,7 @@ by `user/lib` on top of system calls, with the kernel's names and prototypes.
 | `fs.rs` | `read_dir`, `read`, `read_max`, `read_to_string`, `write`, `create_dir`, `remove`, `rename`, `stat`, `exists`, path helpers, `disk_usage`; `File` (open for read, write, append or read/write; `read`, `write_all`, `seek`, `sync`; closed when dropped; `inherited(number)` takes one that the starting program passed); errors as `fs::Error` | `vfs.h` ([filesystem.md](filesystem.md)) |
 | `gfx.rs` | `Surface` with shapes, text and clipping; colour helpers | `gfx.h` ([gui.md](gui.md)) |
 | `net.rs` | `interfaces()`, `resolve`, `TcpStream`, `UdpSocket`, `NetError` | `netinfo.h`, lwIP sockets ([network.md](network.md)) |
-| `ssh.rs` | `Session` (key exchange, login, one session channel), `Secret`, key and known_hosts helpers; client side only | the SSH library `lib/ssh/`, `include/ssh.h` ([ssh-client-design.md](ssh-client-design.md)) |
+| `ssh.rs` | `Session` (key exchange, login, one session channel), `Secret`, key and known_hosts helpers; client side only | the SSH library `lib/ssh/`, `sdk/include/ssh.h` ([ssh-client-design.md](ssh-client-design.md)) |
 | `settings.rs` | typed get/set, `version()`, accent colour, time and account helpers used by System Settings (the time synchronisation among them: `time_sync`, `sync_time`, `set_time_server`), the time zone table (`time_zone_table`, open to every program) | `settings.h` ([settings.md](settings.md)) |
 | `notify.rs` | `notify(title, body)` | `notify.h` ([notifications.md](notifications.md)) |
 | `share.rs`, `qr.rs` | folders shared on the local network and the sharing server's sockets ([sharing.md](sharing.md)); a QR code of a short text | `share.h` |
@@ -49,7 +49,7 @@ by `user/lib` on top of system calls, with the kernel's names and prototypes.
 | `win.rs` | windows with options, outside the toolkit: `create` (frameless, no chip, no focus, placed by the app, covering), an event loop of the app's own, `begin_move`, `rect`, `resize` ([gui.md](gui.md#windows-with-options)) | `win.h` |
 | `editor.rs` | text editing logic shared by `text_input` and `text_area`, soft wrap; `Editor.wrap` and `Editor.paper` | none |
 | `sandbox.rs` | permission status and requests, the app manifest macro | `sandbox.h` ([sandbox-design.md](sandbox-design.md)) |
-| `audio` (the crate `rust/c3audio`) | sound: `Player` and the never-waiting `output::Output` over `/dev/dsp`, master volume and mute over `/dev/mixer`; tested on the host | `user/lib/audio.c` ([audio-design.md](audio-design.md#device-files)) |
+| `audio` (the crate `rust/c3audio`) | sound: `Player` and the never-waiting `output::Output` over `/dev/dsp`, master volume and mute over `/dev/mixer`; tested on the host | `sdk/user/lib/audio.c` ([audio-design.md](audio-design.md#device-files)) |
 | `recorder.rs` | the Voice Recorder's logic without a window; tested on the host | none |
 | `wav.rs` | WAV files with 16-bit PCM: header, parser, book-keeping of a recording; tested on the host (`tools/audio-test.sh`) | none ([audio-design.md](audio-design.md)) |
 | `notestore/` | the note store for Notes and Sticky Notes: Markdown files, folders, trash, safe save, search ([notes.md](notes.md)) | through `fs.rs` |

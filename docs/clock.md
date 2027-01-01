@@ -10,7 +10,7 @@ into the system image, a C reader and a Rust reader.
 | City list | `tools/tz-cities.txt` | 162 cities |
 | Table builder | `tools/mktz.py` | works on the host |
 | C reader | `lib/tz.c`, `include/tz.h` | in the image, used by `tz` |
-| Rust reader | `rust/meokit/src/tz.rs` | part of `meokit`; used by System Settings and the Trash cleanup |
+| Rust reader | `sdk/rust/meokit/src/tz.rs` | part of `meokit`; used by System Settings and the Trash cleanup |
 | Host test | `tools/tz-test.py`, `tools/test_tz.c`, `tools/test_tz.rs` | passes |
 | Table in the system image | `lib/tz_data.S`, `lib/tz_builtin.c`, rule in `Makefile` | works (ARM64 booted; amd64 only assembled) |
 | `tz` command | `shell/cmd_time.c` | works |

@@ -7,12 +7,12 @@
 #   make BUILD=<dir> pkg-test-samples      two test packages of hello-pkg with a restricted permission: signed with the
 #                                          vendor's TEST key ($(BUILD)/pkgs/meo-hello.c3pkg, may be installed) and with a
 #                                          third party's ($(BUILD)/pkgs/hello-restricted.c3pkg, must be refused)
-#   make BUILD=<dir> pkg-test              host tests: the format checks and the command line of tools/c3pkg.py
+#   make BUILD=<dir> pkg-test              host tests: the format checks and the command line of sdk/tools/c3pkg.py
 #
 # Keys. By default three TEST key pairs are made on the build machine: the private halves stay in $(BUILD)/keys (never in
 # the repository), the public halves are compiled into the image. For a release build keep the private key somewhere safe and
 # give only the public key:   make PKG_PUBKEY=<64 hex digits>      (packages: make pkg PKG_KEY=<private key file>)
-PKG_TOOL    := $(PYTHON) tools/c3pkg.py
+PKG_TOOL    := $(PYTHON) sdk/tools/c3pkg.py
 PKG_KEY     ?= $(BUILD)/keys/pkg-test.key
 PKG_KEYINC  := $(BUILD)/gen/pkg_keys.inc
 PKG_ARCH    ?= $(firstword $(subst -, ,$(RUST_TARGET)))
@@ -53,9 +53,8 @@ $(BUILD)/user/user/lib/drivers.c.o: $(DRIVER_REPO_INC)
 $(BUILD)/user/user/lib/drivers.c.o: USER_CFLAGS += -I$(BUILD)/gen
 
 # The format checks and error texts are one source for the kernel, the host tests and the C library for apps
-$(USER_LIB): $(BUILD)/user/kernel/pkg_format.c.o $(BUILD)/user/lib/appicon.c.o
 
-# ---- the packages of the system image that are not installed: /system/packages (include/pkg.h) ----
+# ---- the packages of the system image that are not installed: /system/packages (sdk/include/pkg.h) ----
 # One folder per package in languages/: package.conf (id, name, version) and language.conf. A new folder is all it
 # takes. They are signed with a vendor key: the TEST key of this build, or, for a release build (PKG_PUBKEY), the
 # private key given as LANG_PKG_KEY=<file>; a release build without it ships none.
@@ -63,7 +62,7 @@ LANG_PKG_KEY  ?= $(if $(PKG_PUBKEY),,$(PKG_TEST_VENDOR_KEY))
 LANG_PKG_DIRS := $(if $(LANG_PKG_KEY),$(sort $(wildcard languages/lang-*)))
 SHIPPED_PKGS  := $(patsubst languages/%,$(BUILD)/pkgs/system/%.c3pkg,$(LANG_PKG_DIRS))
 
-$(SHIPPED_PKGS): $(BUILD)/pkgs/system/%.c3pkg: languages/%/package.conf languages/%/language.conf tools/c3pkg.py $(LANG_PKG_KEY)
+$(SHIPPED_PKGS): $(BUILD)/pkgs/system/%.c3pkg: languages/%/package.conf languages/%/language.conf sdk/tools/c3pkg.py $(LANG_PKG_KEY)
 	@mkdir -p $(dir $@)
 	$(PKG_TOOL) build --key $(LANG_PKG_KEY) --arch $(PKG_ARCH) --conf languages/$*/package.conf \
 	  --data languages/$*/language.conf -o $@
@@ -102,7 +101,7 @@ SOC_LIBS += $(BUILD)/codecs-list.o
 APP_DIR  ?= rust/pkg-samples/$(APP)
 APP_ID    = $(shell sed -n 's/^id *= *//p' $(APP_DIR)/package.conf)
 APP_ELF   = $(BUILD)/pkgs/target/$(RUST_TARGET)/release/$(APP)
-# An app is linked like the system's own Rust apps: user/app.ld and the C library for apps (user/user.mk)
+# An app is linked like the system's own Rust apps: sdk/user/app.ld and the C library for apps (user/user.mk)
 
 pkg: $(PKG_KEY) $(USER_LIB) $(USER_SSH_LIB)
 	@test -n "$(APP)" -a -f $(APP_DIR)/package.conf || { echo "usage: make pkg APP=<name>   (needs $(APP_DIR)/package.conf)"; exit 1; }
@@ -151,14 +150,14 @@ senfs-tool:
 
 pkg-test: $(BUILD)/gen/appicons_host.c
 	@mkdir -p $(BUILD)/host
-	$(HOSTCC) -O1 -g -Wall -Wextra -fsanitize=address,undefined -DAPPICON_NO_DRAW -Itools/c3pkg/hostinc -Iinclude -Ithird_party/monocypher kernel/pkg_format.c lib/appicon.c $(BUILD)/gen/appicons_host.c lib/sha256.c third_party/monocypher/monocypher.c tools/c3pkg/format_test.c -o $(BUILD)/host/format_test
+	$(HOSTCC) -O1 -g -Wall -Wextra -fsanitize=address,undefined -DAPPICON_NO_DRAW -Itools/c3pkg/hostinc -Isdk/include -Iinclude -Isdk/third_party/monocypher sdk/kernel/pkg_format.c sdk/lib/appicon.c $(BUILD)/gen/appicons_host.c sdk/lib/sha256.c sdk/third_party/monocypher/monocypher.c tools/c3pkg/format_test.c -o $(BUILD)/host/format_test
 	$(BUILD)/host/format_test
 	$(PYTHON) tools/c3pkg/cli_test.py
-	$(HOSTCC) -O1 -g -Wall -Wextra -fsanitize=address,undefined -Itools/c3pkg/hostinc -Iinclude -Ithird_party/monocypher lib/repo_list.c lib/sha256.c \
-	  third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c tools/c3pkg/repo_test.c -o $(BUILD)/host/repo_test
+	$(HOSTCC) -O1 -g -Wall -Wextra -fsanitize=address,undefined -Itools/c3pkg/hostinc -Isdk/include -Iinclude -Isdk/third_party/monocypher sdk/lib/repo_list.c sdk/lib/sha256.c \
+	  sdk/third_party/monocypher/monocypher.c sdk/third_party/monocypher/monocypher-ed25519.c tools/c3pkg/repo_test.c -o $(BUILD)/host/repo_test
 	$(PYTHON) tools/c3pkg/repo_test.py $(BUILD)/host/repo_test
-	$(HOSTCC) -O1 -g -Wall -Wextra -fsanitize=address,undefined -Itools/c3pkg/hostinc -Iinclude -Ithird_party/monocypher lib/driver_list.c lib/repo_list.c \
-	  lib/sha256.c third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c tools/c3pkg/driver_list_test.c -o $(BUILD)/host/driver_list_test
+	$(HOSTCC) -O1 -g -Wall -Wextra -fsanitize=address,undefined -Itools/c3pkg/hostinc -Isdk/include -Iinclude -Isdk/third_party/monocypher sdk/lib/driver_list.c sdk/lib/repo_list.c \
+	  sdk/lib/sha256.c sdk/third_party/monocypher/monocypher.c sdk/third_party/monocypher/monocypher-ed25519.c tools/c3pkg/driver_list_test.c -o $(BUILD)/host/driver_list_test
 	$(PYTHON) tools/c3pkg/driver_list_test.py $(BUILD)/host/driver_list_test
 
 .PHONY: senfs-tool pkg pkg-disk pkg-test pkg-test-samples

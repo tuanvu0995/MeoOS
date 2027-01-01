@@ -1,11 +1,11 @@
 #!/bin/sh
-# Host-side tests of the glyph lookup and the font atlas (gui/gfx.c, gui/gfx_fontdata.c). Usage: tools/font-test.sh
+# Host-side tests of the glyph lookup and the font atlas (sdk/gui/gfx.c, sdk/gui/gfx_fontdata.c). Usage: tools/font-test.sh
 # Uses $HOSTCC if set, otherwise the first of cc, gcc, clang, gcc-<N> that can build a program here.
 cd "$(dirname "$0")/.." || exit 1
 . tools/hostsdk.sh
 OUT=${TMPDIR:-/tmp}/c3os-font-test.$$
-SRC="tests/host/test_font.c gui/gfx.c gui/gfx_fontdata.c gui/atlas_data.c lib/lzunpack.c"
-FLAGS="-std=c11 -Wall -Wextra -Werror -g -Itests/host/shim -Iinclude"
+SRC="tests/host/test_font.c sdk/gui/gfx.c sdk/gui/gfx_fontdata.c gui/atlas_data.c lib/lzunpack.c"
+FLAGS="-std=c11 -Wall -Wextra -Werror -g -Itests/host/shim -Isdk/include -Iinclude"
 for cc in $HOSTCC cc gcc clang $(ls /opt/homebrew/bin/gcc-[0-9]* /usr/local/bin/gcc-[0-9]* 2>/dev/null); do
     command -v "$cc" >/dev/null 2>&1 || continue
     # with the address and undefined-behavior sanitizers where the compiler has them

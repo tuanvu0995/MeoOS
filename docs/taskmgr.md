@@ -13,7 +13,7 @@ Source: `rust/c3apps/src/apps/taskmgr.rs` (window, sampling) and `rust/c3apps/sr
 |---|---|---|
 | CPU Usage | a meter per core | `/proc/uptime` (uptime and idle time); per core: see below |
 | Memory | used/total without the file cache, which the title names from 1 MB on: "Memory (1.2G cache)" | `/proc/meminfo` (`MemTotal`, `MemUsed`: what programs and the kernel hold; `Cached`: the file cache. Its clean part is in spare memory, given back when programs need it and not counted as used; data that write-back has not written yet is in `MemUsed` too) |
-| Network | interface name, received/sent bytes per second | `net_info()` (`include/netinfo.h`): the interface with the default route, else the first one with counters. The bar is the share of the link speed, and stays empty when the driver reports none |
+| Network | interface name, received/sent bytes per second | `net_info()` (`sdk/include/netinfo.h`): the interface with the default route, else the first one with counters. The bar is the share of the link speed, and stays empty when the driver reports none |
 | Processes (N) | PID, name, CPU%, memory | `/proc/tasks`, plus `/proc/procs` for memory |
 | Footer | uptime, End task | `/proc/uptime` |
 
@@ -102,7 +102,7 @@ drew its own panels) does not apply.
 
 ## Appearance
 
-Colors and sizes are the theme's (`rust/meokit/src/theme.rs`, tokens `UI_DS_TASKMGR_*` of
-`include/uitheme.h` for its window, columns and graphs). Series colors: teal, yellow, pink, green, blue, then
+Colors and sizes are the theme's (`sdk/rust/meokit/src/theme.rs`, tokens `UI_DS_TASKMGR_*` of
+`sdk/include/uitheme.h` for its window, columns and graphs). Series colors: teal, yellow, pink, green, blue, then
 again from teal. Graph lines in the light theme take the darker text color of
 the same accent, which shows on the light background.

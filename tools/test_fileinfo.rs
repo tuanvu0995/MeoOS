@@ -2,7 +2,7 @@
 extern crate alloc;
 #[path = "../rust/c3apps/src/fileinfo.rs"]
 mod info;
-#[path = "../rust/meokit/src/size.rs"]
+#[path = "../sdk/rust/meokit/src/size.rs"]
 #[allow(dead_code)]
 mod size;
 use size::short;

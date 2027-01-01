@@ -53,7 +53,7 @@ A file under `libexec/` **runs only as a helper** of its own app, or of an app t
 any other way (a shell path, a system app's `C3_spawn`) the loader refuses it with `-EACCES`. It is no app: it has
 no id of its own, no Start menu entry, and `C3_launch` cannot name it.
 
-**Planned, installer** (packages owner, `kernel/pkg.c`, `kernel/pkg_format.c`, `tools/c3pkg.py`): refuse a
+**Planned, installer** (packages owner, `kernel/pkg.c`, `sdk/kernel/pkg_format.c`, `sdk/tools/c3pkg.py`): refuse a
 package whose `libexec/` holds a sub-folder, a name that is not a helper name, a file that is no ELF program for
 this processor, or more than a set number of helpers. Until then a bad helper is only refused when it is
 started.

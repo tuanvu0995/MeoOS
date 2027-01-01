@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.." || exit 1
 OUT=${TMPDIR:-/tmp}/c3os-audio-test.$$
 trap 'rm -rf "$OUT" "$OUT.dSYM" "$OUT.log" "$OUT.wav"' EXIT
 SRC="tests/host/test_audio.c audio/mixer.c audio/resample.c audio/tone.c audio/watch.c"
-FLAGS="-std=c11 -O1 -Wall -Wextra -Werror -g -Iinclude"
+FLAGS="-std=c11 -O1 -Wall -Wextra -Werror -g -Isdk/include -Iinclude"
 built=
 for cc in $HOSTCC cc gcc clang $(ls /opt/homebrew/bin/gcc-[0-9]* /usr/local/bin/gcc-[0-9]* 2>/dev/null); do
     command -v "$cc" >/dev/null 2>&1 || continue
@@ -31,7 +31,7 @@ fi
 "$OUT" || exit 1
 
 # the Intel HDA code without hardware (codec paths, output verbs, position arithmetic) against made-up codecs
-"$cc" $FLAGS -Iinclude -fsanitize=address,undefined tests/host/test_hda.c drivers/hda_codec.c drivers/hda_out.c drivers/hda_hdmi.c drivers/hda_guard.c drivers/hda_ring.c drivers/hda_policy.c -o "$OUT" 2>/dev/null || "$cc" $FLAGS tests/host/test_hda.c drivers/hda_codec.c drivers/hda_out.c drivers/hda_hdmi.c drivers/hda_guard.c drivers/hda_ring.c drivers/hda_policy.c -o "$OUT" || exit 2
+"$cc" $FLAGS -Isdk/include -Iinclude -fsanitize=address,undefined tests/host/test_hda.c drivers/hda_codec.c drivers/hda_out.c drivers/hda_hdmi.c drivers/hda_guard.c drivers/hda_ring.c drivers/hda_policy.c -o "$OUT" 2>/dev/null || "$cc" $FLAGS tests/host/test_hda.c drivers/hda_codec.c drivers/hda_out.c drivers/hda_hdmi.c drivers/hda_guard.c drivers/hda_ring.c drivers/hda_policy.c -o "$OUT" || exit 2
 "$OUT" || exit 1
 
 # which output of the sound device is used

@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.." || exit 1
 . tools/hostsdk.sh
 OUT=${TMPDIR:-/tmp}/c3os-anim-test.$$
 SRC="tests/host/test_anim.c gui/anim.c gui/winanim.c gui/winlayers.c"
-FLAGS="-std=gnu11 -Wall -Wextra -g -O1 -Itests/host/stub -Iinclude -Igui"
+FLAGS="-std=gnu11 -Wall -Wextra -g -O1 -Itests/host/stub -Isdk/include -Iinclude -Igui"
 for cc in $HOSTCC cc gcc clang $(ls /opt/homebrew/bin/gcc-[0-9]* /usr/local/bin/gcc-[0-9]* 2>/dev/null); do
     command -v "$cc" >/dev/null 2>&1 || continue
     # with the address and undefined-behavior sanitizers where the compiler has them

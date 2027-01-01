@@ -160,7 +160,7 @@ and writes nothing when it does not fit one (`--slot-mb`, 64 unless given), and 
 | 116 | `key_id[8]` | first bytes of SHA-256(public key), for diagnostics |
 | 124 | `signature[64]` | Ed25519 |
 
-The signature uses the same scheme as app packages (`tools/c3sign.py`):
+The signature uses the same scheme as app packages (`sdk/tools/c3sign.py`):
 Ed25519 over the purpose text, a zero byte and a SHA-256, here `"c3os-system"`, 0,
 SHA-256(header bytes 0..123). The header contains the payload hash, so the signature covers everything.
 The verifying key is compiled into the loader and the kernel; nothing on the writable data partition can
@@ -412,7 +412,7 @@ system accept an update that any of them signed. How the owner of a machine make
 For a release:
 
 ```
-tools/c3sign.py --key /somewhere/safe/update.key keygen        # once; on a machine you trust, outside the repository
+sdk/tools/c3sign.py --key /somewhere/safe/update.key keygen        # once; on a machine you trust, outside the repository
 tools/c3update.py pubkey /somewhere/safe/update.key > update.pub
 make BUILD=build-arm64 UPDATE_PUBKEY=update.pub ab UPDATE_SIGN_KEY=/somewhere/safe/update.key VERSION=0.2.0
 ```
@@ -705,7 +705,7 @@ Console logs of a run are in `<build dir>/update-test/`.
 - The data partition and the write guard use 64-bit byte addresses throughout; a slot stays below 4 GB.
 - The same two boot-state blocks are rewritten on every update step and trial boot; on raw flash this
   would need wear levelling.
-- Signature verification is as strong as Ed25519 in Monocypher and SHA-256 in `lib/sha256.c`; the test key
+- Signature verification is as strong as Ed25519 in Monocypher and SHA-256 in `sdk/lib/sha256.c`; the test key
   pair is for tests only.
 - Hardly tested on real hardware: one update has been applied on one PC's installed disk, with a development build
   that had changes not in this tree; rollback has not been tried there. The cases under [Tests](#tests) run on ARM64;

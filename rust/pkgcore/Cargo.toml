@@ -18,7 +18,7 @@ default = []
 net = ["dep:c3https", "dep:archive", "dep:xz4rust"]
 
 [dependencies]
-meokit = { path = "../meokit" }
+meokit = { path = "../../sdk/rust/meokit" }
 c3https = { path = "../c3https", optional = true }
 # The codec add-on (docs/codecs.md): data.tar of a Debian package is read with the archive library, and its xz
 # compression with xz4rust (MIT, safe Rust, no_std); an own decoder would be some 1500 lines that parse

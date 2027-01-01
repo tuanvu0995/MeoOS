@@ -1,6 +1,6 @@
 // Host test wrapper for the arithmetic of rows, columns and grids (run by tools/test-input.sh).
 extern crate alloc;
-#[path = "../rust/meokit/src/layoutmodel.rs"]
+#[path = "../sdk/rust/meokit/src/layoutmodel.rs"]
 mod layoutmodel;
 use layoutmodel::{flex_share, wrap};
 

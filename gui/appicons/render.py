@@ -7,6 +7,7 @@ Needs Chrome or Chromium and the JetBrains Mono font. The build does not need th
 A strip is 216x96 px: 16, 24, 32, 48 and 96 px side by side. letters.png holds the first letters for apps without an
 icon: one row for each size, 36 cells (A-Z, 0-9), white on transparent. A cell covers the tile from 1/4 to 3/4 across and from 1/4 to 7/8 down.
 """
+import os
 import shutil
 import subprocess
 import sys
@@ -15,6 +16,7 @@ from pathlib import Path
 
 import drawings
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'sdk', 'tools'))   # the SDK's tools
 from c3icon import SIZES, STRIP, read_png, write_png      # noqa: E402
 
 ALIASES = ('System Settings', 'Updates')            # other names for the same picture

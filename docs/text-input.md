@@ -9,10 +9,10 @@ using the c3ui text widgets; no app implements editing keys itself.
    (evdev codes)                         1. modifiers, Caps Lock, Num Lock, key repeat     WIN_EV_KEY / WIN_EV_CHAR
                                          2. drivers/keymap.c      code -> key + text            │
                                          3. gui/inputmethod.c     input method (English: none)  ▼
-                                                                                 rust/meokit/src/ui.rs (c3ui)
+                                                                                 sdk/rust/meokit/src/ui.rs (c3ui)
                                                                                  text_input / password_input / text_area
                                                                                         │
-                                                                                 rust/meokit/src/textmodel.rs
+                                                                                 sdk/rust/meokit/src/textmodel.rs
                                                                                  caret, selection, words, undo, clipboard keys
 ```
 
@@ -28,7 +28,7 @@ modifier state to a *key* and the *text* it types:
 - Numpad: digits and `.` with Num Lock on (the default), caret movement with it off; `/ * - +` and Enter always.
 - While Ctrl or Alt is held a key types no text: it is a shortcut.
 
-A window receives (`include/win.h`):
+A window receives (`sdk/include/win.h`):
 
 | Event | When | Fields |
 |---|---|---|
@@ -46,7 +46,7 @@ before an open popup, the input method or a window sees the key.
 **Leader** is the system's own modifier, as Cmd is on a Mac: the logo key (Cmd or Win), left or right.
 System Settings > Keyboard can give the job to Alt instead (`keyboard.leader_alt`); then the two keys change
 places (`keymap_swap_leader()`, `drivers/keymap.c`), so the logo key types as Alt, and a change drops the
-modifiers that are held. On screen the key is shown as the paw icon (`leader`, `include/icons.h`).
+modifiers that are held. On screen the key is shown as the paw icon (`leader`, `sdk/include/icons.h`).
 
 | Keys | Shortcut | State |
 |---|---|---|
@@ -129,7 +129,7 @@ a second (`keyboard.repeat_delay_ms`, `keyboard.repeat_rate`; `keyboard.repeat` 
 ignored. Repeat stops when the key is released, when another window gets the focus, and it pauses while
 the app still has unprocessed events, so a slow app never keeps typing after the key is up.
 
-**Waiting for events.** An app reads its events with `win_wait(id, &ev, timeout_ms)` (`include/win.h`). It
+**Waiting for events.** An app reads its events with `win_wait(id, &ev, timeout_ms)` (`sdk/include/win.h`). It
 returns 1 with an event, 0 when the time passed with none, and -1 when the window is gone. The timeout is
 in milliseconds, with two special values: `0` is a poll that returns at once and never blocks (c3ui uses
 it to take everything already queued, so a burst of typing costs one frame), and `WIN_WAIT_FOREVER` sleeps
@@ -154,7 +154,7 @@ the newest part of a pending pointer motion, and the display server gives the ev
 time (`push_event()` in `gui/compositor.c`); events it sends of its own (focus, resize, frame) get the time they
 are sent. A merged move takes the newest move's time. A game can so tell how old an input is when it uses it.
 
-Then `ui::run` takes from the window's queue everything that belongs to one frame (`rust/meokit/src/intake.rs`):
+Then `ui::run` takes from the window's queue everything that belongs to one frame (`sdk/rust/meokit/src/intake.rs`):
 the characters of a typing burst together, all waiting pointer moves at once (also those lying between
 keys), and nothing else; a key, a button or a scroll step always starts its own frame, in order.
 
@@ -427,7 +427,7 @@ because there is only one.
 - `tests/cases/56_keyboard_settings.py` (QEMU): a shortcut given other keys on the page, Caps Lock as Ctrl, repeat off.
 - `rust/c3apps/src/intake.rs`: a burst of characters, Backspace, pointer moves, Enter, releases and a click
   reaches the widgets once and in order; typing with a moving pointer still costs one frame.
-- `tools/test_appmenu.c` and `rust/meokit/src/menumodel.rs` (`#[cfg(test)]`): the menus of an app, both ends:
+- `tools/test_appmenu.c` and `sdk/rust/meokit/src/menumodel.rs` (`#[cfg(test)]`): the menus of an app, both ends:
   the description the toolkit writes, its parsing by the display server with every limit, and which key press a
   shortcut text stands for.
 - `tools/test_clipboard.c`: set/get, size limit, UTF-8 validation, short buffers, clear; secrets: expiry with
@@ -435,16 +435,16 @@ because there is only one.
   else was copied, the wipe at lock, and that every buffer is zero when it is freed.
 - `tools/test_cliphistory.c`: the clipboard history: order, repeats, pins, the entry and byte limits, secrets and blank
   text not recorded, buffers zeroed before they are freed, one-line previews that never split a character.
-- `rust/meokit/src/textmodel.rs` (`#[cfg(test)]`): typing, UTF-8 boundaries, movement, selection, words,
+- `sdk/rust/meokit/src/textmodel.rs` (`#[cfg(test)]`): typing, UTF-8 boundaries, movement, selection, words,
   undo/redo, clipboard keys, paste filtering, Enter and Tab, password mode, keys left to the app; password fields: no undo
   history, a buffer that never moves or grows up to the 256-byte limit, bytes zeroed after deletion and by
   the explicit wipe, nothing reaching the clipboard; the secret editor: no history, the buffer unchanged up
   to its own limit and after a paste, input beyond the limit refused whole, the buffer zeroed by a new
   text, copy and cut only through the clipboard's secret path with the time to live. Wiping when an editor
   is dropped is not covered by a host test (the `Editor` type needs the drawing library).
-- `tools/test_size.rs`: how sizes are written (`rust/meokit/src/size.rs`): units, the decimal below 100 and
+- `tools/test_size.rs`: how sizes are written (`sdk/rust/meokit/src/size.rs`): units, the decimal below 100 and
   none from 100 up, the steps between units.
-- `rust/meokit/src/focus.rs` (`#[cfg(test)]`): Tab and Shift+Tab order and wrap-around, widgets that appear
+- `sdk/rust/meokit/src/focus.rs` (`#[cfg(test)]`): Tab and Shift+Tab order and wrap-around, widgets that appear
   and disappear, a text area keeping plain Tab, Enter/Space only for the focused widget, lists and rename
   fields keeping their keys, a grabbed keyboard, a dialog trapping Tab and giving the focus back, a
   destructive dialog starting on Cancel, Escape cancelling an open dialog.

@@ -22,6 +22,9 @@ ifeq ($(shell uname -s),Darwin)
 QEMU_WINDOW ?= -display cocoa,full-grab=on
 endif
 
+ifeq ($(wildcard sdk/library.mk),)
+$(error sdk/ is empty. It is a git submodule: run "git submodule update --init" (README.md, "Get the source"))
+endif
 include tools/hostsdk.mk
 include soc/$(SOC)/soc.mk
 include arch/$(ARCH)/arch.mk
@@ -100,8 +103,8 @@ FS_DRIVERS := fs/lfs_drv.c fs/senfs_drv.c
 
 CFLAGS  := $(ARCH_CFLAGS) $(SOC_CFLAGS) $(OPT) -g -ffreestanding -nostdlib -MMD -MP \
            -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -fno-common -ffunction-sections -fdata-sections \
-           -Iinclude -Iinclude/libc -Iarch/$(ARCH) -Isoc/$(SOC) -Idrivers -Inet $(FS_INC) \
-           -Ithird_party/lwip/src/include -Ithird_party/monocypher
+           -Isdk/include -Iinclude -Iinclude/libc -Isdk/include/libc -Iarch/$(ARCH) -Isdk/arch/$(ARCH) -Isdk/audio -Isoc/$(SOC) -Idrivers -Inet $(FS_INC) \
+           -Ithird_party/lwip/src/include -Isdk/third_party/monocypher
 # TESTS=1: a kernel for the test tools: test commands (-DC3_TESTS) and the test programs of user/tests
 CFLAGS  += $(if $(TESTS),-DC3_TESTS)
 # LOCKSTAT=1: measure how long the kernel lock is held (/proc/lockstat); TRACE=1: a ring of scheduler and display
@@ -155,13 +158,17 @@ TP_FLAGS := -DLFS_NO_DEBUG -DLFS_NO_WARN -DLFS_NO_ERROR -DLFS_NO_ASSERT -w
 LWIP := third_party/lwip/src
 TP_SRCS := $(FS_SRCS) \
            $(wildcard $(LWIP)/core/*.c $(LWIP)/core/ipv4/*.c $(LWIP)/api/*.c) $(LWIP)/netif/ethernet.c \
-           third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c
+           sdk/third_party/monocypher/monocypher.c sdk/third_party/monocypher/monocypher-ed25519.c
 
 # Apps: every .c file in apps/ is built in (see docs/apps.md)
 # Shared code, then the two hardware-specific directories (docs/arch-porting.md). SOC_SRCS: the bus drivers
 # from drivers/bus/ that this platform uses.
 SRCS := $(filter-out $(filter-out $(FS_DRV),$(FS_DRIVERS)),$(wildcard kernel/*.c proc/*.c fs/*.c shell/*.c lib/*.c lib/ssh/*.c lib/bt/*.c lib/wifi/*.c lib/*.S net/*.c apps/*.c gui/*.c drivers/*.c drivers/usb/*.c)) \
         $(wildcard arch/$(ARCH)/*.c arch/$(ARCH)/*.S soc/$(SOC)/*.c) $(SOC_SRCS)
+# The sources the kernel shares with programs are the SDK's (the sdk/ submodule, sdk/library.mk)
+SRCS += $(addprefix sdk/,lib/appicon.c lib/avatars.c lib/driver_list.c lib/md5.c lib/printf.c lib/repo_list.c lib/sha256.c \
+        lib/string.c lib/utf8.c gui/gfx.c gui/gfx_fontdata.c gui/icons12.c kernel/driver_missing.c kernel/pkg_format.c \
+        kernel/sandbox_core.c)
 # PCI Wi-Fi chips of PCs and Macs (drivers/wifi/): amd64 only
 SRCS += $(if $(filter x86_64,$(ARCH)),$(wildcard drivers/wifi/*.c))
 
@@ -228,6 +235,10 @@ OBJS += $(BUILD)/gen/appicons.c.o
 
 # VBLK_DEFS=-DVBLK_TEST_NO_FLUSH: test build whose virtio-blk disk claims a write cache it cannot flush
 $(BUILD)/drivers/vblk.c.o: CFLAGS += $(VBLK_DEFS)
+$(BUILD)/sdk/third_party/%.c.o: sdk/third_party/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(TP_FLAGS) -c $< -o $@
+
 $(BUILD)/third_party/%.c.o: third_party/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(TP_FLAGS) -c $< -o $@
@@ -305,9 +316,9 @@ $(BUILD)/lib/ca_data.S.o: data/ca/cacert.pem $(CA_CHECKED)
 # The MT7601U driver carries its firmware (drivers/usb/usb_mt7601u_fw.c)
 $(BUILD)/drivers/usb/usb_mt7601u_fw.c.o $(BUILD)/modules/obj/drivers/usb/usb_mt7601u_fw.c.o: third_party/firmware/mt7601u.bin
 
-# The system's icons (include/appicon.h), packed from the pictures in gui/appicons; proc/atlas.c unpacks them
+# The system's icons (sdk/include/appicon.h), packed from the pictures in gui/appicons; proc/atlas.c unpacks them
 APPICONS_C := $(BUILD)/gen/appicons.c
-APPICONS_DEPS := tools/genappicons.py tools/c3icon.py tools/atlaspack.py $(wildcard gui/appicons/*.png) $(wildcard rust/c3apps/src/bin/*/icon.png)
+APPICONS_DEPS := tools/genappicons.py sdk/tools/c3icon.py tools/atlaspack.py $(wildcard gui/appicons/*.png) $(wildcard rust/c3apps/src/bin/*/icon.png)
 $(APPICONS_C): $(APPICONS_DEPS)
 	@mkdir -p $(dir $@)
 	$(PYTHON) tools/genappicons.py $@
@@ -351,7 +362,7 @@ include tools/apps.mk
 include user/user.mk
 include user/libssh.mk
 ifeq ($(TEST),1)
-# the test hooks also see what apps draw in their own processes (gui/test_hooks.c, user/lib/test_hook.c)
+# the test hooks also see what apps draw in their own processes (gui/test_hooks.c, sdk/user/lib/test_hook.c)
 USER_CFLAGS += -DC3OS_TEST
 CFLAGS      += -DC3OS_TEST_PROC
 endif
@@ -392,9 +403,9 @@ docs:
 docs-api:
 	$(PYTHON) tools/apidoc.py write
 
-# the interface version must be looked at whenever a header of the interface changes (tools/abi-check.py)
+# the interface version must be looked at whenever a header of the interface changes (sdk/tools/abi-check.py)
 abi-check:
-	$(PYTHON) tools/abi-check.py
+	$(PYTHON) sdk/tools/abi-check.py
 
 docs-check:
 	$(PYTHON) tools/apidoc.py check

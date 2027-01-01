@@ -50,7 +50,7 @@ Options menu and the thumbnail are placed in the same area. From left to right:
 
 **Planned** and left out until they work: **Save to: Clipboard** and **Show pointer**.
 
-Colours and metrics come from `ui::theme`; the icons are those of `include/icons.h`. The bar keeps the line
+Colours and metrics come from `ui::theme`; the icons are those of `sdk/include/icons.h`. The bar keeps the line
 colour around it also with the focus (`WIN_F_FLOATING`). The chosen target, kind and options are kept in the settings store
 so the bar opens the way it was left.
 
@@ -300,7 +300,7 @@ In the app the call sits behind `meokit::capture`, so that the rest of the app d
 rust/c3apps/src/bin/capture/    the app folder (app-layout.md): package.conf, icon.png, system, and
                                 main.rs (steps, saving), bar.rs, overlay.rs, count.rs, thumb.rs,
                                 record.rs, controls.rs (drawing and hit testing of the bar and the menu), menus.rs
-rust/meokit/src/capture.rs      safe wrappers of the capture calls
+sdk/rust/meokit/src/capture.rs      safe wrappers of the capture calls
 rust/videoenc/                  XRGB8888 to I420 and VP8 packets (third_party/libvpx's encoder)
 rust/c3container/src/webm.rs    the WebM writer
 gui/compositor.c                win_capture and the shield; WIN_F_COVER

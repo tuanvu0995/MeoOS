@@ -4,7 +4,7 @@ import time
 from c3test import *
 
 CELL, BAR, GAP = 24, 24, 2
-RED = (0xBF, 0x61, 0x6A)                        # UI_DS_RED (include/uitheme.h)
+RED = (0xBF, 0x61, 0x6A)                        # UI_DS_RED (sdk/include/uitheme.h)
 CAMERA, MICROPHONE, SCREEN = 0, 1, 2
 USES = (('camera', 'notes'), ('microphone', 'music'), ('screen', 'recorder'))
 

@@ -3,7 +3,7 @@
 # Usage: check-dump.sh <cc> <repository root> <output directory>
 set -eu
 cc=$1 root=$2 out=$3
-cflags="-std=gnu11 -Istubs/glue -I$root/include -I$root/drivers/intel -DIGD_DUMP=1"
+cflags="-std=gnu11 -Istubs/glue -I$root/sdk/include -I$root/include -I$root/drivers/intel -DIGD_DUMP=1"
 
 $cc $cflags -c "$root/drivers/intel/igd_dump.c" -o "$out/igd_dump.check.o"
 symbols=$(nm "$out/igd_dump.check.o")

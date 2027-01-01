@@ -188,6 +188,7 @@ def main():
     # its trial period is shortened so that the three tries do not take five minutes
     v3fake = variant("-fakeconsole", "VERSION=" + V3, "UPDATE_DEFS=-DUPDATE_TEST_FAKECONSOLE -DUPDATE_CONFIRM_TIMEOUT_MS=15000")
 
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sdk', 'tools'))   # the SDK's tools
     import c3update, c3sign, c3version
     seed = c3update.load_seed(TEST_KEY)
     good = open(v2, "rb").read()

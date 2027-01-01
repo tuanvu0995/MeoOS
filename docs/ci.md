@@ -54,7 +54,7 @@ Not in the pull request run: `tools/proc-test.py` (one of its cases measures tim
 
 ## The build machine
 
-`tools/ci/setup.sh` prepares an Ubuntu x86-64 machine: QEMU, the Rust targets, the `senfs` submodule and the
+`tools/ci/setup.sh` prepares an Ubuntu x86-64 machine: QEMU, the Rust targets, the `sdk` and `senfs` submodules and the
 cross toolchains. Ubuntu has no `x86_64-elf` or `aarch64-elf` compiler to install, so
 `tools/ci/elf-toolchain.sh` makes one out of the Linux GCC of the same architecture, without the headers of its C
 library. Builds for a release are not made with it.

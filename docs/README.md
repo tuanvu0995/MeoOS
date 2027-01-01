@@ -132,7 +132,7 @@ That history is not part of the public repository.
 | [netif.md](netif.md) | you write a network link driver (the `netdev` interface) |
 | [e1000e.md](e1000e.md) | you work on the Intel gigabit Ethernet driver, or bring a PC onto the network |
 | [ssh.md](ssh.md) | you use or configure the SSH server, or use the SSH client (`ssh`, `ssh-keygen`) |
-| [ssh-client-design.md](ssh-client-design.md) | you work on the SSH library (`lib/ssh/`, `include/ssh.h`), build another program on it, or need the client's design |
+| [ssh-client-design.md](ssh-client-design.md) | you work on the SSH library (`lib/ssh/`, `sdk/include/ssh.h`), build another program on it, or need the client's design |
 | [ssh-server-package.md](ssh-server-package.md) | you plan the SSH server as an installable package that is off by default (**Planned**), or look for the SSH work that still waits for a build |
 | [scp.md](scp.md) | you copy files with `scp` |
 | [security.md](security.md) | you need the security model, the open findings, or the state of the sandbox, packages and vault work |

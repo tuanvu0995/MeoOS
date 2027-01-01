@@ -47,8 +47,8 @@ flowchart TB
 | `include/bluetooth.h` | how a driver adds its adapter to the service |
 | `include/bt_bcm.h`, `lib/bt/bcm.c` | the Broadcom vendor setup |
 | `kernel/bluetooth.c` | the service task, the saved devices and the `bt` command |
-| `include/bt_service.h` | the service as the bar, System Settings and the `bt` command see it |
-| `user/lib/bt.c`, `rust/meokit/src/bt.rs` | the two system calls, for System Settings only |
+| `sdk/include/bt_service.h` | the service as the bar, System Settings and the `bt` command see it |
+| `sdk/user/lib/bt.c`, `sdk/rust/meokit/src/bt.rs` | the two system calls, for System Settings only |
 | `gui/bt_gui.c` | the Bluetooth cell of the top bar and its popup |
 | `rust/c3apps/src/apps/prefs/bluetooth.rs` | the Bluetooth page of System Settings |
 | `drivers/usb/usb_bt.c` | USB adapters: a USB class driver, and a [module](driver-modules.md) with `MODULES=1` |
@@ -125,7 +125,7 @@ until Connect. A scan for devices to pair lasts 4 s and is asked again while the
 scans when no one looks; up to 8 devices nearby are kept, with what their advertising says they are
 (appearance: keyboard, mouse, audio, phone).
 
-The bar, System Settings and the `bt` command see the same state (`include/bt_service.h`). Its version number
+The bar, System Settings and the `bt` command see the same state (`sdk/include/bt_service.h`). Its version number
 moves at every change, so the bar redraws only then. The two system calls `C3_bt_status` and `C3_bt_request`
 answer only System Settings (a system app named `prefs`); other programs get `EPERM`.
 

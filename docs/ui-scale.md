@@ -11,7 +11,7 @@ not been run at another size than 100 %. At 100 % the screen is drawn as before 
 
 A caller thinks in **logical pixels**: the sizes of [design-system.md](design-system.md). A surface holds
 **real pixels** and knows its size in percent (`struct gfx_surface.scale`, set with `gfx_set_scale`; 0 means
-100). The functions of [`include/gfx.h`](../include/gfx.h) turn the one into the other, so code that draws does
+100). The functions of [`sdk/include/gfx.h`](../sdk/include/gfx.h) turn the one into the other, so code that draws does
 not change with the size. The size belongs to the surface, not to the system: a sample at another size can be
 drawn into a surface of its own.
 
@@ -43,7 +43,7 @@ classDiagram
     meokit_Surface --|> gfx_surface : mirrors, asserted
 ```
 
-`rust/meokit/src/gfx.rs` repeats the fields of the C struct and adds its own after them. Both sides assert the
+`sdk/rust/meokit/src/gfx.rs` repeats the fields of the C struct and adds its own after them. Both sides assert the
 places of the fields at compile time.
 
 ## Rounding
@@ -94,9 +94,9 @@ A row of 20 is 18, 25 or 30 real pixels, always whole, so scrolling by moving pi
 
 ## Icons
 
-- **Line icons** (`gui/icons12.c`) have a mask of their own at every real size, rendered from the same shapes by
-  `tools/design/genicons.py --scaled`. The few masks drawn by hand exist at 100 % only.
-- **App icons** are pictures of 16, 24, 32, 48 and 96 px ([`include/appicon.h`](../include/appicon.h)).
+- **Line icons** (`sdk/gui/icons12.c`) have a mask of their own at every real size, rendered from the same shapes by
+  `sdk/tools/design/genicons.py --scaled`. The few masks drawn by hand exist at 100 % only.
+- **App icons** are pictures of 16, 24, 32, 48 and 96 px ([`sdk/include/appicon.h`](../sdk/include/appicon.h)).
   `appicon_draw()` turns the logical size into real pixels with `gfx_px()` and takes the smallest picture that is at
   least that large, one for one or averaged down; only above 96 px is one enlarged. So 32 logical pixels are 40 at
   125 % (from 48) and 48 at 150 % (exact). Packages of format 2 are averaged from their masks the same way.
@@ -165,13 +165,13 @@ does not depend on the interface size; it is unpacked before the first program r
 |---|---|---|
 | window flag | `WIN_F_REAL_PIXELS` = 512 | the app draws real pixels; an older system refuses the unknown bit, so the library retries without it |
 | call | `C3_win_surface_scaled` = 0x1120 `(id, struct c3_surface_scaled *out)` | the pixels of a flagged window, with their size in percent |
-| struct | `struct c3_surface_scaled { struct c3_surface s; int32_t scale, w, h; }` | `s.w`, `s.h`, `s.stride` are real (the buffer); `scale` 90 to 150; `w`, `h` the logical client size. `struct c3_surface` (`include/c3os_syscall.h:301`) is not changed |
+| struct | `struct c3_surface_scaled { struct c3_surface s; int32_t scale, w, h; }` | `s.w`, `s.h`, `s.stride` are real (the buffer); `scale` 90 to 150; `w`, `h` the logical client size. `struct c3_surface` (`sdk/include/c3os_syscall.h:301`) is not changed |
 | call | `C3_ui_scale_prepare` = 0x1121 `(percent)` | `atlas_use()` for a program that draws a sample: 0 or `-ENOMEM` |
 | event | `WIN_EV_SCALE` = 23 | to flagged windows: `key` = percent, `x`, `y` = logical client size; fetch the surface and redraw. At most one waits |
 | system page, at the end | `uint32_t ui_scale` | the size **in effect** (the setting may be refused) |
 | setting (`kernel/settings.c:24`) | `ui.scale`, `S_INT`, default 100 | values other than 90, 100, 125, 150 mean 100 |
 
-`screen_w`, `screen_h` of the system page (read by `win_screen_size` of programs, `user/lib/win.c:160`) and the
+`screen_w`, `screen_h` of the system page (read by `win_screen_size` of programs, `sdk/user/lib/win.c:160`) and the
 work area are logical. At 100 % this is what they are now. In the kernel the drivers and the composer
 (`proc/composer.c:613`) need the real size under a name of its own.
 
@@ -280,11 +280,11 @@ takes the new surface as after a resize. What does not go through the drawing li
 
 | Where | What it does at another size |
 |---|---|
-| `rust/meokit/src/gfx.rs`, `blit`, `paint` | stretched by nearest pixel (`stretched`) |
+| `sdk/rust/meokit/src/gfx.rs`, `blit`, `paint` | stretched by nearest pixel (`stretched`) |
 | `gfx.rs`, `row_mut` | real rows: the caller must know |
 | `gfx.rs`, `move_rows` | moves the real rows those logical ones start at |
 | `gfx.rs`, `sample` | a surface of its own at another size, copied one for one |
-| `rust/meokit/src/ui/frame.rs`, caret, blink, publish; `ui.rs`, `fill_edge` | work in real pixels; what is presented is converted back to logical |
+| `sdk/rust/meokit/src/ui/frame.rs`, caret, blink, publish; `ui.rs`, `fill_edge` | work in real pixels; what is presented is converted back to logical |
 | pictures made of 1x1 squares (icons, avatars, covers) | `Surface::cell` / `gfx_cells`, which tiles |
 
 **Stretched for now:** Lara, which makes its own windows. Editor, Calendar, Task Manager, Files and Settings draw
@@ -304,8 +304,8 @@ converts each frame for the real pixels of its area.
 ## Making and testing
 
 ```sh
-tools/genfont.py --scaled Regular.ttf Bold.ttf SemiBold.ttf > gui/gfx_fontdata_scaled.inc
-tools/design/genicons.py --scaled > gui/gfx_icondata_scaled.inc
+sdk/tools/genfont.py --scaled Regular.ttf Bold.ttf SemiBold.ttf > gui/gfx_fontdata_scaled.inc
+sdk/tools/design/genicons.py --scaled > gui/gfx_icondata_scaled.inc
 tools/ui-scale-test.sh            # the unpacker and the blocks, rounding, tiling, damage, columns, identity of 100 %
 tools/ui-scale-test.sh <folder>   # also writes sheet-90.ppm ... sheet-150.ppm there
 ```

@@ -2,7 +2,7 @@
 extern crate alloc;
 // the engine names the toolkit crate: here this crate stands for it
 extern crate self as meokit;
-#[path = "../rust/meokit/src/partname.rs"]
+#[path = "../sdk/rust/meokit/src/partname.rs"]
 pub mod partname;
 #[path = "../rust/c3apps/src/copyjob.rs"]
 mod copyjob;

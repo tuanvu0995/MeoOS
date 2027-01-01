@@ -5,8 +5,8 @@ app does not have to run in between: the alarms live in a small table that the i
 sleeps until the earliest one is due. This page says what is built and how to use it; the design, with the
 parts that are still planned, is [services-design.md, section 17](services-design.md#17-alarm-table-stage-s5).
 
-Code: `include/alarm.h`, `kernel/alarm.c`, the hooks in `kernel/init.c` and `kernel/clock.c`, the `alarm`
-command in `shell/cmd_time.c`, the Rust module `rust/meokit/src/alarm.rs`.
+Code: `sdk/include/alarm.h`, `kernel/alarm.c`, the hooks in `kernel/init.c` and `kernel/clock.c`, the `alarm`
+command in `shell/cmd_time.c`, the Rust module `sdk/rust/meokit/src/alarm.rs`.
 
 ## What works today
 
@@ -20,7 +20,7 @@ command in `shell/cmd_time.c`, the Rust module `rust/meokit/src/alarm.rs`.
 | A click on the notification starts the app with `--alarm <key>` | built for system apps and packages; not for the `alarm` command's own entries or other program files |
 | `ALARM_ALERT`: stays on screen with Stop and Snooze; `alarm_dismiss` | built and tested on QEMU (see [Alert alarms](#alert-alarms)) |
 | `ALARM_SOUND`: the alarm tone | written, **not tested**; only in a build with sound (`AUDIO=1`), silent otherwise |
-| System calls 0x1080-0x1083 for apps that are processes | built (`proc/sys_alarm.c`, `user/lib/alarm.c`) and exercised by `user/tests/alarmtest.c`. The app is `proc->app_id`, the user is the uid of the task; neither comes from an argument. |
+| System calls 0x1080-0x1083 for apps that are processes | built (`proc/sys_alarm.c`, `sdk/user/lib/alarm.c`) and exercised by `user/tests/alarmtest.c`. The app is `proc->app_id`, the user is the uid of the task; neither comes from an argument. |
 | Login sessions | built and tested on QEMU: a sign-in arms that user's alarms (`svc_session_start`), a sign-out goes back to root's, as after boot. Only one user's alarms are armed at a time: root's do not fire while somebody is signed in, and are reported as missed afterwards |
 | Real time zones with daylight saving | built (no alarm test with a named zone): a zone name in `/etc/timezone` ([time.md](time.md)); local times go through `kernel/clock.c` |
 
@@ -120,7 +120,7 @@ for a in alarm::list()? { /* a.alarm.key, a.next_utc, a.state */ }
 alarm::cancel("tea")?;
 ```
 
-C: `alarm_app_set`, `alarm_app_cancel`, `alarm_app_list`, `alarm_app_dismiss` (`include/alarm.h`; in a
+C: `alarm_app_set`, `alarm_app_cancel`, `alarm_app_list`, `alarm_app_dismiss` (`sdk/include/alarm.h`; in a
 program they are the system calls `C3_alarm_set` 0x1080, `_cancel` 0x1081, `_list` 0x1082, `_dismiss`
 0x1083). The entries belong to the calling app (the app id the loader gave the process) and to the user it
 runs as. Notifications carry at most 15 characters of an app name today, so an alarm of an app whose id is

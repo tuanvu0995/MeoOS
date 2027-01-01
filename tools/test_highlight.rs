@@ -1,7 +1,7 @@
 // Host test of the highlighter (rust/meokit/src/highlight.rs) and of the language files in languages/.
 // Run from the repository root by tools/test-input.sh.
 extern crate alloc;
-#[path = "../rust/meokit/src/highlight.rs"]
+#[path = "../sdk/rust/meokit/src/highlight.rs"]
 mod highlight;
 
 #[cfg(test)]
