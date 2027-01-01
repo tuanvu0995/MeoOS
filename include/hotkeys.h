@@ -22,7 +22,12 @@
  *
  * Leader is the logo key of the keyboard, or Alt if the user chose it; which physical key it is, is decided by
  * the caller. The Ctrl+Alt forms are for hosts that keep the logo key for themselves when MeoOS runs in a
- * virtual machine. Leader alone (a tap) and Leader with a drag are the display server's own. */
+ * virtual machine. Leader alone (a tap) and Leader with a drag are the display server's own.
+ *
+ * The user can give other keys to the actions of the table in gui/hotkeys.c (System Settings > Keyboard, the
+ * setting keyboard.shortcuts): "name=mods:code;..." with only the changed actions, mods the KM_SHIFT, KM_CTRL and
+ * KM_ALT bits held beside Leader, code the evdev code, 0:0 for no shortcut. The Ctrl+Alt forms, PrtSc, F10, log
+ * out, the switcher, the dock's digits and Leader+Shift+W are fixed. */
 #pragma once
 #include <stdbool.h>
 
@@ -58,3 +63,9 @@ enum hotkey {
  * a Leader key is held, `shielded` whether the login or lock screen is up: there no shortcut acts, so that
  * a passer-by can neither end a locked session nor look into it. */
 enum hotkey hotkey_match(int code, unsigned mods, bool leader, bool shielded);
+
+/* Take the user's keys (the text of keyboard.shortcuts); "" or NULL: every action has its own. */
+void hotkey_config(const char *text);
+
+/* The shortcut of an action as a menu writes it ("Leader+Ctrl+Up"); empty when it has none or does not fit. */
+void hotkey_label(enum hotkey k, char *out, int cap);

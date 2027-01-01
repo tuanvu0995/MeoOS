@@ -1424,6 +1424,10 @@ impl Ui {
     /// For apps that handle the keyboard themselves but still take text (a terminal, a custom editor):
     /// call every frame while your text area has the focus to let input methods work on it.
     /// The built-in text widgets do this on their own. `password` bypasses input methods.
+    pub(crate) fn set_text_mode(&mut self, mode: u8) {
+        self.text_mode = mode;
+    }
+
     pub fn text_input_active(&mut self, password: bool) {
         self.text_mode = if password { 2 } else { 1 };
     }
@@ -1456,6 +1460,11 @@ impl Ui {
     pub fn pointer_is_relative(&self) -> bool {
         let info = unsafe { win_pointer_info(self.win) };
         info > 0 && info & 1 != 0
+    }
+    /// Is an Apple keyboard attached? Only then does `keyboard.fn_keys` do anything.
+    pub fn has_apple_keyboard(&self) -> bool {
+        let info = unsafe { win_pointer_info(self.win) };
+        info > 0 && info & 4 != 0
     }
 
     // ------------------------------------------------------------------ layout
@@ -1683,7 +1692,7 @@ impl Ui {
     /// Press/release tracking shared by everything that behaves like a button: the widget is a Tab
     /// stop and Enter or Space press it while it has the focus. Returns (hover, held down, clicked).
     /// Draw the focus ring with `ring` once the widget is drawn.
-    fn click_area(&mut self, id: u32, r: &Rect, enabled: bool) -> (bool, bool, bool) {
+    pub(crate) fn click_area(&mut self, id: u32, r: &Rect, enabled: bool) -> (bool, bool, bool) {
         let (hover, down, clicked) = self.press_area(id, r, enabled);
         self.ring = enabled && self.focusable(id);
         (hover, down, clicked || (enabled && self.key_activate(id)))
@@ -1709,7 +1718,7 @@ impl Ui {
     }
 
     /// `ring` for a square widget (a row, a tab, a tile).
-    fn ring_square(&mut self, r: &Rect, on_accent_bg: bool) {
+    pub(crate) fn ring_square(&mut self, r: &Rect, on_accent_bg: bool) {
         if core::mem::take(&mut self.ring) {
             self.focus_ring(r, RADIUS_NONE, on_accent_bg);
         }

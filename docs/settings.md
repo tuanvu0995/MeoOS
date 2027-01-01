@@ -11,6 +11,10 @@ counter that changes on every change, so apps and the display server notice at o
 | `ui.accent` | 0-6 | accent color (pink, blue, teal, green, yellow, red, graphite): menu highlight, buttons, focus |
 | `ui.wallpaper` | 0-4 | no effect and offered nowhere; the desktop uses `desktop.wallpaper` |
 | `keyboard.leader_alt` | bool, off | Alt is the Leader key and the logo key is Alt ([text-input.md](text-input.md#global-shortcuts)) |
+| `keyboard.repeat` | bool, default on | a held key repeats |
+| `keyboard.repeat_delay_ms`, `keyboard.repeat_rate` | 200-2000 (default 400), 2-50 characters a second (default 30) | how long a key is held before it repeats, and how often it then does |
+| `keyboard.caps_lock` | 0-3, default 0 | what the Caps Lock key does: Caps Lock, Ctrl, Esc, nothing |
+| `keyboard.shortcuts` | string, default empty | the system's shortcuts that were given other keys ([text-input.md](text-input.md#other-keys-for-a-shortcut)) |
 | `keyboard.fn_keys` | bool, off | an Apple keyboard's F1-F12 are plain function keys and Fn gives brightness, media and sound; off, the other way round ([usb.md](usb.md)) |
 | `trackpad.speed`, `trackpad.natural_scroll`, `trackpad.tap` | 25-400, bool on, bool on | multitouch trackpads ([pointer.md](pointer.md#trackpads)) |
 | `fs.writeback` | bool, default off | `write()` is kept in memory for a while ([vfs-and-senfs.md](kernel/vfs-and-senfs.md#write-back-the-caches-side)) |
@@ -85,7 +89,7 @@ stay at the bottom of the window while there is room, and follow the content whe
 | General | computer name (`/etc/hostname`, saved while it is a valid name), reset all settings, restart, shut down (the open apps are asked first, [lifecycle.md](lifecycle.md)) |
 | Appearance | light or dark, accent color (six swatches; the graphite accent can only be set from the shell) |
 | Display | the interface size and the screen's resolution (below; [ui-scale.md](ui-scale.md)) |
-| Keyboard | panel Shortcuts: which key is Leader (Cmd / Win or Alt, at once) and the system's shortcuts ([text-input.md](text-input.md#global-shortcuts)) |
+| Keyboard | two views. Typing: key repeat (on, rate, delay, a field to try it), what Caps Lock does, which key is Leader, and with an Apple keyboard what F1-F12 do. Shortcuts: the system's shortcuts by category, most of which can be given other keys, and Restore defaults ([text-input.md](text-input.md#global-shortcuts)) |
 | Battery | only on a machine with a battery or sensors: charge, state, health and cycles, temperatures and fans; read only ([pc-boot.md](pc-boot.md#temperatures-and-fans)) |
 | Mouse | pointer speed and acceleration (for a mouse, not for a tablet), scroll speed and direction, primary button, double-click time; provisional look ([pointer.md](pointer.md#the-mouse-page)) |
 | Network | one read-only panel per interface: status, addresses, DNS, hardware address |

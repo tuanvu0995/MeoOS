@@ -78,6 +78,35 @@ do not repeat while the key is held, and do nothing while a question of the syst
 login or lock screen is up the table answers "ignored" for each of its shortcuts, and the key is dropped. While
 the [window switcher](window-switcher.md) is open it takes every key, and only the lock and log out act past it.
 
+#### Other keys for a shortcut
+
+System Settings > Keyboard > Shortcuts gives an action other keys: choose its keys in the list, then press the new
+ones. Esc leaves it as it was, Backspace leaves the action with none, and **Restore defaults** brings every key
+back. A new shortcut holds the Leader key. Refused: Leader with A, Z, X, C or V (editing in every app), Leader+Tab,
+Leader+1 to 9, Leader+Shift+W. Keys that another action had move to the new one, and that one is left with none.
+
+Search, clipboard history, lock, close window, minimise, the halves, maximise, restore, show desktop, Terminal,
+quit, new window and the three screenshots can be changed. The Ctrl+Alt forms, PrtSc, F10, log out, the window
+switcher, the dock's digits and moving or resizing by dragging cannot. Only the system's menus show the new keys;
+what an app writes in its own menus stays.
+
+The setting `keyboard.shortcuts` holds only what was changed, as `name=mods:code` separated by `;` (mods: Shift 1,
+Ctrl 2, Alt 4 beside Leader; code: the evdev code; `0:0`: no shortcut). The display server reads it with
+`hotkey_config()` (`gui/hotkeys.c`). The page has the same table of actions in
+`rust/c3apps/src/apps/prefs/shortcut_rules.rs`; `tools/test_shortcut_rules.rs` fails when the two differ.
+
+While the page waits for keys, its window is in `WIN_TEXT_SHORTCUT`: no shortcut of the system acts but lock and
+log out, Leader alone does not open the Start menu, and a key is told to the window as `WK_CODE` + its evdev code
+with the modifiers held. Only a system program can ask for this.
+
+```mermaid
+flowchart LR
+    P["Keyboard page: capture_shortcut()"] -->|"WIN_TEXT_SHORTCUT"| D["display server"]
+    D -->|"WK_CODE + code, mods"| P
+    P -->|"keyboard.shortcuts"| S["settings"]
+    S --> H["hotkey_config()"]
+```
+
 **In apps.** Leader works as Cmd does: copy, cut, paste, select all, undo, save, find and every other Ctrl
 shortcut of an app. The display server does this in one place (`keymap_event_mods()`): for a printable key
 with Leader held the window is told `WIN_MOD_LEADER | WIN_MOD_CTRL`, so no app or widget has to know the key.
@@ -95,8 +124,8 @@ flowchart TD
     B -->|no| A["keymap_event_mods(), then the focused window"]
 ```
 
-**Key repeat** happens in one place, the display server: after 400 ms a held key repeats about 25-30 times
-a second (`REPEAT_DELAY_US`, `REPEAT_RATE_US` in `gui/compositor.c`); the keyboard's own repeat events are
+**Key repeat** happens in one place, the display server: by default after 400 ms a held key repeats 30 times
+a second (`keyboard.repeat_delay_ms`, `keyboard.repeat_rate`; `keyboard.repeat` off: never); the keyboard's own repeat events are
 ignored. Repeat stops when the key is released, when another window gets the focus, and it pauses while
 the app still has unprocessed events, so a slow app never keeps typing after the key is up.
 
@@ -365,7 +394,8 @@ struct input_method {
 A method that consumes a key answers with an edit: *delete N characters before the caret, then insert this
 text*. The display server turns that into ordinary Backspace and character events, so composing methods
 work in every app with no support in the app. A window says what has its keyboard focus with
-`win_text_input(id, WIN_TEXT_NONE | WIN_TEXT_NORMAL | WIN_TEXT_PASSWORD)`; the c3ui text widgets do it
+`win_text_input(id, WIN_TEXT_NONE | WIN_TEXT_NORMAL | WIN_TEXT_PASSWORD)` (a fourth mode, `WIN_TEXT_SHORTCUT`, is
+for [shortcuts](#other-keys-for-a-shortcut)); the c3ui text widgets do it
 automatically, and the default is `WIN_TEXT_NONE`. Input methods never see keys meant for a password
 field, a terminal, a list or a game.
 
@@ -391,7 +421,10 @@ because there is only one.
   last position correct), moves with different `mods` not merged, the reserved room, eviction of a move
   before a key, total exhaustion counted, slots cleared after reading, index wrap-around.
 - `tools/test_hotkeys.c`: the global shortcut table: each shortcut in both forms, combinations that must stay with
-  apps, lock keys, the login and lock screen.
+  apps, lock keys, the login and lock screen, the user's own keys and how a menu writes them.
+- `tools/test_shortcut_rules.rs`: the Keyboard page's side: the setting's text, which keys are refused, and that
+  its table of actions equals the display server's.
+- `tests/cases/56_keyboard_settings.py` (QEMU): a shortcut given other keys on the page, Caps Lock as Ctrl, repeat off.
 - `rust/c3apps/src/intake.rs`: a burst of characters, Backspace, pointer moves, Enter, releases and a click
   reaches the widgets once and in order; typing with a moving pointer still costs one frame.
 - `tools/test_appmenu.c` and `rust/meokit/src/menumodel.rs` (`#[cfg(test)]`): the menus of an app, both ends:
@@ -495,6 +528,6 @@ window every 500 ms for the caret, and the composite that follows.
 ## 7. Limits
 
 - US layout only; no dead keys or AltGr.
-- No per-app or per-user key repeat settings.
+- Key repeat and shortcuts are one setting for the whole system, not per user or per app.
 - Menus in the menu bar cannot be opened from the keyboard yet (their Ctrl shortcuts work).
 - `text_area` redraws the whole window for each key; with very fast typing several keys share one frame.

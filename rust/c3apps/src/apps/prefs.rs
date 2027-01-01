@@ -18,6 +18,7 @@ mod mouse_rules;
 mod network;
 mod notifications;
 mod services;
+mod shortcut_rules;
 mod sharing;
 mod sound;
 mod storage;
@@ -108,6 +109,7 @@ struct State {
     users: users::State,
     notifications: notifications::State,
     sound: sound::State,
+    keyboard: keyboard::State,
     wifi: wifi::State,
     privacy: privacy::State,
     services: services::State,
@@ -175,6 +177,9 @@ fn draw_page(ui: &mut Ui, page: Page, st: &mut State) {
     if !matches!(page, Page::Appearance) {
         st.appearance.leave();
     }
+    if !matches!(page, Page::Keyboard) {
+        st.keyboard.leave();
+    }
     if !matches!(page, Page::Sound) {
         st.sound.leave();
     }
@@ -190,7 +195,7 @@ fn draw_page(ui: &mut Ui, page: Page, st: &mut State) {
         Page::Display => display::page(ui),
         Page::Sound => sound::page(ui, &mut st.sound),
         Page::Battery => battery::page(ui),
-        Page::Keyboard => keyboard::page(ui),
+        Page::Keyboard => keyboard::page(ui, &mut st.keyboard),
         Page::Mouse => mouse::page(ui),
         Page::Network => network::page(ui),
         Page::Wifi => wifi::page(ui, &mut st.wifi),
@@ -236,6 +241,7 @@ pub fn main(args: Vec<String>) {
     let mut search = String::new();
     let mut st = State {
         general: general::State::new(),
+        keyboard: keyboard::State::default(),
         appearance: appearance::State::default(),
         datetime: datetime::State::new(),
         users: users::State::new(),

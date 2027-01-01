@@ -110,9 +110,7 @@ static const struct driver_device devices[] = {
 
 static bool usb_bt_match(const struct usb_iface *i)
 {
-    /* wireless controller, RF controller, Bluetooth. Broadcom, and Apple on cards with a Broadcom chip, also
-     * use the vendor's class for it: usb_bt_attach() takes that one from these two vendors only. */
-    return (i->class == 0xE0 || i->class == 0xFF) && i->subclass == 1 && i->protocol == 1;
+    return usb_is_bt_hci(i->class, i->subclass, i->protocol, i->vendor);
 }
 
 static void free_buffers(struct usb_dev *d)
@@ -126,7 +124,7 @@ static void free_buffers(struct usb_dev *d)
 static void *usb_bt_attach(struct usb_dev *d, const struct usb_iface *i)
 {
     const struct usb_ep_info *intr = NULL, *in = NULL, *out = NULL;
-    if (bt.dev || (i->class == 0xFF && d->vendor != BT_BCM_VENDOR_ID && d->vendor != APPLE_VENDOR_ID)) return NULL;
+    if (bt.dev) return NULL;
     for (unsigned k = 0; k < i->nep; k++) {
         const struct usb_ep_info *e = &i->ep[k];
         if (e->type == USB_EP_INTR && (e->addr & 0x80)) intr = e;

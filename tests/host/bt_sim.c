@@ -40,7 +40,7 @@ static void event(struct sim *s, uint8_t code, const uint8_t *p, size_t len)
 
 static void complete(struct sim *s, uint16_t op, const uint8_t *ret, size_t len)
 {
-    uint8_t p[80] = { 1, (uint8_t)op, (uint8_t)(op >> 8), 0 };
+    uint8_t p[4 + 248] = { 1, (uint8_t)op, (uint8_t)(op >> 8), 0 };     /* up to Read Local Name */
     if (len) memcpy(p + 4, ret, len);
     event(s, 0x0E, p, len + 4);
 }
@@ -282,6 +282,16 @@ static void command(struct sim *s, const uint8_t *d)
     switch (op) {
     case 0x1002: if (s->sc) r[34] = 0x06; complete(s, op, r, 64); break;
     case 0x1009: complete(s, op, host_addr, 6); break;
+    case 0x1001: {                                      /* a BCM20703A1, as in a MacBook: HCI 6 (4.0) */
+        static const uint8_t v[8] = { 6, 0x00, 0x10, 6, 0x0f, 0x00, 0x05, 0x21 };
+        complete(s, op, v, 8);
+        break;
+    }
+    case 0x0C14: {
+        static uint8_t n[248] = "Sim BT";
+        complete(s, op, n, sizeof n);
+        break;
+    }
     case 0x2002: r[0] = 27; r[2] = 4; complete(s, op, r, 3); break;
     case OP_LE_SCAN_ENABLE: s->scanning = p[0]; complete(s, op, NULL, 0); break;
     case OP_LE_CREATE_CONN: {

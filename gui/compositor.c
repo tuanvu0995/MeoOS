@@ -1633,6 +1633,7 @@ int win_wait_any(const int *ids, int n, uint32_t timeout_ms)
 /* ---- text focus and clipboard ---- */
 void win_text_input(int id, int mode)
 {
+    if (mode == WIN_TEXT_SHORTCUT && !win_caller_is_system()) return;
     rmutex_lock(&lock);
     struct win *w = by_id(id);
     if (w && w->text_mode != mode) {
@@ -2962,6 +2963,11 @@ static void set_key(struct ditem *d, int n, const char *key)
     if (n) strlcpy(d[n - 1].key, key, sizeof(d[0].key));
 }
 
+static void set_hotkey(struct ditem *d, int n, enum hotkey k)
+{
+    if (n) hotkey_label(k, d[n - 1].key, sizeof(d[0].key));
+}
+
 /* May Leader+N open another window of the app? Where its menu in the dock has "New window", unless the app has a
  * Ctrl+N of its own in its menus: then the key stays the app's. */
 static bool offers_new_window(const char *id, const struct win *w)
@@ -3002,17 +3008,18 @@ static void bar_menu_rows(struct ditem *d, int *n, int max, const struct bar_lay
     if (type == BAR_FILE && !is_bottom(w)) {
         if (*n) item(d, n, max, NULL, 0, NULL, NULL);
         item(d, n, max, "Close window", ACT_CLOSE_WIN, NULL, NULL);
-        set_key(d, *n, closes_tabs(w) ? "Leader+Shift+W" : "Leader+W");
+        if (closes_tabs(w)) set_key(d, *n, "Leader+Shift+W");
+        else set_hotkey(d, *n, HOTKEY_CLOSE);
         item(d, n, max, "Quit", ACT_QUIT, NULL, NULL);
-        set_key(d, *n, "Leader+Q");
+        set_hotkey(d, *n, HOTKEY_QUIT);
     } else if (type == BAR_WINDOW) {
         if (*n) item(d, n, max, NULL, 0, NULL, NULL);
         item(d, n, max, "Minimise", ACT_MINIMISE, NULL, NULL);
         if (*n) d[*n - 1].disabled = !app_has_chip(w);
-        set_key(d, *n, "Leader+M");
+        set_hotkey(d, *n, HOTKEY_MINIMIZE);
         item(d, n, max, "Maximise", ACT_MAXIMISE, NULL, NULL);
         if (*n) { d[*n - 1].disabled = !w->resizable; d[*n - 1].check = w->maxed ? APPMENU_CHECKED : APPMENU_UNCHECKED; }
-        set_key(d, *n, "Leader+Ctrl+Up");
+        set_hotkey(d, *n, HOTKEY_MAXIMIZE);
         item(d, n, max, NULL, 0, NULL, NULL);
         window_rows(d, n, max, app_of(w));
     } else if (type == BAR_HELP) {
@@ -3030,7 +3037,9 @@ static void key_rows(struct ditem *d, int *n, int max, const struct win *w)
 {
     info_row(d, n, max, "Open the menus", "F10");
     info_row(d, n, max, "Apps in the dock", "Leader+1..9");
-    info_row(d, n, max, "Lock the screen", "Leader+L");
+    char lock_key[16];
+    hotkey_label(HOTKEY_LOCK, lock_key, sizeof(lock_key));
+    info_row(d, n, max, "Lock the screen", lock_key);
     bool first = true;
     for (int i = 0; i < w->menu.nitems; i++) {
         const struct appmenu_item *it = &w->menu.items[i];
@@ -3053,7 +3062,7 @@ static void dock_menu_rows(struct ditem *d, int *n, int max, const char *id)
     bool focused = f && !is_bottom(f) && !strcmp(app_of(f), id);    /* the app the Leader keys act on */
     if (a.installed && !single_window(id)) {
         item(d, n, max, "New window", ACT_NEW_WINDOW, NULL, NULL);
-        if (focused && offers_new_window(id, f)) set_key(d, *n, "Leader+N");
+        if (focused && offers_new_window(id, f)) set_hotkey(d, *n, HOTKEY_NEW_WINDOW);
     }
     if (count) {
         if (*n) item(d, n, max, NULL, 0, NULL, NULL);
@@ -3065,7 +3074,7 @@ static void dock_menu_rows(struct ditem *d, int *n, int max, const char *id)
     else if (a.installed) item(d, n, max, "Keep in dock", ACT_KEEP, NULL, NULL);
     if (count) {
         item(d, n, max, "Quit", ACT_DOCK_QUIT, NULL, NULL);
-        if (focused) set_key(d, *n, "Leader+Q");
+        if (focused) set_hotkey(d, *n, HOTKEY_QUIT);
     }
 }
 
@@ -7438,8 +7447,10 @@ static void pointer_move(void)
 /* ---- keyboard ----
  * evdev code -> keymap (include/keymap.h) -> input method (include/inputmethod.h) -> events for the focused
  * window. Auto-repeat is done here and only here (the device's own repeat events are ignored). */
-#define REPEAT_DELAY_US 400000u     /* hold a key this long before it repeats ... */
-#define REPEAT_RATE_US   33000u     /* ... then about 30 times a second */
+static bool repeat_on = true;               /* setting keyboard.repeat */
+static uint32_t repeat_delay_us = 400000u;  /* hold a key this long before it repeats (keyboard.repeat_delay_ms) ... */
+static uint32_t repeat_period_us = 33333u;  /* ... then this often (keyboard.repeat_rate) */
+static int caps_role;                       /* keyboard.caps_lock: 0 Caps Lock, 1 Ctrl, 2 Esc, 3 nothing */
 static unsigned mods_left, mods_right;      /* per side, so releasing one Shift does not drop the other */
 static bool numlock = true;                 /* caps is declared above compose(): the login screen shows it */
 static bool leader_on_alt;                  /* setting keyboard.leader_alt: Alt and the logo key change places */
@@ -7472,6 +7483,19 @@ static void toggle_search(void)
 /* A change of the Leader key drops the modifiers held: a key's release would not match its press. */
 static void keyboard_settings_load(void)
 {
+    repeat_on = setting_get_int("keyboard.repeat", 1) != 0;
+    repeat_delay_us = (uint32_t)setting_get_int("keyboard.repeat_delay_ms", 400) * 1000u;
+    repeat_period_us = 1000000u / (uint32_t)setting_get_int("keyboard.repeat_rate", 30);
+    static char shortcuts[256];
+    if (setting_get_str("keyboard.shortcuts", shortcuts, sizeof(shortcuts)) < 0) shortcuts[0] = 0;
+    hotkey_config(shortcuts);
+    int role = setting_get_int("keyboard.caps_lock", 0);
+    if (role != caps_role) {
+        caps_role = role;
+        caps = false;                                   /* no key is left to turn it off */
+        mods = mods_left = mods_right = 0;
+        held_code = -1;
+    }
     bool on_alt = setting_get_int("keyboard.leader_alt", 0) != 0;
     if (on_alt == leader_on_alt) return;
     leader_on_alt = on_alt;
@@ -7673,6 +7697,14 @@ static void switcher_show(void)
     damage(0, 0, GUI_W, GUI_H);                 /* also without a panel: the flat fills go */
 }
 
+/* System Settings is asking for a new shortcut (WIN_TEXT_SHORTCUT) and is where keys go. */
+static bool recording_shortcut(void)
+{
+    struct win *w = by_id(focus_id);
+    return w && w->text_mode == WIN_TEXT_SHORTCUT && !blocked(w) && !session_shield() && pop.kind == P_NONE && !clippop_up()
+        && !winswitch_active();
+}
+
 /* A key that went down, or repeats. True if the system took it: then it does not repeat. */
 static bool key_event(int code, bool down)
 {
@@ -7689,6 +7721,11 @@ static bool key_event(int code, bool down)
     if (down && full_leader && k != HOTKEY_SWITCH && k != HOTKEY_SWITCH_BACK) {     /* see handle() */
         full_leader = false;
         fullscreen_leave();
+    }
+    if (recording_shortcut() && k != HOTKEY_LOCK && k != HOTKEY_LOGOUT) {
+        if (down && !repeat && !input_injected)
+            push_event(by_id(focus_id), &(struct win_event){ .type = WIN_EV_KEY, .key = WK_CODE + (uint32_t)code, .mods = (uint8_t)mods, .down = 1 });
+        return true;
     }
     bool to_tab = false;        /* Leader+W handed to the app: once, or a repeat at the last tab closes the window */
     switch (k) {
@@ -7714,7 +7751,7 @@ static bool key_event(int code, bool down)
             if (!gui_trusted_prompt_showing() && !trusted_shown() && menus_key()) return true;
         } else if (k == HOTKEY_NEW_WINDOW) {        /* false: the key is the app's */
             if (new_window_key()) return true;
-        } else if (k == HOTKEY_CLOSE && closes_tabs(by_id(focus_id)) && !blocked(by_id(focus_id)) && !clippop_up()) {
+        } else if (k == HOTKEY_CLOSE && code == 17 && closes_tabs(by_id(focus_id)) && !blocked(by_id(focus_id)) && !clippop_up()) {
             if (pop.kind != P_NONE) { pop.kind = P_NONE; scene_dirty = true; }
             to_tab = true;
         } else if (k == HOTKEY_CLOSE_WINDOW) {      /* false: the key is the app's */
@@ -8024,6 +8061,10 @@ static void handle_one(const struct vinput_event *e)
         scroll_window(lines, 0, (int)e->value);
     } else if (e->type == 1) {                            /* EV_KEY */
         int c = leader_on_alt ? keymap_swap_leader(e->code) : e->code;
+        if (c == 58 && caps_role) {                       /* keyboard.caps_lock */
+            if (caps_role == 3) return;
+            c = caps_role == 1 ? 29 : 1;                  /* left Ctrl, Esc */
+        }
         bool down = e->value != 0;
         unsigned m = keymap_modifier(c);
         if (down && m != KM_LEADER && e->value != 2) leader_tap = false;     /* a key or a button: no tap */
@@ -8053,7 +8094,7 @@ static void handle_one(const struct vinput_event *e)
              * Leader is let go, or with the next other key or button */
             if (down && full_id >= 0) { full_leader = true; leader_tap = false; return; }
             if (!down && full_leader && !(mods & KM_LEADER)) { full_leader = false; fullscreen_leave(); }
-            if (down) leader_tap = mods == KM_LEADER && !mbuttons && !winswitch_active();
+            if (down) leader_tap = mods == KM_LEADER && !mbuttons && !winswitch_active() && !recording_shortcut();
             else if (leader_tap && !(mods & KM_LEADER)) { leader_tap = false; leader_tapped(); }
         }
         else if (e->value == 2) { }                       /* the device's own repeat: ours is the only one */
@@ -8831,7 +8872,7 @@ static uint64_t loop_wait(uint64_t next_frame, bool input_irq, bool shield)
     uint32_t ms = sooner(UINT32_MAX, (now / 1000000 + 1) * 1000000, now);
     if (!input_irq && ms > POLL_MS) ms = POLL_MS;
     if (held_code >= 0) {                                               /* auto-repeat */
-        uint64_t a = held_since + REPEAT_DELAY_US, b = held_last + REPEAT_RATE_US, at = a > b ? a : b;
+        uint64_t a = held_since + repeat_delay_us, b = held_last + repeat_period_us, at = a > b ? a : b;
         ms = sooner(ms, at >= now ? at + 1000 : now + POLL_MS * 1000, now); /* past due: the app is behind */
     }
     bool frame = ndmg || scene_dirty || present_waiting || winanim_active() || winswitch_wants_panel(now_ms()) ||
@@ -9010,12 +9051,12 @@ APP_DEFINE(gui, "", "display server (compositor)", CMD_ROOT | CMD_SERVICE, GUI_S
         crypto_wipe(&e, sizeof(e));                                 /* the last key code does not stay on this stack */
         if (budget == 0) istat.budget_out++;
         inject_drain();
-        if (held_code >= 0) {                                       /* auto-repeat */
+        if (held_code >= 0 && repeat_on) {                          /* auto-repeat */
             uint64_t now = platform_time_us();
             struct win *fw = by_id(focus_id);
             /* no repeat while the app still has events to work through: a slow app must not keep
              * "typing" after the key is released */
-            if (now - held_since > REPEAT_DELAY_US && now - held_last > REPEAT_RATE_US && !(fw && !evq_empty(&fw->evq))) { held_last = now; if (key_event(held_code, true)) held_code = -1; }
+            if (now - held_since > repeat_delay_us && now - held_last > repeat_period_us && !(fw && !evq_empty(&fw->evq))) { held_last = now; if (key_event(held_code, true)) held_code = -1; }
         }
         reap_dead();
         if (media_tick()) scene_dirty = true;                       /* what plays changed, or its app ended */

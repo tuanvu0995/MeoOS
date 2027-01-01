@@ -2,6 +2,8 @@
  * READ CAPACITY(10), MODE SENSE(6), READ(10), WRITE(10), SYNCHRONIZE CACHE(10)). Disks with 512-byte sectors,
  * up to 2 TB. A write-protected disk is read-only: no WRITE is sent to it.
  * A read or write counts only if every byte moved; a disk whose medium may have changed is retired.
+ * A device with removable media (a card reader) is kept also while it is empty: its medium is looked at every
+ * 2 seconds, listed as a disk when one is put in and taken off the list when it is pulled or changed.
  *
  * What the kernel may do with USB disks:
  *   - Read any of them, for the partition table (usb_disk_read_lba).
@@ -20,6 +22,7 @@
 #include "usb.h"
 #include "disks.h"
 #include "igd_guard.h"
+#include "medium.h"
 
 #define MAX_DISK    4
 #define SECTOR      512u
@@ -28,6 +31,7 @@
 #define STATUS_MS   5000                /* ... and for its status */
 #define SYNC_MS     30000               /* a stick may take long to empty its cache */
 #define MODE_BYTES  192u                /* of MODE SENSE(6): the length other systems ask for */
+#define MEDIUM_POLL_MS 2000             /* a look at the medium of a removable disk */
 
 struct msc {
     struct usb_dev *dev;                /* NULL: the slot is free or the disk was unplugged */
@@ -35,6 +39,10 @@ struct msc {
     bool     no_sync;                   /* the disk refused SYNCHRONIZE CACHE: it is not sent again */
     bool     retired;                   /* its medium may have changed, or it lied about a transfer: no I/O any more */
     bool     read_only;                 /* write protected (MODE SENSE at attach): WRITE is never sent */
+    bool     removable;                 /* INQUIRY: removable medium; an empty one is kept (sectors 0) */
+    bool     bad_medium;                /* the medium in could not be used: not tried again until it changes */
+    uint8_t  asc;                       /* additional sense code of the last REQUEST SENSE */
+    char     name[25];                  /* vendor and product from INQUIRY */
     uint32_t moved, residue;            /* of the last command: bytes of its data stage, the residue in its status */
     uint32_t tag;
     uint32_t listed;                    /* its id in the disk list (include/disks.h), 0: not listed */
@@ -130,7 +138,9 @@ static int sense(struct msc *m)
 {
     static const uint8_t cb[6] = { 0x03, 0, 0, 0, 18, 0 };
     m->buf[2] = 0xff;
-    return command(m, cb, 6, 18, true, STATUS_MS) == 0 && m->moved >= 3 ? m->buf[2] & 15 : -1;
+    if (command(m, cb, 6, 18, true, STATUS_MS) != 0 || m->moved < 3) return -1;
+    m->asc = m->moved >= 13 ? m->buf[12] : 0;
+    return m->buf[2] & 15;
 }
 
 /* The WP bit of the MODE SENSE(6) header, asked once at attach: all pages first, then page 0 for a device that
@@ -194,6 +204,74 @@ static void forget(struct msc *m)
     m->dev = NULL;
 }
 
+/* TEST UNIT READY, and what it says about the medium. Locked. */
+static enum medium test_ready(struct msc *m)
+{
+    static const uint8_t ready[6] = { 0 };
+    int r = command(m, ready, 6, 0, false, STATUS_MS);
+    int key = r == 1 ? sense(m) : -1;
+    return medium_of(r, key, m->asc);
+}
+
+/* The medium that is in: its size and write protection, then the disk list. Locked. 0, or -1 (said why). */
+static int take_medium(struct msc *m)
+{
+    static const uint8_t capacity[10] = { 0x25 };
+    struct usb_dev *d = m->dev;
+    if (command(m, capacity, 10, 8, true, STATUS_MS) != 0 || m->moved != 8) {
+        kprintf("[usb] port %s: disk \"%s\" does not say its size\n", d->path, m->name);
+        return -1;
+    }
+    uint32_t last = get32be(m->buf), bs = get32be(m->buf + 4);
+    if (bs != SECTOR || last == 0xffffffffu) {
+        kprintf("[usb] port %s: disk \"%s\" not supported (%u-byte sectors%s)\n", d->path, m->name, (unsigned)bs,
+                last == 0xffffffffu ? ", larger than 2 TB" : "");
+        return -1;
+    }
+    m->sectors = (uint64_t)last + 1;
+    m->retired = false;
+    m->read_only = write_protected(m);
+    m->no_sync = m->read_only;                          /* nothing is ever written: nothing to flush */
+    kprintf("[usb] port %s: disk %u \"%s\", %u MB%s\n", d->path, (unsigned)(m - disks), m->name, (unsigned)(m->sectors >> 11),
+            m->read_only ? ", write protected" : "");
+    list_disk(m, m->name);
+    return 0;
+}
+
+/* The medium was pulled or changed: off the disk list, and a new plug number, so that nothing that still
+ * holds the old disk reaches the next medium. Locked. */
+static void drop_medium(struct msc *m, const char *what)
+{
+    kprintf("[usb-storage] %04x:%04x \"%s\": medium %s\n", m->dev->vendor, m->dev->product, m->name, what);
+    if (m->listed) disk_remove(m->listed);
+    m->listed = 0;
+    m->sectors = 0;
+    m->retired = m->read_only = m->no_sync = false;
+    m->plug = ++plugs[m - disks];
+}
+
+/* usb task, locked: the media of removable disks, every MEDIUM_POLL_MS. Not the disk the system runs from or
+ * logs to: a change there retires it (rw()). */
+void usb_msc_service(void)
+{
+    static uint32_t last;
+    /* a disk that appears or goes renumbers the others: not while the boot disk is chosen by number */
+    if (usb_choosing_boot_disk || ticks - last < MEDIUM_POLL_MS) return;
+    last = ticks;
+    for (int k = 0; k < MAX_DISK; k++) {
+        struct msc *m = &disks[k];
+        if (!m->dev || m->dev->gone || !m->removable || m == root.m || m == logx.m) continue;
+        enum medium s = test_ready(m);
+        int what = medium_poll(m->sectors != 0, m->retired, s);
+        if (what == MEDIUM_DROP) drop_medium(m, s == MEDIUM_NONE ? "removed" : "changed");
+        else if (what == MEDIUM_TAKE && !m->bad_medium) {
+            kprintf("[usb-storage] %04x:%04x \"%s\": medium in\n", m->dev->vendor, m->dev->product, m->name);
+            m->bad_medium = take_medium(m) != 0;
+        }
+        if (s != MEDIUM_READY) m->bad_medium = false;
+    }
+}
+
 bool usb_msc_match(const struct usb_iface *i)
 {
     return i->class == 8 && i->subclass == 6 && i->protocol == 0x50;    /* SCSI over bulk-only transport */
@@ -214,38 +292,32 @@ void *usb_msc_attach(struct usb_dev *d, const struct usb_iface *i)
         if (i->ep[k].type == USB_EP_BULK) *(i->ep[k].addr & 0x80 ? &m->ep_in : &m->ep_out) = i->ep[k].addr;
     if (!m->ep_in || !m->ep_out) goto fail;
 
-    static const uint8_t inquiry[6] = { 0x12, 0, 0, 0, 36, 0 }, ready[6] = { 0 }, capacity[10] = { 0x25 };
-    char name[25];
+    static const uint8_t inquiry[6] = { 0x12, 0, 0, 0, 36, 0 };
     if (command(m, inquiry, 6, 36, true, STATUS_MS) != 0 || m->moved < 36) {
         kprintf("[usb] port %s: disk does not answer INQUIRY\n", d->path);
         goto fail;
     }
-    memcpy(name, m->buf + 8, 24);                       /* vendor (8) and product (16), space padded */
-    name[24] = 0;
-    for (int k = 0; k < 24; k++) if (name[k] < ' ' || name[k] > '~') name[k] = ' ';     /* some sticks pad with zeros */
-    for (int k = 23; k >= 0 && name[k] == ' '; k--) name[k] = 0;
-    /* a stick answers "not ready" or "unit attention" for a moment after power-on */
-    int r = 1;
-    for (int tries = 0; tries < 50 && (r = command(m, ready, 6, 0, false, STATUS_MS)) == 1; tries++) {
-        if (sense(m) < 0) { r = -1; break; }
+    m->removable = m->buf[1] & 0x80;
+    memcpy(m->name, m->buf + 8, 24);                    /* vendor (8) and product (16), space padded */
+    for (int k = 0; k < 24; k++) if (m->name[k] < ' ' || m->name[k] > '~') m->name[k] = ' ';     /* some sticks pad with zeros */
+    for (int k = 23; k >= 0 && m->name[k] == ' '; k--) m->name[k] = 0;
+    /* a stick answers "not ready" or "unit attention" for a moment after power-on; an empty card reader says
+     * "medium not present" at once */
+    enum medium s = MEDIUM_ERROR;
+    for (int tries = 0; tries < 50; tries++) {
+        s = test_ready(m);
+        if (s != MEDIUM_WAIT && s != MEDIUM_CHANGED) break;
         usb_msleep(100);
     }
-    if (r != 0 || command(m, capacity, 10, 8, true, STATUS_MS) != 0 || m->moved != 8) {
-        kprintf("[usb] port %s: disk \"%s\" is not ready (no medium?)\n", d->path, name);
+    if (s == MEDIUM_NONE && m->removable) {             /* a disk only once a medium is put in: usb_msc_service() */
+        kprintf("[usb-storage] %04x:%04x \"%s\": card reader, no card\n", d->vendor, d->product, m->name);
+        return m;
+    }
+    if (s != MEDIUM_READY) {
+        kprintf("[usb] port %s: disk \"%s\" is not ready (no medium?)\n", d->path, m->name);
         goto fail;
     }
-    uint32_t last = get32be(m->buf), bs = get32be(m->buf + 4);
-    if (bs != SECTOR || last == 0xffffffffu) {
-        kprintf("[usb] port %s: disk \"%s\" not supported (%u-byte sectors%s)\n", d->path, name, (unsigned)bs,
-                last == 0xffffffffu ? ", larger than 2 TB" : "");
-        goto fail;
-    }
-    m->sectors = (uint64_t)last + 1;
-    m->read_only = write_protected(m);
-    m->no_sync = m->read_only;                          /* nothing is ever written: nothing to flush */
-    kprintf("[usb] port %s: disk %u \"%s\", %u MB%s\n", d->path, (unsigned)(m - disks), name, (unsigned)(m->sectors >> 11),
-            m->read_only ? ", write protected" : "");
-    list_disk(m, name);
+    if (take_medium(m)) goto fail;
     return m;
 fail:
     forget(m);
@@ -317,13 +389,13 @@ static int disk_sync(struct msc *m)
 unsigned usb_disk_count(void)
 {
     unsigned n = 0;
-    for (int k = 0; k < MAX_DISK; k++) n += disks[k].dev != NULL;
+    for (int k = 0; k < MAX_DISK; k++) n += disks[k].dev && disks[k].sectors;     /* an empty card reader is no disk */
     return n;
 }
 
 static struct msc *disk_nth(unsigned nth)
 {
-    for (int k = 0; k < MAX_DISK; k++) if (disks[k].dev && !nth--) return &disks[k];
+    for (int k = 0; k < MAX_DISK; k++) if (disks[k].dev && disks[k].sectors && !nth--) return &disks[k];
     return NULL;
 }
 
