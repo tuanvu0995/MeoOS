@@ -346,6 +346,9 @@ tells whether AC is present (`ChargerStatus`, bit 15); a transfer waits 5 µs fi
 | lid | every 2 s: its EC field | read `0x80` |
 | battery and AC | every 30 s, and at once after an event | SMBus: write `0x81` of the controller's command, address and protocol registers, then reads |
 
+A transfer that fails is tried three times. A round in which the battery still does not answer is logged with the
+reason and asked again 2 s later; the last values stay until five rounds in a row have failed.
+
 Nothing else of the EC is written, no interrupt (SCI, GPE) is set up, and nothing is switched: a closed lid gives
 `[lid] closed` and a desktop notification, the machine goes on running. The log shows what was found and every
 change:

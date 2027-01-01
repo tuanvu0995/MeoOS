@@ -11,8 +11,9 @@
 #define EC_READ     0x80
 #define EC_WRITE    0x81
 #define EC_QUERY    0x84
-#define EC_WAIT_US  20000       /* for one byte */
-#define EC_STEP_US  10
+#define EC_WAIT_US  100000      /* for one byte */
+#define EC_STEP_US  10          /* while the answer is likely to come at once, */
+#define EC_SLOW_US  1000        /* then in steps long enough for the caller to sleep */
 
 /* SMBus host controller registers, from its base (ACPI 6.x section 12.9) */
 #define SMB_PRTCL   0
@@ -28,6 +29,8 @@
 #define SMB_WAIT_MS 1000
 #define SMB_BLOCK_MAX 32
 #define SMB_SETTLE_US 5         /* a short pause before a transfer */
+#define SMB_TRIES   3           /* a battery that is busy does not acknowledge its address */
+#define SMB_RETRY_US  10000
 
 /* Smart Battery commands */
 #define SB_MODE         0x03
@@ -50,9 +53,10 @@
 
 static bool wait_for(const struct ec_io *ec, uint8_t mask, uint8_t want)
 {
-    for (unsigned t = 0; t < EC_WAIT_US; t += EC_STEP_US) {
+    for (unsigned t = 0, step; t < EC_WAIT_US; t += step) {
         if ((ec->in(ec->ctx, ec->cmd) & mask) == want) return true;
-        ec->wait_us(ec->ctx, EC_STEP_US);
+        step = t < EC_SLOW_US ? EC_STEP_US : EC_SLOW_US;
+        ec->wait_us(ec->ctx, step);
     }
     return false;
 }
@@ -113,21 +117,43 @@ static bool smb_idle(const struct ec_io *ec, uint8_t base)
     return ec_read(ec, (uint8_t)(base + SMB_PRTCL), &protocol) && protocol == 0;
 }
 
-/* One transfer that reads from a device. False: the controller is busy or silent, or the device failed it. */
-static bool smb_transfer(const struct ec_io *ec, uint8_t base, uint8_t protocol, uint8_t dev, uint8_t cmd)
+static struct smb_fault fault;
+
+struct smb_fault smb_last_fault(void) { return fault; }
+
+static bool failed(const char *why, uint8_t dev, uint8_t cmd, uint8_t status)
 {
-    if (!smb_idle(ec, base)) return false;              /* somebody's transfer is running: leave it alone */
+    fault = (struct smb_fault){ why, dev, cmd, status };
+    return false;
+}
+
+/* One attempt at a transfer that reads from a device */
+static bool smb_try(const struct ec_io *ec, uint8_t base, uint8_t protocol, uint8_t dev, uint8_t cmd)
+{
+    /* somebody's transfer is running: leave it alone */
+    if (!smb_idle(ec, base)) return failed("the controller is busy or the EC is silent", dev, cmd, 0);
     ec->wait_us(ec->ctx, SMB_SETTLE_US);
     if (!ec_write(ec, (uint8_t)(base + SMB_ADDR), (uint8_t)(dev << 1)) ||
         !ec_write(ec, (uint8_t)(base + SMB_CMD), cmd) ||
         !ec_write(ec, (uint8_t)(base + SMB_PRTCL), protocol))
-        return false;
+        return failed("the EC did not take the request", dev, cmd, 0);
     for (unsigned ms = 0; ms <= SMB_WAIT_MS; ms++) {
         if (smb_idle(ec, base)) {
             uint8_t status;
-            return ec_read(ec, (uint8_t)(base + SMB_STS), &status) && (status & SMB_DONE) && !(status & SMB_STATUS);
+            if (!ec_read(ec, (uint8_t)(base + SMB_STS), &status)) return failed("no status", dev, cmd, 0);
+            if (!(status & SMB_DONE) || (status & SMB_STATUS)) return failed("the transfer failed", dev, cmd, status);
+            return true;
         }
         ec->wait_us(ec->ctx, 1000);
+    }
+    return failed("the transfer did not end", dev, cmd, 0);
+}
+
+static bool smb_transfer(const struct ec_io *ec, uint8_t base, uint8_t protocol, uint8_t dev, uint8_t cmd)
+{
+    for (unsigned t = 0; t < SMB_TRIES; t++) {
+        if (t) ec->wait_us(ec->ctx, SMB_RETRY_US);
+        if (smb_try(ec, base, protocol, dev, cmd)) return true;
     }
     return false;
 }
@@ -205,7 +231,8 @@ bool sbs_battery_read(const struct ec_io *ec, uint8_t base, struct battery *b, b
     b->design = design * (all ? unit : 1);
     b->cycles = cycles;
     /* only the time word that the direction needs */
-    if (b->ma && !smb_read_word(ec, base, SBS_BATTERY, b->ma < 0 ? SB_TO_EMPTY : SB_TO_FULL, &time)) return false;
+    if (b->ma && !smb_read_word(ec, base, SBS_BATTERY, b->ma < 0 ? SB_TO_EMPTY : SB_TO_FULL, &time))
+        time = SB_NO_TIME;              /* the charge is known without it */
     sbs_battery_eval(b, status, b->ma < 0 ? time : SB_NO_TIME, b->ma > 0 ? time : SB_NO_TIME);
     b->present = true;
     return true;

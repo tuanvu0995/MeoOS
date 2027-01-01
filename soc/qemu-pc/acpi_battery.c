@@ -14,11 +14,13 @@
 
 #define POLL_MS     2000
 #define BATTERY_MS  30000
+#define MISSES_MAX  5           /* rounds without an answer before the battery counts as gone */
 #define NAME_MAX    32
 
 static struct acpi_ec_info info;
 static struct ec_io ec;
 static bool polling;
+static unsigned misses;         /* rounds in a row in which the battery did not answer */
 
 /* What /proc/power shows. Written by the task with interrupts off, which also keeps other cores out. */
 static struct {
@@ -92,8 +94,15 @@ static void read_power(bool all)
     if (!info.sbs) return;
     struct battery b = now.bat;
     bool ok = sbs_battery_read(&ec, info.smb_base, &b, all);
-    if (!ok && now.bat.present) kprintf("[battery] SBS: the battery does not answer\n");
-    if (!ok && !now.bat.present) return;
+    if (!ok) {
+        if (!now.bat.present) return;
+        /* one lost answer does not take the battery from the screen: the last values stay for a few rounds */
+        struct smb_fault f = smb_last_fault();
+        kprintf("[battery] SBS: no answer (%s; device 0x%02x, command 0x%02x, status 0x%02x)\n", f.why ? f.why : "?",
+                f.dev, f.cmd, f.status);
+        if (++misses < MISSES_MAX) return;
+        misses = 0;
+    } else misses = 0;
     bool moved = b.present != now.bat.present || b.state != now.bat.state || b.percent != now.bat.percent;
     irq_state_t s = arch_irq_save();
     now.bat = b;
@@ -122,7 +131,8 @@ static void poll_task(void *arg)
             event = true;
         }
         read_lid();
-        if (event || since >= BATTERY_MS) { read_power(false); since = 0; }
+        /* after a lost answer: again at the next poll */
+        if (event || misses || since >= BATTERY_MS) { read_power(false); since = 0; }
     }
 }
 

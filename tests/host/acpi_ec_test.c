@@ -23,6 +23,7 @@ static struct {
     int busy;                   /* polls of the protocol register before a transfer completes */
     uint16_t words[2][256];     /* [charger, battery][command] */
     bool present[2];
+    int nacks;                  /* transfers that are not acknowledged before one is */
     char block[33];
     uint8_t order[8];           /* which SMBus registers were written, in order */
     int norder;
@@ -34,7 +35,7 @@ static void smb_run(void)
     uint8_t dev = f.mem[SMB + 2] >> 1, cmd = f.mem[SMB + 3], protocol = f.mem[SMB + 0];
     int i = dev == SBS_CHARGER ? 0 : dev == SBS_BATTERY ? 1 : -1;
     f.mem[SMB + 1] = 0x80;                          /* done */
-    if (i < 0 || !f.present[i]) { f.mem[SMB + 1] |= 0x10; return; }   /* no acknowledge */
+    if (i < 0 || !f.present[i] || (f.nacks && f.nacks--)) { f.mem[SMB + 1] |= 0x10; return; }   /* no acknowledge */
     if (protocol == 0x09) {
         f.mem[SMB + 4] = (uint8_t)f.words[i][cmd];
         f.mem[SMB + 5] = (uint8_t)(f.words[i][cmd] >> 8);
@@ -214,7 +215,7 @@ int main(void)
     reset();
     f.mute = true;
     CHECK(!ec_read(&ec, 1, &v));
-    CHECK(f.waited_us <= 20000 + 10);
+    CHECK(f.waited_us <= 100000 + 1000);
     f.nq = 1; f.queries[0] = 0x51;
     CHECK(ec_query(&ec) == -1);
 
@@ -241,6 +242,15 @@ int main(void)
     f.present[1] = true;
     f.norder = 0;
     CHECK(!smb_read_word(&ec, SMB, SBS_BATTERY, 0x09, &w) && f.norder == 0);
+
+    SECTION("a battery that does not acknowledge at once is asked again");
+    reset();
+    f.words[1][0x09] = 222;
+    f.nacks = 2;
+    CHECK(smb_read_word(&ec, SMB, SBS_BATTERY, 0x09, &w) && w == 222);
+    f.nacks = 3;
+    CHECK(!smb_read_word(&ec, SMB, SBS_BATTERY, 0x09, &w));
+    CHECK(smb_last_fault().cmd == 0x09 && smb_last_fault().dev == SBS_BATTERY && (smb_last_fault().status & 0x1f) == 0x10);
 
     SECTION("an SMBus block");
     reset();

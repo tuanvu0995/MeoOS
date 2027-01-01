@@ -53,6 +53,14 @@ int  ec_query(const struct ec_io *ec);
 /* One bit field of EC space, at most 8 bits inside one byte: -1 if it cannot be read */
 int  ec_field_read(const struct ec_io *ec, const struct ec_field *f);
 
+/* Why the last SMBus transfer that failed did so, for the log */
+struct smb_fault {
+    const char *why;            /* NULL: none failed yet */
+    uint8_t dev, cmd;
+    uint8_t status;             /* the controller's status register, where it gave one */
+};
+struct smb_fault smb_last_fault(void);
+
 /* SMBus through the EC's host controller at 'base' (ACPI 6.x section 12.9). Device addresses are 7-bit. */
 bool smb_read_word(const struct ec_io *ec, uint8_t base, uint8_t dev, uint8_t cmd, uint16_t *v);
 /* A block of at most 32 bytes: its length, or -1 */
