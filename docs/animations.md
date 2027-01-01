@@ -2,33 +2,45 @@
 
 Short transitions when a window opens, closes, is minimized, restored, maximized or put back.
 
-**Status:** transitions run only while a composer draws the screen on the GPU
-([gpu-compositor.md](gpu-compositor.md#window-transitions)). No shipped image has a composer, so there every
-change is shown in one frame. The drawing of the transitions has not been built or run; host tests cover the
-timing module (`include/anim.h`, `gui/anim.c`) and the table of running transitions (`gui/winanim.c`).
+**Status:** transitions run with and without a composer. Without one (the usual case: no GPU desktop) the CPU
+draws them into the scene. With one, the composer draws them
+([gpu-compositor.md](gpu-compositor.md#window-transitions)). The CPU drawing was checked on amd64 QEMU; host
+tests cover the timing module (`include/anim.h`, `gui/anim.c`), the table of running transitions
+(`gui/winanim.c`) and the CPU's zoom (`gui/winlayers.c`).
 
 ## What moves
 
-The effects chosen for MeoOS. Every transition takes 160 ms.
+The effects chosen for MeoOS. Opening takes 200 ms, everything else 160 ms.
 
 | Change | Effect | Curve |
 |---|---|---|
-| Window opens | grows from 85 % of its size while fading in | ease out |
+| Window opens | grows out of the place that was clicked while fading in (see below) | ease out |
 | Window closes | shrinks to 85 % while fading out | ease in |
-| Minimize, restore | shrinks into the app's icon in the top bar and fades; restore is the way back | ease in-out |
+| Minimize, restore | shrinks into the app's icon in the dock and fades; restore is the way back | ease in-out |
 | Maximize, put back | a snapshot of the window is stretched from one rectangle to the other; the app redraws at the final size | ease in-out |
 | Menus and panels | instant | |
 | Notification toasts | instant | |
+| An app is starting | its dock icon swells and shrinks ([dock.md](dock.md#an-app-that-is-starting)) | ease out |
 | Toggle switch knob, list selection highlight | slides. **Planned**, in the Rust toolkit | |
 
 The last row is inside an app's own window, so it belongs to the toolkit (`rust/c3apps/src/ui.rs`), not to the
 display server or this module. Nothing of it is built.
 
+### Where a window grows from
+
+1. The last press of a pointer button, if it was less than 5 s ago and no key was pressed since: a dock icon, a
+   file on the desktop or in Files, a menu row, a button. One press is used by one window.
+2. Otherwise, for the first window of an app (started by keys, or by a command): the app's cell in the dock.
+3. Otherwise: 85 % of its own size, in its own place.
+
+Popups, overlays (the search box), the desktop itself and menus never move.
+
 ## When it runs
 
-`winanim_on()` is the gate. It asks `anim_enabled(gpu_composite)`: true when the setting `ui.animations` is on
-(default) **and** the display path composites on the GPU (`composer_ready()`, passed on by `winanim_set_gpu()`). Scaling and blending whole windows with the CPU
-every frame is not wanted on MeoOS, so there is no software fallback.
+`winanim_on()` is the gate: the setting `ui.animations` (default on). While the CPU composes, each moving
+window is a picture that `winlayers_zoom()` draws at its pose into the damaged parts of the scene: nearest
+source pixel, no filtering, so a frame costs about one fill of the window's area. With no transition running
+nothing is added to a frame.
 
 ## The module
 
@@ -65,8 +77,9 @@ happened and redraws the areas it returns.
 |---|---|
 | `win_create_ex` | `ANIM_OPEN` |
 | `destroy` | `ANIM_CLOSE` with a picture taken before the pixels are released, by any cause: the app, a force close, an app that ended |
-| `minimize_window` | `ANIM_MINIMIZE` towards the app's cell in the top bar, the questions over the window too |
+| `minimize_window` | `ANIM_MINIMIZE` towards the app's cell in the dock, the questions over the window too |
 | `raise` / `raise_app` of a minimized window | `ANIM_RESTORE` from the cell |
+| `draw_from` without a composer | the moving windows are blended at their place in the stack |
 | `toggle_maximize` | `ANIM_MAXIMIZE` / `ANIM_UNMAXIMIZE` from a picture of the old size |
 | Main loop | while something runs: one step per frame (`FRAME_US`), damaging the pose left and the pose to draw. After the last step there is no further frame |
 | `win_core` | empty for a moving window, so it hides nothing: no occlusion, no hole in what is drawn behind it |
@@ -78,7 +91,7 @@ Menus, popups and notifications are never passed to it.
 
 Rules, and keep them when changing this:
 
-- **Off costs nothing:** with the gate closed nothing is started, so the table stays empty, no picture is
+- **Off costs nothing:** with the setting off nothing is started, so the table stays empty, no picture is
   allocated and no frame, window field or buffer is added. **Idle** (on, nothing moving) is the same.
 - **Security surfaces appear at once:** the login and lock screens are not windows and end everything. A trusted
   window never moves, and while one is on screen, or the administrator dialog is up, or the session is locked,
@@ -89,19 +102,19 @@ Rules, and keep them when changing this:
 - **Screenshots:** a remote capture still blanks trusted windows. They never move, so the rectangles
   `capture_shield` blanks stay right.
 - **Pictures:** every transition has a picture of the window's frame, taken only when the gate is open and freed
-  with it. All of them must fit side by side in a room of the screen's size (`winanim_set_gpu()`); without memory
-  or room for one the change is shown at once. A killed app does not change this: the picture belongs to the
+  with it. With a composer they must fit side by side in a room of the screen's size (`winanim_set_room()`); without
+  memory or room for one the change is shown at once. A killed app does not change this: the picture belongs to the
   display server.
 
 ## Drawing them
 
-The composer draws each running transition at its pose, over a scene that leaves the window out
+A composer draws each running transition at its pose, over a scene that leaves the window out
 ([gpu-compositor.md](gpu-compositor.md#window-transitions)). **Planned:** a screenshot that shows the composed
 result, and `tools/guiperf.py` figures with the setting on and off.
 
-## Before transitions are switched on
+## Security screens
 
-This condition must be met before a shipped image gets a composer: a lock screen, an administrator prompt or a
+This must hold, with or without a composer: a lock screen, an administrator prompt or a
 permission prompt that appears while a transition is running must appear at once, never behind or inside it.
 `tools/anim-qemu-test.py` checks it ([Test](#test)); the rule above
 ([Security surfaces appear at once](#in-the-display-server)) says what the hooks do.
@@ -111,9 +124,8 @@ permission prompt that appears while a transition is running must appear at once
 `tools/anim-test.sh` builds `gui/anim.c` and `gui/winanim.c` for this computer and checks the curves, timing,
 reversal, the input rules, the gate, the full table, the places of the pictures and that every picture is freed once.
 
-The hooks can be run without a GPU path by building with `SOC_CFLAGS=-DWIN_ANIM_TEST` (in a build directory of
-its own, or after touching `gui/winanim.c`). The gate is then open and the server log has an `[anim]` line when
-a transition starts, finishes or is cancelled. Nothing is drawn differently. Never ship such an image.
+Building with `SOC_CFLAGS=-DWIN_ANIM_TEST` (in a build directory of its own, or after touching
+`gui/winanim.c`) adds an `[anim]` line to the server log when a transition starts, finishes or is cancelled.
 
 `tools/anim-qemu-test.py <build>` runs `animtest` (`gui/anim_gtest.c`, test builds) on a QEMU with Venus, with the
 CPU composer of `user/tests/composetest.c` attached: every change (open, close, minimize, restore, maximize,

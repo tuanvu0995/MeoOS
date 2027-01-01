@@ -23,6 +23,8 @@ shows it ([ui-guide.md](ui-guide.md), "Files and Editor"). **Planned**, not buil
 | Starting `trash-clean` on a schedule | the service manager ([services.md](services.md#jobs-of-the-signed-in-user)) | built; tested on QEMU arm64 by starting it by hand (`tools/svc-test.py`), the 5-minute first run not waited for |
 | The Settings switch, a shell command | | **Planned** |
 
+The dock's Trash icon grows with the number of items ([dock.md](dock.md#the-trash-icon)).
+
 ## Layout on disk
 
 | Volume | Trash folder |

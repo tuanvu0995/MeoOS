@@ -2,6 +2,24 @@
 #include "dock.h"
 #include <string.h>
 
+int dock_trash_size(int items, bool small)
+{
+    int icon = small ? DOCK_SMALL_ICON : DOCK_ICON, cell = small ? DOCK_SMALL_CELL : DOCK_CELL;
+    if (items <= 0) return icon;
+    if (items > TRASH_FULL) items = TRASH_FULL;
+    /* the first item shows at once (2 px), the rest of the way to the cell is in proportion */
+    return icon + 2 + (cell - icon - 2) * (items - 1) / (TRASH_FULL - 1);
+}
+
+int dock_bubble_size(uint32_t t_us, bool small)
+{
+    int icon = small ? DOCK_SMALL_ICON : DOCK_ICON, cell = small ? DOCK_SMALL_CELL : DOCK_CELL;
+    uint32_t half = DOCK_BUBBLE_US / 2, t = t_us % DOCK_BUBBLE_US;
+    if (t > half) t = DOCK_BUBBLE_US - t;
+    uint64_t left = half - t;                           /* ease out: fast away, slow at the top */
+    return icon + (cell - icon) - (int)((uint64_t)(cell - icon) * left * left / ((uint64_t)half * half));
+}
+
 int dock_thickness(bool small) { return (small ? DOCK_SMALL_CELL : DOCK_CELL) + DOCK_LINE; }
 
 /* The length along the edge of a dock of `cells` cells and `seps` separators, its border included */

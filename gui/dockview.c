@@ -9,7 +9,6 @@
 #define DS(n) (v->dark ? UI_DS_DARK_##n : UI_DS_LIGHT_##n)
 
 #define MARK_W      2           /* the running mark: its thickness, on the side of the screen's edge */
-#define SEP_INSET   8           /* a separator's line is shorter than a cell by this at both ends */
 #define LABEL_H     20
 #define LABEL_PAD   8
 #define LABEL_GAP   4           /* between the label and the cell (bottom) or the dock (left, right) */
@@ -65,10 +64,10 @@ static void marks(struct gfx_surface *s, const struct dockview *v, const struct 
     }
 }
 
-static void icon(struct gfx_surface *s, const struct dockview *v, int x, int y, const struct dockview_app *a)
+/* The icon of `size` in the middle of a cell */
+static void icon(struct gfx_surface *s, const struct dock_rect *c, int size, const struct dockview_app *a)
 {
-    int size = v->plan.cell_px == DOCK_CELL ? DOCK_ICON : DOCK_SMALL_ICON;
-    appicon_draw(s, x, y, size, a->icon, APPICON_BYTES, a->id, a->name);
+    appicon_draw(s, c->x + (c->w - size) / 2, c->y + (c->h - size) / 2, size, a->icon, APPICON_BYTES, a->id, a->name);
 }
 
 /* The dragged icon under the pointer, see-through. The tile is drawn aside first; what stays untouched there
@@ -81,40 +80,34 @@ static void ghost(struct gfx_surface *s, const struct dockview *v)
     struct gfx_surface tile;
     gfx_surface_init(&tile, px, size, size, size);
     for (int i = 0; i < size * size; i++) px[i] = NOTHING;
-    icon(&tile, v, 0, 0, &v->app[v->ghost]);
+    icon(&tile, &(struct dock_rect){ 0, 0, size, size }, size, &v->app[v->ghost]);
     for (int y = 0; y < size; y++)
         for (int x = 0; x < size; x++)
             if (px[y * size + x] != NOTHING)
                 gfx_cells(s, v->gx - size / 2 + x, v->gy - size / 2 + y, 1, 1, (uint32_t)GHOST_ALPHA << 24 | (px[y * size + x] & 0xFFFFFFu));
 }
 
+/* Only the icons: nothing behind them, no lines between the groups */
 void dockview_draw(struct gfx_surface *s, const struct dockview *v)
 {
     const struct dock_plan *p = &v->plan;
-    struct dock_rect b = p->box;
-    /* the box reaches past the screen's edge by the radius: its corners and line on that side are cut off */
-    int left = p->edge == DOCK_LEFT ? UI_DS_RADIUS : 0, right = p->edge == DOCK_RIGHT ? UI_DS_RADIUS : 0;
-    int below = p->edge == DOCK_BOTTOM ? UI_DS_RADIUS : 0;
-    box(s, v, b.x - left, b.y, b.w + left + right, b.h + below);
-    for (int i = 0; i < p->nsep; i++) {
-        struct dock_rect r = p->sep[i];
-        if (p->edge == DOCK_BOTTOM) gfx_fill(s, r.x, r.y + SEP_INSET, r.w, r.h - 2 * SEP_INSET, DS(LINE));
-        else gfx_fill(s, r.x + SEP_INSET, r.y, r.w - 2 * SEP_INSET, r.h, DS(LINE));
-    }
-    int size = p->cell_px == DOCK_CELL ? DOCK_ICON : DOCK_SMALL_ICON, in = (p->cell_px - size) / 2;
+    int size = p->cell_px == DOCK_CELL ? DOCK_ICON : DOCK_SMALL_ICON;
     for (int i = 0; i < p->ncells; i++) {
         const struct dock_cell *c = &p->cell[i];
         bool open = i == v->open;
-        bool lit = i == v->hot || (c->kind == DOCK_APP && v->app[c->app].active);
-        if (open || lit) gfx_fill(s, c->r.x, c->r.y, c->r.w, c->r.h, open ? UI_DS_PINK : DS(HOVER));
+        if (open || i == v->hot) gfx_rrect(s, c->r.x, c->r.y, c->r.w, c->r.h, UI_DS_RADIUS, open ? UI_DS_PINK : DS(HOVER));
         if (c->kind == DOCK_APP) {
-            icon(s, v, c->r.x + in, c->r.y + in, &v->app[c->app]);
+            icon(s, &c->r, c->app == v->bubble ? v->bubble_size : size, &v->app[c->app]);
             marks(s, v, &c->r, v->app[c->app].windows, open ? DS(ON_ACCENT) : DS(TEXT_PINK));
         } else if (c->kind == DOCK_TRASH) {
-            appicon_draw(s, c->r.x + in, c->r.y + in, size, appicon_builtin("trash"), APPICON_BYTES, "trash", "Trash");
+            int grown = dock_trash_size(v->trash_items, p->cell_px != DOCK_CELL);
+            appicon_draw(s, c->r.x + (c->r.w - grown) / 2, c->r.y + (c->r.h - grown) / 2, grown,
+                         appicon_builtin("trash"), APPICON_BYTES, "trash", "Trash");
         } else {
             char more[8];
             ksnprintf(more, sizeof(more), "+%d", v->napps - p->first_hidden);
+            /* text needs a ground of its own: the wallpaper could be anything */
+            if (!open && i != v->hot) box(s, v, c->r.x, c->r.y, c->r.w, c->r.h);
             gfx_text(s, UI_FONT_BAR, c->r.x + (c->r.w - gfx_text_width(UI_FONT_BAR, more)) / 2,
                      c->r.y + (c->r.h - gfx_font_height(UI_FONT_BAR)) / 2, more, open ? DS(ON_ACCENT) : DS(TEXT));
         }

@@ -34,6 +34,13 @@ struct dock_plan {
     struct dock_rect sep[2];                    /* the lines */
 };
 
+/* The Trash grows with what is in it, up to its cell at TRASH_FULL items */
+#define TRASH_FULL      50
+int dock_trash_size(int items, bool small);
+/* The icon of an app that is starting, t_us into its bubble: swells to its cell and back every DOCK_BUBBLE_US */
+#define DOCK_BUBBLE_US  600000u
+int dock_bubble_size(uint32_t t_us, bool small);
+
 /* The thickness of the dock: how much of the screen it takes from its edge */
 int dock_thickness(bool small);
 /* Lay out napps apps, the first nkept of them kept in the dock. The screen is sw x sh, its top `top` rows are

@@ -5,7 +5,8 @@
 #include "settings.h"
 
 #define FRAME_US        16000       /* one frame: the shortest way back of a reversed transition */
-#define TRANSITION_US   160000      /* length of every transition */
+#define TRANSITION_US   160000      /* length of a transition */
+#define OPEN_US         200000      /* opening grows from further away */
 #define OPEN_PERCENT    85          /* size of an opening or closing window at its invisible end */
 
 static const struct { enum anim_curve curve; int reverse; bool input; } kinds[ANIM_KINDS] = {
@@ -17,9 +18,9 @@ static const struct { enum anim_curve curve; int reverse; bool input; } kinds[AN
     [ANIM_UNMAXIMIZE] = { ANIM_EASE_IN_OUT, ANIM_MAXIMIZE,   true  },
 };
 
-bool anim_enabled(bool gpu_composite)
+bool anim_enabled(void)
 {
-    return gpu_composite && setting_get_int("ui.animations", 1) != 0;
+    return setting_get_int("ui.animations", 1) != 0;
 }
 
 static uint32_t cube(uint32_t p) { return (uint32_t)(((uint64_t)p * p * p) >> 32); }
@@ -50,7 +51,10 @@ void anim_poses(enum anim_kind kind, struct anim_pose frame, const struct anim_p
     struct anim_pose shown = frame, away = frame;
     shown.alpha = 255;
     switch (kind) {
-    case ANIM_OPEN: case ANIM_CLOSE:
+    case ANIM_OPEN:
+        away = other ? *other : shrunk(frame, OPEN_PERCENT);
+        break;
+    case ANIM_CLOSE:
         away = shrunk(frame, OPEN_PERCENT);
         break;
     case ANIM_MINIMIZE: case ANIM_RESTORE:
@@ -106,7 +110,7 @@ bool anim_start(struct anim_set *s, int id, enum anim_kind kind, struct anim_pos
                 uint64_t now_us)
 {
     struct anim *a = find(s, id);
-    uint32_t us = TRANSITION_US;
+    uint32_t us = kind == ANIM_OPEN ? OPEN_US : TRANSITION_US;
     if (a) {
         if (a->kind == kind && same_pose(a->to, to)) return true;
         if (kinds[a->kind].reverse == (int)kind) {

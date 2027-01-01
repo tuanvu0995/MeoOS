@@ -419,7 +419,7 @@ While a transition runs (`transition_layers()` in `gui/compositor.c`):
 |---|---|
 | the scene, **without** the moving windows | the display server's picture |
 | each moving window, at its place in the stack | a picture of its frame and client, in one piece |
-| every window above the lowest moving one, the top bar, an open popup, notifications, a software pointer | the same place of the scene, cut out (`COMPOSE_SCREEN`), with rounded corners where it is a window |
+| every window above the lowest moving one, the top bar, an open popup, notifications, a software pointer (not the dock: it has no background, so a moving window passes over it) | the same place of the scene, cut out (`COMPOSE_SCREEN`), with rounded corners where it is a window |
 
 - **A window fades and scales as one**, because decoration and client are drawn into one picture by the CPU
   before the GPU sees it. Nothing shows through where they would overlap and there is no seam.

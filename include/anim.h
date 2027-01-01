@@ -7,7 +7,7 @@
  * (no allocation); the caller serializes access (the display server calls it with its window lock held).
  *
  *     static struct anim_set anims;                   // all zero: nothing runs
- *     if (anim_enabled(display_can_composite))
+ *     if (anim_enabled())
  *         anim_start(&anims, win_id, ANIM_OPEN, from, to, now);
  *     struct anim_step s[ANIM_MAX];
  *     int n = anim_step(&anims, now, s);              // once per frame while anim_active()
@@ -55,16 +55,16 @@ struct anim_step {
     bool done;                      /* last step: pose is the target and the transition is gone */
 };
 
-/* The one check before anim_start: the setting ui.animations is on AND the display path can composite on the
- * GPU. No display path of MeoOS can do that yet (gui/winanim.c is the caller). */
-bool anim_enabled(bool gpu_composite);
+/* The one check before anim_start: the setting ui.animations is on (gui/winanim.c is the caller). */
+bool anim_enabled(void);
 
 /* Eased progress for linear progress p; both are 0 .. ANIM_ONE, monotonic, with fixed end points */
 uint32_t anim_ease(enum anim_curve curve, uint32_t p);
 
 /* The usual poses of a transition of the given kind. 'frame' is the final rectangle of the window (for a closing
- * or minimizing one: where it is now). 'other' is the second rectangle: the window's icon in the top bar for
- * MINIMIZE and RESTORE, the rectangle before the change for MAXIMIZE and UNMAXIMIZE, NULL otherwise.
+ * or minimizing one: where it is now). 'other' is the second rectangle: the window's icon in the dock for
+ * MINIMIZE and RESTORE, the rectangle before the change for MAXIMIZE and UNMAXIMIZE, for OPEN what the window
+ * grows out of (the place that was clicked) or NULL, NULL for CLOSE.
  * Alpha fields of the arguments are ignored. */
 void anim_poses(enum anim_kind kind, struct anim_pose frame, const struct anim_pose *other,
                 struct anim_pose *from, struct anim_pose *to);
