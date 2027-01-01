@@ -416,9 +416,10 @@ headless surface. `pkg-test.py` adds 1000 swapchains one after the other, `kill`
 does with `vk-triangle` (maximize, minimize, close, End task).
 
 `wsitest shared` checks the images that are shown without a copy: it makes the window let go of them, which leaves the
-last picture in its own pixels. It passes with Venus, on the patched host of
-[virtio-gpu.md](virtio-gpu.md#buffers-shared-by-programs). `wsi-host-test.sh` builds the layer on a Linux host and runs both ways
-on lavapipe, with the validation layers if they are installed; the test plays the display server.
+last picture in its own pixels. A composer has to run ([gpu-compositor.md](gpu-compositor.md)): without one the kernel
+copies the picture there and the test says so. It passes with Venus, on the patched host of
+[virtio-gpu.md](virtio-gpu.md#buffers-shared-by-programs). `wsi-host-test.sh` builds the layer on a Linux host and runs
+both ways on lavapipe, with the validation layers if they are installed; the test plays the display server.
 
 2026-12-26, copied images, the same Mac and QEMU as [above](#measured), 800x600 screen, App Nap held off; other virtual machines
 and compilers ran during every sample, so the rates are rough. Frames a second, three runs of 10 s each:
