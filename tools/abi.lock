@@ -1,4 +1,4 @@
-version 19
+version 20
 8b18129d6d7be160661edae502d3fa8d782b968970287b9b47150bdb9defc180 include/alarm.h
 97ccfde4683be9b433bc26efa9d25066cedb191e33d5787df19f13186726cbf8 include/camera.h
 a934270dd5c0e7f781819ad41c6e89e3e649b4c17f6e3d4d9d2cd89d9e3c61d0 include/c3os_syscall.h
