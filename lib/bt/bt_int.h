@@ -1,10 +1,11 @@
 /* Internal to lib/bt/: the state of one host and the calls between its layers.
  * hci.c (commands, events, ACL data, adapter start-up) -> gap.c (scan, connect, bonds) -> l2cap.c ->
- * smp.c (pairing) and gatt.c (HID over GATT), hidmap.c (report descriptors).
+ * smp.c (pairing) and gatt.c (HID over GATT, report descriptors with lib/hidmap.c).
  * Up to BT_MAX_LINKS connections, one of them being set up (connecting or securing) at any moment. */
 #pragma once
 #include <string.h>
 #include "bt.h"
+#include "hidmap.h"
 
 #define HCI_CMD_QUEUE       8       /* commands waiting for the controller */
 #define HCI_CMD_DATA        65      /* longest parameters the stack itself sends (DHKey) */
@@ -12,7 +13,6 @@
 #define ACL_DATA            80      /* bytes of one outgoing ACL packet's data */
 #define L2CAP_RX_MAX        128     /* longest L2CAP PDU accepted (SMP public key is 65) */
 #define HID_MAP_MAX         512     /* bytes of a report map that are read */
-#define HID_FIELDS_MAX      16
 #define HID_REPORTS_MAX     8       /* report characteristics of one device */
 
 #define HCI_TIMEOUT_MS      3000
@@ -34,17 +34,6 @@
 #define OP_LE_START_ENC     0x2019
 #define OP_LE_READ_P256     0x2025
 #define OP_LE_DHKEY         0x2026
-
-struct hid_field {
-    uint8_t  report_id, kind, size, count;  /* size in bits; count: elements of an array or bit set */
-    uint16_t offset;                        /* in bits from the start of the report, without the id */
-    uint16_t usage;                         /* first usage of a bit set */
-};
-
-struct hid_map {
-    struct hid_field f[HID_FIELDS_MAX];
-    int n;
-};
 
 enum link_state { LINK_IDLE, LINK_CONNECTING, LINK_SECURING, LINK_DISCOVERING, LINK_READY, LINK_CLOSING };
 
@@ -168,8 +157,3 @@ void smp_fail(struct bt_link *l, uint8_t reason);
 /* gatt.c */
 void gatt_start(struct bt_link *l);
 void gatt_rx(struct bt_link *l, const uint8_t *p, size_t len);
-
-/* hidmap.c */
-void hid_parse(struct hid_map *m, const uint8_t *d, size_t len);
-/* false: the report id is not known to the map */
-bool hid_decode(const struct hid_map *m, uint8_t report_id, const uint8_t *d, size_t len, struct bt_input *out);

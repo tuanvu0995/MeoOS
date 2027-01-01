@@ -23,7 +23,7 @@ flowchart TB
         gap["gap.c: scan, connect, bonds"]
         smp["smp.c: pairing"]
         gatt["gatt.c: HID over GATT"]
-        map["hidmap.c: report descriptors"]
+        map["lib/hidmap.c: report descriptors"]
         l2cap["l2cap.c: ATT, SMP, signalling channels"]
         hci["hci.c: commands, events, ACL data"]
         crypto["crypto.c: CMAC, pairing functions (AES in lib/aes.c)"]
