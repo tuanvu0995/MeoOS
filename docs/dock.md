@@ -1,12 +1,12 @@
 # The dock
 
-A box against one edge of the screen with the apps that are kept in it, the other open apps and the Trash. The
-display server draws it (`gui/dockview.c`), places it (`gui/dock.c`, tested by `tools/test-input.sh`) and acts on
+Icons along one edge of the screen, with nothing behind them: the apps that are kept in the dock, the other open
+apps and the Trash. The display server draws it (`gui/dockview.c`), places it (`gui/dock.c`, tested by `tools/test-input.sh`) and acts on
 it (`gui/compositor.c`). Its sizes and colours are in [design-system.md, "Dock"](design-system.md#dock).
 
 ## What is in it
 
-In this order: the kept apps, a line, the other open apps in the order of their oldest window, a line, the Trash.
+In this order: the kept apps, a gap, the other open apps in the order of their oldest window, a gap, the Trash.
 When they do not all fit on the edge, the last app cell is "+N" and opens a list of the rest. The list is as tall as
 the screen allows; a longer one scrolls with the wheel and the arrow keys, and rows above and below say how many are
 out of sight. The number of open apps has no limit of the dock's own; `dock.apps` keeps at most 32 (and 255
@@ -24,6 +24,19 @@ in this system is not shown.
 
 Under an icon (on the side of the screen's edge) one line means one window, two mean several. The app of the
 active window has the hover fill, and the pointer over a cell shows its name.
+
+## The Trash icon
+
+It grows with the number of items in the signed-in user's Trash: its usual size when empty, 2 px more for the
+first item, then in proportion up to the size of its cell (40 px, small: 24) at 50 items. More items change
+nothing. A folder is one item. Only the Trash of the home volume counts ([trash.md](trash.md#layout-on-disk)). A
+task of its own (`gui/trashcount.c`) looks every 2 s, so the display server never waits for a disk.
+
+## An app that is starting
+
+From the moment the display server starts a program until its window is there, the app's icon is pushed like a
+button: down to 26 px, up to 38 and back to its size, every 0.4 s, always in whole pushes and for 8 s at most. A small icon (16 px) cannot be
+drawn smaller, so it only rises (to 22 px). An app that is not kept gets its cell at once. Off with the setting `ui.animations`. A hidden dock shows nothing.
 
 ## What the pointer and keys do
 

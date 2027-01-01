@@ -50,8 +50,8 @@ static void test_curves(void)
 
 static void test_enable(void)
 {
-    setting = 1; CHECK(!anim_enabled(false)); CHECK(anim_enabled(true));
-    setting = 0; CHECK(!anim_enabled(false)); CHECK(!anim_enabled(true));
+    setting = 1; CHECK(anim_enabled());
+    setting = 0; CHECK(!anim_enabled());
     setting = 1;
 }
 
@@ -100,7 +100,7 @@ static void test_reversal(void)
     start(&s, 1, ANIM_OPEN, 0);                                 /* the same request again does not restart */
     one_step(&s, 80000);
     start(&s, 1, ANIM_OPEN, 80000);
-    CHECK(one_step(&s, 160000).done);
+    CHECK(one_step(&s, 200000).done);               /* opening takes 200 ms */
 }
 
 static void test_input(void)
@@ -158,7 +158,7 @@ static const struct winanim_pic no_picture = { .px = NULL };
 static void test_pictures(void)
 {
     struct display_rect r[WINANIM_RECTS], last;
-    CHECK(!winanim_on());                                       /* no display path composites on the GPU */
+    CHECK(winanim_on());                                        /* with or without a composer */
     CHECK(!winanim_active() && winanim_frame(0, r) == 0);
 
     CHECK(winanim_start(1, ANIM_CLOSE, frame, NULL, picture(), 0));
@@ -191,22 +191,30 @@ static void test_secure_gate(void)
 {
     struct winanim_now now[ANIM_MAX];
     struct display_rect r[WINANIM_RECTS];
-    CHECK(!winanim_gate(true, false, 100, 60) && winanim_on());
+    CHECK(!winanim_gate(true, false, 100, 60));
     CHECK(winanim_start(1, ANIM_CLOSE, frame, NULL, sized(60, 40), 0));
     CHECK(winanim_frame(80000, r) == 2);                        /* half way */
     CHECK(!winanim_gate(true, false, 100, 60) && winanim_list(now) == 1);
     CHECK(winanim_gate(true, true, 100, 60));                   /* the prompt: draw all, by the CPU */
-    CHECK(!winanim_active() && !winanim_on() && winanim_list(now) == 0 && live_pics == 0);
+    CHECK(!winanim_active() && winanim_list(now) == 0 && live_pics == 0);
     CHECK(winanim_frame(96000, r) == 0);
     CHECK(!winanim_gate(true, true, 100, 60));                  /* nothing left to end */
-    CHECK(!winanim_gate(false, false, 0, 0) && !winanim_on());
+    CHECK(!winanim_gate(false, false, 0, 0));
+    /* the CPU composes: no room to fit into; a composer that appears or goes ends what runs */
+    CHECK(winanim_start(1, ANIM_OPEN, frame, &chip, sized(400, 300), 0));
+    CHECK(!winanim_gate(false, false, 100, 60) && winanim_running(1));
+    CHECK(winanim_gate(true, false, 100, 60) && !winanim_running(1) && live_pics == 0);
+    CHECK(winanim_start(1, ANIM_OPEN, frame, NULL, sized(40, 30), 0));
+    setting = 0;
+    CHECK(winanim_gate(true, false, 100, 60) && !winanim_on() && live_pics == 0);
+    setting = 1;
 }
 
 /* Every picture has a place of its own in the composer's room; one that finds none starts no transition */
 static void test_places(void)
 {
     struct winanim_now now[ANIM_MAX];
-    winanim_set_gpu(true, 100, 60);
+    winanim_set_room(100, 60);
     CHECK(winanim_start(1, ANIM_CLOSE, frame, NULL, sized(60, 40), 0));
     CHECK(winanim_start(2, ANIM_CLOSE, frame, NULL, sized(40, 60), 0));    /* right of the first */
     CHECK(winanim_start(3, ANIM_CLOSE, frame, NULL, sized(60, 20), 0));    /* below the first */
@@ -217,7 +225,7 @@ static void test_places(void)
     CHECK(winanim_start(1, ANIM_MAXIMIZE, frame, &chip, sized(60, 40), 0));    /* its own place is free */
     winanim_cancel_all();
     CHECK(!winanim_start(1, ANIM_CLOSE, frame, NULL, sized(101, 10), 0) && live_pics == 0);
-    winanim_set_gpu(false, 0, 0);
+    winanim_set_room(0, 0);
 }
 
 /* The window room of a layer per window: places do not overlap, do not move and are reused */
@@ -300,11 +308,40 @@ static void test_layer_stretch(void)
         }
 }
 
+/* Opening from the place that was pressed: starts there, invisible, and ends as the window */
+static void test_open_from_point(void)
+{
+    struct anim_pose from, to;
+    anim_poses(ANIM_OPEN, frame, &chip, &from, &to);
+    CHECK(from.x == chip.x && from.y == chip.y && from.w == chip.w && from.h == chip.h && from.alpha == 0);
+    CHECK(to.x == frame.x && to.w == frame.w && to.alpha == 255);
+}
+
+/* The CPU's zoom: the same places as the blend, inside the clip only */
+static void test_layer_zoom(void)
+{
+    uint32_t src[16 * 16], dst[16 * 16];
+    for (int i = 0; i < 16 * 16; i++) src[i] = 0x808080, dst[i] = 0;
+    const int all[4] = { 0, 0, 16, 16 }, half[4] = { 0, 0, 16, 4 };
+    winlayers_zoom(dst, 16, half, src, 16, 16, 0, 0, 8, 8, 255, 0);
+    CHECK(dst[0] == 0x808080 && dst[3 * 16 + 7] == 0x808080 && dst[3 * 16 + 8] == 0 && dst[4 * 16] == 0);
+    winlayers_zoom(dst, 16, all, src, 16, 16, -4, -4, 32, 32, 255, 0);         /* partly outside */
+    CHECK(dst[0] == 0x808080 && dst[255] == 0x808080);
+    for (int i = 0; i < 16 * 16; i++) dst[i] = 0;
+    winlayers_zoom(dst, 16, all, src, 16, 16, 0, 0, 16, 16, 128, 0);
+    CHECK(dst[0] >= 0x3f3f3f && dst[0] <= 0x414141);
+    for (int i = 0; i < 16 * 16; i++) dst[i] = 0;
+    winlayers_zoom(dst, 16, all, src, 16, 16, 0, 0, 16, 16, 255, 8);
+    CHECK(dst[0] == 0 && dst[15 * 16 + 15] == 0 && dst[8 * 16 + 8] == 0x808080);
+}
+
 int main(void)
 {
     test_layer_places();
     test_layer_blend();
     test_layer_stretch();
+    test_layer_zoom();
+    test_open_from_point();
     test_curves();
     test_enable();
     test_run_and_idle();

@@ -34,3 +34,8 @@ bool winlayers_fits(const struct winlayer *want, int n, int room_w, int room_h);
  * over or under a moving window. */
 void winlayers_blend(uint32_t *dst, int stride, const int clip[4], const uint32_t *src, int sw, int sh,
                      int x, int y, int w, int h, int opacity, int radius);
+
+/* The CPU's own, cheaper drawing of a moving window, where no composer draws it: the same places and opacity,
+ * the nearest source pixel instead of a filtered one. Not for areas that must match the composer's pixels. */
+void winlayers_zoom(uint32_t *dst, int stride, const int clip[4], const uint32_t *src, int sw, int sh,
+                    int x, int y, int w, int h, int opacity, int radius);

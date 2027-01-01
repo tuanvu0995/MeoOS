@@ -63,6 +63,7 @@
 #include "barmenu.h"
 #include "dock.h"
 #include "dockview.h"
+#include "trashcount.h"
 #include "hotkeys.h"
 #include "fullscreen.h"
 #include "frameshown.h"
@@ -340,7 +341,15 @@ static bool grab_injected;          /* the press that made grab_id came from win
 /* A program that was just started and has no window yet: the pointer says that it is coming */
 #define LAUNCH_SHOW_MS 5000u        /* at most this long, for a program that opens none */
 static struct { int pid; uint32_t at; } launching;
-static void launch_started(int pid);
+/* The press the next window grows out of (transition_open): real pixels. ms 0: none, or a key came since */
+static struct { int x, y; uint32_t ms; } click;
+#define CLICK_OPENS_MS  5000u
+/* The dock's icon of the app that is starting (docs/dock.md). app empty: none. stop: when it may end, 0 until
+ * a window of the app is there; it always runs whole pushes. */
+static struct { char app[INST_APP_MAX]; int pid; uint64_t t0, stop; } push;
+#define PUSH_MAX_US   8000000u                /* a program that never opens a window */
+static void launch_started(int pid, const char *app);
+static void push_end(void);
 static int launch(const char *line, bool delivering);
 static int drag_x0, drag_y0;        /* where the dragged window was when the drag began */
 static bool drag_moves;             /* the pointer has left the place of the press (ptr_dragged): the window or the edge follows it */
@@ -907,6 +916,7 @@ int win_create_ex(const struct win_opts *opts)
     win->owner = me->id;
     win->owner_serial = me->serial;
     if (win->owner == launching.pid) launching.pid = 0;
+    if (win->owner == push.pid || (pr && !strcmp(pr->app_id, push.app))) push_end();
     if (pr) {
         strlcpy(win->app, pr->app_id, sizeof(win->app));
         if (pr->is_system && !pr->restrict_level) win->helper_of = pr->over_win;     /* who may, see sys_win_ctl */
@@ -1699,13 +1709,27 @@ static struct win *document_window(const char *app, int uid, const char *arg)
     return NULL;
 }
 
+/* The app has a window now: its push ends when it is back at rest */
+static void push_end(void)
+{
+    uint64_t t = platform_time_us() - push.t0;
+    if (push.app[0] && !push.stop) push.stop = push.t0 + (t / DOCK_PUSH_US + 1) * DOCK_PUSH_US;
+}
+
 /* With the lock held, after a program was started: unless it has opened a window already */
-static void launch_started(int pid)
+static void launch_started(int pid, const char *app)
 {
     if (pid <= 0) return;
+    if (setting_get_int("ui.animations", 1)) {
+        strlcpy(push.app, app, sizeof(push.app));
+        push.pid = pid;
+        push.t0 = platform_time_us();
+        push.stop = 0;
+        scene_dirty = true;                     /* an app that is not kept gets its cell now */
+    }
     for (int i = 0; i < norder; i++) {
         const struct win *w = by_id(order[i]);
-        if (w && w->owner == pid) return;
+        if (w && w->owner == pid) { push_end(); return; }
     }
     launching.pid = pid;
     launching.at = millis();
@@ -1746,7 +1770,7 @@ static int launch(const char *line, bool delivering)
         if (pid) return pid;
         pid = session_spawn(line, name, as_user, NULL);
         rmutex_lock(&lock);
-        launch_started(pid);
+        launch_started(pid, name);
         unlock_and_wake();
         return pid;
     }
@@ -1774,7 +1798,7 @@ static int launch(const char *line, bool delivering)
     int pid = session_spawn(line, name, as_user, &serial);
 
     rmutex_lock(&lock);
-    launch_started(pid);
+    launch_started(pid, name);
     if (e && e->used && !e->pid && !strcmp(e->app, name)) {        /* still ours */
         if (pid < 0) {                          /* arguments that came while it was being started are lost */
             if (e->count) open_lost(e);
@@ -2545,8 +2569,10 @@ static void dock_now(struct dockview *v)
         int n = app_windows(app_of(w), &oldest);
         dock_add(v, app_of(w), oldest, n);
     }
+    if (push.app[0] && !dock_has(v, push.app)) dock_add(v, push.app, NULL, 0);   /* starting, no window yet */
     dock_layout(&v->plan, v->napps, v->nkept, dk.edge, dk.small, GUI_W, GUI_H, PANEL_H);
-    v->hot = v->open = v->drop = v->ghost = -1;
+    v->hot = v->open = v->drop = v->ghost = v->pushed = -1;
+    v->trash_items = trash_count_items();
     v->dark = dark;
 }
 
@@ -2608,6 +2634,24 @@ static void dock_state(struct dockview *v)
         v->gx = mx; v->gy = my;
         if (dock_at(&v->plan, mx, my) >= 0) v->drop = dock_drop_at(&v->plan, v->nkept, mx, my);
     } else if (pop.kind == P_NONE) v->hot = dock_at(&v->plan, mx, my);
+    for (int i = 0; push.app[0] && i < v->napps; i++)
+        if (!strcmp(v->app[i].id, push.app)) {
+            v->pushed = i;
+            v->pushed_size = dock_push_size((uint32_t)(platform_time_us() - push.t0), dk.small);
+        }
+}
+
+/* One frame of the push: its cell changes, and at the end the dock may lose the cell */
+static void push_frame(uint64_t now_us)
+{
+    if (!push.app[0]) return;
+    if ((push.stop && now_us >= push.stop) || now_us - push.t0 >= PUSH_MAX_US) {
+        push.app[0] = 0;
+        push.pid = 0;
+        scene_dirty = true;
+    } else if (dk.area.x1 > dk.area.x0) {
+        damage(dk.area.x0, dk.area.y0, dk.area.x1 - dk.area.x0, dk.area.y1 - dk.area.y0);
+    }
 }
 
 static struct display_rect dock_rect_of(struct dock_rect r) { return (struct display_rect){ r.x, r.y, r.x + r.w, r.y + r.h }; }
@@ -4213,8 +4257,8 @@ int win_hide_pointer(int id)
 
 /* ---- window transitions (docs/animations.md, gui/winanim.h) ----
  * The hooks keep the table of running transitions and damage what it says. A moving window is left out of the
- * scene and the composer draws it at its pose (transition_layers below); without a composer winanim_on() is
- * false and nothing is ever started. Menus, popups and notifications are never passed here. All with the lock
+ * scene and the composer draws it at its pose (transition_layers below); without a composer the CPU blends it
+ * into the scene. Menus, popups and notifications are never passed here. All with the lock
  * held. */
 static bool composited;                 /* this frame goes to a composer that draws the screen */
 /* What the layers need and a closed window can no longer tell: its place in the stack and its corners.
@@ -4239,6 +4283,7 @@ static uint64_t shrink_since;                   /* since when, 0: the room is no
 static bool blend_moving;                       /* composing a CPU area: moving windows are drawn too */
 
 static void picture_sync(struct win *w, struct winlayer *p, int x0, int y0, int x1, int y1);
+static void moving_pictures(void);
 static void closed_blend(int at, struct display_rect r);
 static void running_blend(int id, struct display_rect r);
 
@@ -4255,7 +4300,8 @@ static bool few_windows(void)
 
 static bool may_transition(const struct win *w)
 {
-    return winanim_on() && few_windows() && full_id < 0 && !winswitch_panel() && !w->trusted && !(w->flags & WIN_F_COVER) && !session_shield() && !gui_trusted_prompt_showing() && !trusted_shown() &&
+    return winanim_on() && (!composited || few_windows()) && !is_popup(w) && !is_bottom(w) && !is_overlay(w) &&
+           full_id < 0 && !winswitch_panel() && !w->trusted && !(w->flags & WIN_F_COVER) && !session_shield() && !gui_trusted_prompt_showing() && !trusted_shown() &&
            !ending_overlaps(0, 0, GUI_W, GUI_H);
 }
 
@@ -4334,10 +4380,27 @@ static void transition(struct win *w, enum anim_kind kind, struct anim_pose fram
     moving[slot].radius = PX(kind == ANIM_MAXIMIZE ? RADIUS : kind == ANIM_UNMAXIMIZE ? 0 : win_radius(w));
 }
 
+/* What an opening window grows out of: the place that was just pressed, or for the first window of an app that
+ * was started by keys, its cell in the dock. False: from its own middle. */
+static bool open_origin(struct win *w, struct anim_pose *out)
+{
+    if (click.ms && millis() - click.ms < CLICK_OPENS_MS) {
+        const struct wgeo g = geo(w);
+        *out = (struct anim_pose){ click.x - g.w / 20, click.y - g.h / 20, g.w / 10, g.h / 10, 0 };
+        click.ms = 0;                               /* one press, one window */
+        return true;
+    }
+    struct win *oldest;
+    return app_windows(app_of(w), &oldest) == 1 && chip_pose(w, out);
+}
+
 static void transition_open(struct win *w)
 {
     struct winanim_pic pic = may_transition(w) ? picture_of(w) : (struct winanim_pic){ 0 };
-    if (pic.px) transition(w, ANIM_OPEN, frame_pose(w), NULL, pic);
+    if (!pic.px) return;
+    struct anim_pose from;
+    bool has = open_origin(w, &from);
+    transition(w, ANIM_OPEN, frame_pose(w), has ? &from : NULL, pic);
 }
 
 /* The window's pixels are about to go: it leaves as a picture, or at once */
@@ -4372,9 +4435,16 @@ static void transition_frame(uint64_t now_us)
 {
     if (drag_id >= 0) transition_stop(drag_id);
     if (rs.id >= 0) transition_stop(rs.id);
+    if (!composited) moving_pictures();             /* before the CPU draws them into the scene */
+    struct winanim_now was[ANIM_MAX];
+    int count = winanim_list(was);
     struct display_rect r[WINANIM_RECTS];
     int n = winanim_frame(now_us, r);
     for (int i = 0; i < n; i++) damage_real(r[i]);
+    for (int i = 0; i < count; i++) {               /* one that has arrived gets what the picture lacks */
+        const struct win *w = by_id(was[i].id);
+        if (w && !w->minimized && !winanim_running(w->id)) damage_win(w);
+    }
 }
 
 /* Before a frame is drawn: end the transitions where none may be drawn, whichever way that came about. The
@@ -4385,7 +4455,7 @@ static void transition_gate(void)
     composited = composer_ready && composer_ready();
     /* the panel of a shutdown lies over every window in the scene: nothing may move over it */
     bool secure = session_shield() || gui_trusted_prompt_showing() || trusted_shown() ||
-                  ending_overlaps(0, 0, GUI_W, GUI_H) || (winanim_active() && !few_windows());
+                  ending_overlaps(0, 0, GUI_W, GUI_H) || (composited && winanim_active() && !few_windows());
     if (winanim_gate(composited, secure, screen_w, screen_h)) damage(0, 0, GUI_W, GUI_H);
 }
 
@@ -4870,11 +4940,13 @@ static void draw_from(int start, struct display_rect r, bool bg)
     if (bg) gfx_fill_real(&scene, r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, DS(DESKTOP));    /* the desktop is one flat color */
     t1 = platform_time_us(); guiperf_part(GP_WALLPAPER, (uint32_t)(t1 - t0)); t0 = t1;
     mark_hidden(start, r);
+    /* moving windows are drawn here where the composer has no layer for them: in its CPU areas, or without it */
+    bool blend = (blend_moving || !composited) && winanim_active();
     for (int i = start; i <= norder; i++) {
-        if (blend_moving) closed_blend(i, r);
+        if (blend) closed_blend(i, r);
         struct win *w = i < norder ? by_id(order[i]) : NULL;
         if (!w) continue;
-        if (blend_moving && winanim_running(w->id)) { running_blend(w->id, r); continue; }
+        if (blend && winanim_running(w->id)) { running_blend(w->id, r); continue; }
         if (w->minimized || drawn_as_layer(w)) continue;
         struct display_rect b = win_bounds(w);
         if (!rect_clip(&b, r)) continue;
@@ -5072,7 +5144,7 @@ static struct composer_layer cover_rect(struct display_rect r)
 static void moving_pictures(void)
 {
     struct winanim_now now[ANIM_MAX];
-    int count = composited ? winanim_list(now) : 0;
+    int count = winanim_list(now);
     for (int k = 0; k < count; k++) {
         const struct winanim_pic *pic = &now[k].pic;
         struct win *w = by_id(now[k].id);
@@ -5106,8 +5178,9 @@ static void moving_blend(const struct winanim_now *t, struct display_rect r)
 {
     if (!t->pic.px) return;
     const int clip[4] = { r.x0, r.y0, r.x1, r.y1 };
-    winlayers_blend(scene.px, scene.stride, clip, t->pic.px, t->pic.w, t->pic.h, t->pose.x, t->pose.y, t->pose.w,
-                    t->pose.h, t->pose.alpha, moving_radius(t));
+    /* beside the composer's layers the pixels must be its own; alone, the CPU takes the cheaper way */
+    (composited ? winlayers_blend : winlayers_zoom)(scene.px, scene.stride, clip, t->pic.px, t->pic.w, t->pic.h,
+                    t->pose.x, t->pose.y, t->pose.w, t->pose.h, t->pose.alpha, moving_radius(t));
 }
 
 /* In compose order: the moving window 'id', and the closed ones whose place in the stack was before index 'at'
@@ -5436,7 +5509,6 @@ static int transition_layers(struct composer_layer *out, const struct pop_geo *p
     }
     if (!n) return 0;
     out[n++] = cover_rect(real_of(0, 0, GUI_W, PANEL_H));
-    if (dk.area.x1 > dk.area.x0) out[n++] = cover_rect(real_rect(dk.area));
     if (popup) out[n++] = cover_rect(real_of(popup->x, popup->y, popup->w, popup->h));
     struct display_rect clip;
     if (clippop_bounds(&clip)) out[n++] = cover_rect(real_rect(clip));
@@ -5532,7 +5604,7 @@ static void show(struct display_rect *r, int n)
     static struct display_rect areas[CPU_AREAS_MAX];        /* the lock is held */
     const struct display_rect *drawn = r;
     int nd = m;
-    if (!secure) moving_pictures();
+    if (!secure && composited) moving_pictures();
     if (layered) { nd = compose_areas(r, m, areas, shield); drawn = areas; }
 
     /* One area per layer: the box around what the rectangles cover of it. The rectangles may overlap, and
@@ -6861,6 +6933,7 @@ static void pointer_button(int button, bool down)
     /* a drag decides itself whether its release was refused (dnd_host_refused) */
     if (down) cursor_press(millis()); else if (!dnd_active()) cursor_release(millis());
     if (shield_input(IN_BUTTON, (uint32_t)button, 0, down)) return;
+    if (down) { click.x = rmx; click.y = rmy; click.ms = millis(); }     /* a window may grow out of here */
     if (dnd_active()) {                             /* a drag has the pointer until its button goes up */
         if (!down && (unsigned)button == dnd_button()) dnd_release(mx, my, mods, input_injected);
         return;
@@ -7325,6 +7398,7 @@ static void switcher_show(void)
 static bool key_event(int code, bool down)
 {
     bool repeat = down && held_code == code;
+    if (down) click.ms = 0;                 /* what opens now was asked for by keys */
     if (down && code == 1 && dnd_active()) { dnd_cancel(); return true; }           /* Esc ends a drag, nothing else */
     /* The system's shortcuts (include/hotkeys.h) come before a popup, the input method and every window. The
      * table answers "ignored" while the login or lock screen is up. */
@@ -8389,7 +8463,8 @@ static uint64_t loop_wait(uint64_t next_frame, bool input_irq, bool shield)
         uint64_t a = held_since + REPEAT_DELAY_US, b = held_last + REPEAT_RATE_US, at = a > b ? a : b;
         ms = sooner(ms, at >= now ? at + 1000 : now + POLL_MS * 1000, now); /* past due: the app is behind */
     }
-    bool frame = ndmg || scene_dirty || present_waiting || winanim_active() || winswitch_wants_panel(now_ms());
+    bool frame = ndmg || scene_dirty || present_waiting || winanim_active() || winswitch_wants_panel(now_ms()) ||
+                 (push.app[0] && !shield);
     for_each_win(w) {
         if (w->stand) {                                                 /* a resized window is waited for */
             int32_t left = (int32_t)(w->stand_until - millis());
@@ -8534,6 +8609,7 @@ APP_DEFINE(gui, "", "display server (compositor)", CMD_ROOT | CMD_SERVICE, GUI_S
     server_serial = current_task->serial;
     splash_step(SPLASH_DISPLAY_SERVER);
     dock_settings_load();
+    trash_count_start();
     session_init();                         /* boot ends at the login screen */
     sem_init(&wake_sem, 0);
     ready = true;
@@ -8601,6 +8677,8 @@ APP_DEFINE(gui, "", "display server (compositor)", CMD_ROOT | CMD_SERVICE, GUI_S
             else if (session_tick()) scene_dirty = true;
             if (!shield && session_idle_tick) session_idle_tick();
             if (!shield && admin_tick()) scene_dirty = true;
+            static int trash_seen;
+            if (trash_count_items() != trash_seen) { trash_seen = trash_count_items(); scene_dirty = true; }
             clip_expire();                          /* a secret past its time is wiped even if nobody reads */
             dnd_tick(millis());
             handoff_tick();
@@ -8634,6 +8712,7 @@ APP_DEFINE(gui, "", "display server (compositor)", CMD_ROOT | CMD_SERVICE, GUI_S
             if (collect_presents()) app_pixels = true;
         }
         if (due && winanim_active()) transition_frame(platform_time_us());  /* one step per frame */
+        if (due && !shield) push_frame(platform_time_us());
         fullscreen_tick();
         if (winswitch_tick(now_ms())) switcher_damage();
         windows_flush(scene_dirty || ndmg);                         /* before the frame takes the damage */

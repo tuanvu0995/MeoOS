@@ -20,6 +20,18 @@ int main(void)
     CHECK(p.cell[10].kind == DOCK_TRASH && p.cell[10].r.x + 40 + 5 == p.box.x + p.box.w);
     CHECK(dock_at(&p, p.cell[3].r.x, p.cell[3].r.y) == 3 && dock_at(&p, p.sep[0].x, p.sep[0].y) == -1);
 
+    /* the Trash grows with its items, up to its cell at 50 */
+    CHECK(dock_trash_size(0, false) == 32 && dock_trash_size(1, false) == 34 && dock_trash_size(50, false) == 40);
+    CHECK(dock_trash_size(25, false) == 36 && dock_trash_size(500, false) == 40);
+    CHECK(dock_trash_size(0, true) == 16 && dock_trash_size(1, true) == 18 && dock_trash_size(50, true) == 24);
+    for (int i = 1; i <= TRASH_FULL; i++) CHECK(dock_trash_size(i, false) >= dock_trash_size(i - 1, false));
+
+    /* the push of an app that starts: down, up past its size, back, rest */
+    CHECK(dock_push_size(0, false) == 32 && dock_push_size(80000, false) == 26);
+    CHECK(dock_push_size(200000, false) == 38 && dock_push_size(280000, false) == 32);
+    CHECK(dock_push_size(340000, false) == 32 && dock_push_size(DOCK_PUSH_US + 80000, false) == 26);
+    CHECK(dock_push_size(80000, true) == 16 && dock_push_size(200000, true) == 22);
+
     /* left and right: against the edge, centred below the bar; no app: only the Trash */
     dock_layout(&p, 2, 2, DOCK_LEFT, true, 800, 600, 24);
     CHECK(p.box.x == 0 && p.box.w == 25 && p.box.y == 24 + (576 - p.box.h) / 2);

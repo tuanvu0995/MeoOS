@@ -13,17 +13,17 @@
  * x, y: its place in the composer's room for pictures, which winanim_start chooses. */
 struct winanim_pic { uint32_t *px; int w, h, x, y; };
 
-/* May a transition start at all: the setting is on and the display path can composite on the GPU. No display
- * path can, so this is false outside a test build (SOC_CFLAGS=-DWIN_ANIM_TEST). */
+/* May a transition start at all: the setting is on. */
 bool winanim_on(void);
 
-/* The display path says whether it composites on the GPU right now, and how large a room it has for the
- * pictures of all running transitions (0 x 0: no limit, for tests). When it stops, the caller cancels all. */
-void winanim_set_gpu(bool composites, int room_w, int room_h);
+/* The room for the pictures of all running transitions: the composer's, or 0 x 0 while the CPU composes (no
+ * limit but memory). */
+void winanim_set_room(int room_w, int room_h);
 
-/* Before every frame: winanim_set_gpu(), and the end of all transitions where none may be drawn: the display
- * path stopped compositing, or 'secure' (the lock screen, a prompt, a trusted window or the shutdown panel is
- * up). True: some were ended and the screen has to be drawn whole, by the CPU. */
+/* Before every frame: winanim_set_room(), and the end of all transitions where none may be drawn: who composes
+ * has changed ('composites': a composer draws the screen now), the setting was turned off, or 'secure' (the lock
+ * screen, a prompt, a trusted window or the shutdown panel is up). True: some were ended and the screen has to
+ * be drawn whole. */
 bool winanim_gate(bool composites, bool secure, int room_w, int room_h);
 
 /* The running transitions, where they are now. */

@@ -338,19 +338,21 @@ the switcher opens.
 
 ### Dock
 
-A box against the screen's edge (not as wide as the screen), centred on it (left and right: on the part below the
-bar). Fill `BAR_BG`, a 1 px `LINE` border on the three sides away from the edge, radius 4 on the two corners there.
-No shadow, no transparency, no motion. Cells 40 px with 32 px app icons (small: 24 and 16), touching; 4 px before
-the first and after the last; a separator is a 1 px `LINE` in a 9 px space, 8 px shorter than a cell at each end.
+Icons against the screen's edge, centred on it (left and right: on the part below the bar), with no fill, border,
+shadow or separator lines behind them. Cells 40 px with 32 px app icons (small: 24 and 16), touching; 4 px before
+the first and after the last; the groups are 9 px apart.
 
 | State | Look |
 |---|---|
-| idle | no fill |
-| pointer, app of the active window | `HOVER` |
-| its menu open | `PINK` |
+| idle | the icon alone |
+| pointer | `HOVER` behind the cell, radius 4 |
+| its menu open | `PINK` behind the cell |
 | one window | a `TEXT_PINK` line 2 thick on the edge side: 12 long (small: 8) |
 | several | two lines of 7 (small: 5); on `PINK` they are `ON_ACCENT` |
 | dragged | the icon at 55 % under the pointer and a 2 px `TEXT_PINK` line where it lands |
+| app starting | the icon is pushed like a button: 32, 26, 38, 32 px (small: 16, 22, 16), 0.4 s, ease out |
+| Trash with items | 2 px larger for one item, up to the cell's size at 50 |
+| "+N" | a box (`BAR_BG`, `LINE` border) behind the text, which would not read on every wallpaper |
 
 The name under the pointer: a 20 high box (`BAR_BG`, `LINE` border, radius 4, small text, 8 px at each side), 4 px
 above the cell (left and right docks: beside the dock).

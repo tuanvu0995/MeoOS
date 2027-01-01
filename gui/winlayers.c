@@ -196,3 +196,36 @@ void winlayers_blend(uint32_t *dst, int stride, const int clip[4], const uint32_
         }
     }
 }
+
+void winlayers_zoom(uint32_t *dst, int stride, const int clip[4], const uint32_t *src, int sw, int sh,
+                    int x, int y, int w, int h, int opacity, int radius)
+{
+    if (w <= 0 || h <= 0 || sw <= 0 || sh <= 0 || opacity <= 0) return;
+    int x0 = x > clip[0] ? x : clip[0], y0 = y > clip[1] ? y : clip[1];
+    int x1 = x + w < clip[2] ? x + w : clip[2], y1 = y + h < clip[3] ? y + h : clip[3];
+    if (x0 >= x1) return;
+    /* source steps in 16.16, from the middle of the first pixel */
+    uint32_t dx = (uint32_t)(((uint64_t)sw << 16) / (uint32_t)w), dy = (uint32_t)(((uint64_t)sh << 16) / (uint32_t)h);
+    uint32_t a = opacity > 255 ? 255u : (uint32_t)opacity;
+    for (int Y = y0; Y < y1; Y++) {
+        const uint32_t *from = &src[(size_t)(((uint64_t)(Y - y) * dy + dy / 2) >> 16) * (size_t)sw];
+        uint32_t *row = &dst[(size_t)Y * (size_t)stride];
+        int j = Y - y;
+        if (h - 1 - j < j) j = h - 1 - j;
+        uint64_t at = (uint64_t)(x0 - x) * dx + dx / 2;
+        for (int X = x0; X < x1; X++, at += dx) {
+            uint32_t c = from[at >> 16] & 0xffffff, k = a;
+            if (j < radius) {                   /* only the rows of the corners */
+                int i = X - x;
+                if (w - 1 - i < i) i = w - 1 - i;
+                k = (k * (uint32_t)coverage(i, j, radius) + 127) / 255;
+            }
+            if (k < 255) {                      /* two channels at a time */
+                uint32_t d = row[X], f = k + (k >> 7);
+                c = ((((d & 0xff00ff) * (256 - f) + (c & 0xff00ff) * f) >> 8) & 0xff00ff) |
+                    ((((d & 0x00ff00) * (256 - f) + (c & 0x00ff00) * f) >> 8) & 0x00ff00);
+            }
+            row[X] = c;
+        }
+    }
+}

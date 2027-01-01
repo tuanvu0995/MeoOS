@@ -10,26 +10,16 @@ void  win_px_free(void *px, size_t bytes);
 static struct anim_set set;                         /* all zero: nothing runs */
 static struct { int id; struct winanim_pic pic; } pics[ANIM_MAX];
 
-static bool composited;                             /* winanim_set_gpu() */
+static bool composited;                             /* who composed at the last winanim_gate() */
 static int room_w, room_h;
 
-void winanim_set_gpu(bool composites, int w, int h)
+void winanim_set_room(int w, int h)
 {
-    composited = composites;
     room_w = w;
     room_h = h;
 }
 
-static bool gpu_composite(void)
-{
-#ifdef WIN_ANIM_TEST
-    return true;                    /* test build: the transitions run also where nothing draws their poses */
-#else
-    return composited;
-#endif
-}
-
-bool winanim_on(void) { return anim_enabled(gpu_composite()); }
+bool winanim_on(void) { return anim_enabled(); }
 
 uint32_t *winanim_pic_alloc(int w, int h) { return win_px_alloc((size_t)w * h * 4); }
 
@@ -117,8 +107,10 @@ int winanim_frame(uint64_t now_us, struct display_rect *out)
 
 bool winanim_gate(bool composites, bool secure, int w, int h)
 {
-    winanim_set_gpu(composites && !secure, w, h);
-    if (!winanim_active() || (!secure && winanim_on())) return false;
+    bool changed = composites != composited;
+    composited = composites;
+    winanim_set_room(composites ? w : 0, composites ? h : 0);
+    if (!winanim_active() || (!secure && !changed && winanim_on())) return false;
     winanim_cancel_all();
     return true;
 }
