@@ -16,7 +16,7 @@ void kmain(void)
     sched_init();
     splash_start();             /* a picture from here on, where the screen needs no tasks */
 
-    kprintf("\n\nMeoOS %s on %s/%s (build %s %s)\n", C3OS_VERSION, ARCH_NAME, platform_name, __DATE__, __TIME__);
+    kprintf("\n\nMeoOS %s on %s/%s (build %s)\n", C3OS_VERSION, ARCH_NAME, platform_name, os_build);
     size_t total, used, big;
     uint32_t blocks;
     heap_stats(&total, &used, &big, &blocks);

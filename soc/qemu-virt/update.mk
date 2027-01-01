@@ -63,7 +63,7 @@ $(BUILD)/c3boot.elf: $(BOOT_OBJS) soc/qemu-virt/boot/link.ld
 # ---- signed system image and A/B disk ----
 $(BUILD)/system.upd: $(BUILD)/c3os.bin tools/c3update.py tools/c3version.py $(UPDATE_SIGN_KEY)
 	@test -n "$(UPDATE_SIGN_KEY)" || { echo "set UPDATE_SIGN_KEY=<private key file> to sign the system image"; exit 1; }
-	$(PYTHON) tools/c3update.py image --key $(UPDATE_SIGN_KEY) --version $(VERSION) --name "meoos-$(VERSION)" -o $@ $<
+	$(PYTHON) tools/c3update.py image --key $(UPDATE_SIGN_KEY) --version $(VERSION) --name "meoos-$(VERSION)+$$(cat $(BUILD_NUMBER_FILE))" -o $@ $<
 
 AB_DISK ?= $(BUILD)/ab-disk.img
 $(AB_DISK): | $(BUILD)/system.upd

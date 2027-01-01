@@ -259,6 +259,21 @@ $(VERSION_H): FORCE
 CFLAGS += -DC3OS_VERSION_HEADER
 $(OBJS): | $(VERSION_H)
 
+# Build number (docs/updates.md, "Build numbers"): the UTC date and time, YYYYMMDDHHMM, kept apart from VERSION.
+# It is stamped again only when something else was rebuilt, so a make that changes nothing keeps it. The kernel
+# shows it (lib/build_number.c) and the update image's name carries it. BUILD_NUMBER=<digits> sets it instead.
+BUILD_H           := $(BUILD)/gen/c3build.h
+BUILD_OBJ         := $(BUILD)/lib/build_number.c.o
+BUILD_NUMBER_FILE := $(BUILD)/gen/build-number
+$(BUILD_H): $(filter-out $(BUILD_OBJ),$(OBJS)) $(if $(BUILD_NUMBER),FORCE)
+	@mkdir -p $(dir $@)
+	@n='$(BUILD_NUMBER)'; [ -n "$$n" ] || n=$$(date -u +%Y%m%d%H%M); \
+	case "$$n" in *[!0-9]*) echo "BUILD_NUMBER=$$n is not a number" >&2; exit 1;; esac; \
+	echo "$$n" > $(BUILD_NUMBER_FILE); \
+	printf '#define MEOOS_BUILD "%s"\n' "$$n" | cmp -s - $@ || printf '#define MEOOS_BUILD "%s"\n' "$$n" > $@
+$(BUILD_OBJ): $(BUILD_H)
+$(BUILD_OBJ): CFLAGS += -I$(BUILD)/gen
+
 # The installer's copy of the owner's public key (docs/installer-design.md): only a kernel that installs onto
 # internal disks, built with SSH_KEY, holds one. Every other build gets an empty string.
 INSTALL_KEY_H    := $(BUILD)/gen/install_key.h

@@ -1828,7 +1828,7 @@ static long sys_uname(struct proc *p, const uint64_t *a)
     strlcpy(u[0], "MeoOS", 65);
     strlcpy(u[1], "meoos", 65);
     strlcpy(u[2], C3OS_VERSION, 65);
-    strlcpy(u[3], __DATE__ " " __TIME__, 65);
+    ksnprintf(u[3], 65, "#%s", os_build);
     strlcpy(u[4], ARCH_UNAME, 65);
     return copy_to_user(p, a[0], u, sizeof(u));
 }

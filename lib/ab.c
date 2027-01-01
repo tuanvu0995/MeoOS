@@ -39,6 +39,27 @@ const char *ab_version_text(uint32_t version, char out[AB_VERSION_TEXT])
     return out;
 }
 
+uint64_t ab_build_number(const char *name)
+{
+    const char *digits = NULL;
+    for (const char *p = name; *p; p++)
+        if (*p == '+') digits = p + 1;
+    if (!digits) return 0;
+    uint64_t n = 0;
+    for (int i = 0; digits[i]; i++) {
+        if (digits[i] < '0' || digits[i] > '9' || i >= 18) return 0;
+        n = n * 10 + (uint64_t)(digits[i] - '0');
+    }
+    return n;
+}
+
+int ab_image_order(uint32_t a, const char *a_name, uint32_t b, const char *b_name)
+{
+    if (a != b) return a < b ? -1 : 1;
+    uint64_t x = ab_build_number(a_name), y = ab_build_number(b_name);
+    return x < y ? -1 : x > y;
+}
+
 const char *ab_strerror(int err)
 {
     switch (err) {

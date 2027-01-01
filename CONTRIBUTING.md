@@ -142,6 +142,10 @@ The rule applies to new commits; existing history is not rewritten.
 How releases are numbered, branched and tagged, and what a fix release may contain:
 [docs/releases.md](docs/releases.md).
 
+The version number changes only when the project owner creates a tag and a release. Test builds keep it and are
+told apart by their build number, made from the date, which `make` sets by itself
+([docs/updates.md](docs/updates.md#build-numbers)). Do not raise `VERSION` in a pull request.
+
 ## Pull requests
 
 Pull requests from outside the project are welcome.

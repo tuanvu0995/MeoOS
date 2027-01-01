@@ -19,6 +19,12 @@ A version has three parts, `MAJOR.MINOR.PATCH`.
 Versions compare **as numbers, part by part**, never as text: `1.0.10` is newer than `1.0.9`, and `1.10.0` is
 newer than `1.9.0`.
 
+## Release version and build number
+
+The release version changes **only when the project owner creates a tag and a release**. Do not raise it for a
+test build, a merge or a fix that has not been released. Builds between two releases share the version and differ
+by their build number, which is made from the date ([updates.md](updates.md#build-numbers)).
+
 ## Branches and tags (Planned)
 
 - `release/1` is created when `1.0.0` is released and holds the 1.x line; `release/2` follows with `2.0.0`.
@@ -81,7 +87,8 @@ text; the build stops when it is not a version.
 
 - `system.upd` carries the number in its signed header, with the readable name `c3os-X.Y.Z`
   ([updates.md](updates.md#version-numbers)). `tools/c3update.py image --version` also takes a plain integer.
-- An update is refused when its number is lower than that of the running system. An equal number is accepted.
+- An update is refused when its version is lower than that of the running system, or when the version is equal
+  and its [build number](updates.md#build-numbers) is lower.
   Only a build with `UPDATE_DEV=1` can override this, with `update apply --allow-downgrade`.
 - No lowest version is stored: after a rollback to an older slot, the reference is the older version again.
 - The version is written as `X.Y.Z` by the loader, the `update` command and its sentences, the host tools and
