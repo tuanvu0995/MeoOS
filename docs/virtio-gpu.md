@@ -151,6 +151,13 @@ Vulkan context has to give memory to the composer's. virglrenderer on macOS does
 `tools/venus/virglrenderer-dma-buf.patch` to the version above, install it in a directory of its own and start QEMU with
 that library. Without it everything works, with copies.
 
+The patch also offers DRM format modifiers, of which there is one, `LINEAR`: Mesa's GBM and Zink share images only with
+them (`gbm_bo_create(LINEAR)`, `eglCreateImage()` of a dma-buf). The host's driver has to draw into linear images for
+that. MoltenVK does, but Zink does not start on it (no `nullDescriptor`). KosmicKrisp runs Zink and refuses such images,
+so a test host for OpenGL without copies needs a KosmicKrisp built with `tools/venus/kosmickrisp-linear-render.patch`
+(Mesa 26.3.2). **Not tried:** input attachments on a linear image, the reason for its refusal. The patches are for test
+hosts on macOS only.
+
 The make targets start every ARM64 machine with `-M virt,highmem-ecam=off`, so that the kernel can reach PCI
 configuration space. On a hand-written QEMU command line without it, the boot log has one extra line
 (`[pci] configuration space ... is out of reach`); nothing else changes, and no GPU is found.

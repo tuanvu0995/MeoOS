@@ -1,12 +1,23 @@
 Lets programs of the guest share Vulkan memory on macOS: VK_EXT_external_memory_dma_buf, backed by the shm that the
-host pointer import uses. Applies to commit e7377ce of gitlab.freedesktop.org/miles.buckton/virglrenderer.
-virglrenderer is under the MIT licence, and so is this patch.
+host pointer import uses, and DRM format modifiers, of which there is one, LINEAR. Applies to commit e7377ce of
+gitlab.freedesktop.org/miles.buckton/virglrenderer. virglrenderer is under the MIT licence, and so is this patch.
 
+diff --git a/src/venus/vkr_common.h b/src/venus/vkr_common.h
+index 60c76a7..4669221 100644
+--- a/src/venus/vkr_common.h
++++ b/src/venus/vkr_common.h
+@@ -386,4 +386,6 @@ vkr_seqno_ge(uint32_t a, uint32_t b)
+    return (a - b) <= INT32_MAX;
+ }
+ 
++#define VKR_DRM_FORMAT_MOD_LINEAR 0ull
++
+ #endif /* VKR_COMMON_H */
 diff --git a/src/venus/vkr_device.c b/src/venus/vkr_device.c
-index f196d87..c5f7be9 100644
+index f196d87..cc4a25f 100644
 --- a/src/venus/vkr_device.c
 +++ b/src/venus/vkr_device.c
-@@ -149,6 +149,12 @@ vkr_dispatch_vkCreateDevice(struct vn_dispatch_context *dispatch,
+@@ -149,6 +149,16 @@ vkr_dispatch_vkCreateDevice(struct vn_dispatch_context *dispatch,
        bool has_queue_family_foreign = false;
        for (uint32_t i = 0; i < args->pCreateInfo->enabledExtensionCount; i++) {
           const char *name = args->pCreateInfo->ppEnabledExtensionNames[i];
@@ -14,7 +25,11 @@ index f196d87..c5f7be9 100644
 +         if ((!physical_dev->KHR_external_memory_fd &&
 +              !strcmp(name, VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME)) ||
 +             (!physical_dev->EXT_external_memory_dma_buf &&
-+              !strcmp(name, VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME)))
++              !strcmp(name, VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME)) ||
++             (!physical_dev->EXT_image_drm_format_modifier &&
++              !strcmp(name, VK_EXT_IMAGE_DRM_FORMAT_MODIFIER_EXTENSION_NAME)) ||
++             (!physical_dev->EXT_queue_family_foreign &&
++              !strcmp(name, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME)))
 +            continue;
           if (!strcmp(name, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME))
              has_external_memory_host = true;
@@ -32,11 +47,307 @@ index 162255e..688dd88 100644
        return true;
     }
     case VIRGL_RESOURCE_FD_INVALID: {
+diff --git a/src/venus/vkr_image.c b/src/venus/vkr_image.c
+index 5a8ecfd..048fe99 100644
+--- a/src/venus/vkr_image.c
++++ b/src/venus/vkr_image.c
+@@ -8,6 +8,106 @@
+ #include "vkr_image_gen.h"
+ #include "vkr_physical_device.h"
+ 
++/* Turns a DRM modifier create info that can only mean LINEAR into a LINEAR one.
++ * *layout is set to the plane layout the caller asked for, if it did.
++ */
++static VkResult
++vkr_image_make_linear(const VkImageCreateInfo *info, const VkSubresourceLayout **layout)
++{
++   const VkImageDrmFormatModifierListCreateInfoEXT *list = vkr_find_struct(
++      info->pNext, VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_LIST_CREATE_INFO_EXT);
++   const VkImageDrmFormatModifierExplicitCreateInfoEXT *explicit_info = vkr_find_struct(
++      info->pNext,
++      VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT);
++
++   if (list) {
++      bool linear = false;
++      for (uint32_t i = 0; i < list->drmFormatModifierCount; i++)
++         linear |= list->pDrmFormatModifiers[i] == VKR_DRM_FORMAT_MOD_LINEAR;
++      if (!linear)
++         return VK_ERROR_FORMAT_NOT_SUPPORTED;
++   } else if (!explicit_info ||
++              explicit_info->drmFormatModifier != VKR_DRM_FORMAT_MOD_LINEAR ||
++              explicit_info->drmFormatModifierPlaneCount != 1) {
++      return VK_ERROR_INVALID_DRM_FORMAT_MODIFIER_PLANE_LAYOUT_EXT;
++   }
++   if (layout)
++      *layout = explicit_info ? &explicit_info->pPlaneLayouts[0] : NULL;
++
++   vkr_remove_struct(info,
++                     VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_LIST_CREATE_INFO_EXT);
++   vkr_remove_struct(
++      info, VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT);
++   ((VkImageCreateInfo *)info)->tiling = VK_IMAGE_TILING_LINEAR;
++   return VK_SUCCESS;
++}
++
++/* Would a LINEAR host image have the plane layout that was asked for? */
++static VkResult
++vkr_image_check_layout(struct vkr_device *dev,
++                       const VkImageCreateInfo *info,
++                       const VkSubresourceLayout *wanted)
++{
++   struct vn_device_proc_table *vk = &dev->proc_table;
++   const VkDevice device = dev->base.handle.device;
++
++   VkImage image;
++   VkResult result = vk->CreateImage(device, info, NULL, &image);
++   if (result != VK_SUCCESS)
++      return result;
++
++   const VkImageSubresource subresource = {
++      .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
++   };
++   VkSubresourceLayout layout;
++   vk->GetImageSubresourceLayout(device, image, &subresource, &layout);
++   vk->DestroyImage(device, image, NULL);
++
++   if (layout.offset != wanted->offset || layout.rowPitch != wanted->rowPitch) {
++      vkr_log("linear image: host layout %" PRIu64 "/%" PRIu64 ", asked %" PRIu64
++              "/%" PRIu64,
++              layout.offset, layout.rowPitch, wanted->offset, wanted->rowPitch);
++      return VK_ERROR_INVALID_DRM_FORMAT_MODIFIER_PLANE_LAYOUT_EXT;
++   }
++   return VK_SUCCESS;
++}
++
++static bool
++vkr_image_info_wants_emulation(const struct vkr_device *dev,
++                               const VkImageCreateInfo *info)
++{
++   return info->tiling == VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT &&
++          vkr_physical_device_emulates_modifiers(dev->physical_device);
++}
++
++static void
++vkr_image_aspect_to_color(VkImageAspectFlags *aspect)
++{
++   if (*aspect == VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT)
++      *aspect = VK_IMAGE_ASPECT_COLOR_BIT;
++}
++
++static bool
++vkr_image_info_is_shared_linear(const struct vkr_device *dev,
++                                const VkImageCreateInfo *info)
++{
++   return vkr_physical_device_should_use_host_memory_import(dev->physical_device) &&
++          (info->tiling == VK_IMAGE_TILING_LINEAR ||
++           info->tiling == VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT) &&
++          vkr_find_struct(info->pNext,
++                          VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO);
++}
++
++/* The spoofed memory type 0 is not host visible, and a dma-buf of it cannot be
++ * mapped.
++ */
++static void
++vkr_image_mappable_types(const struct vkr_device *dev, uint32_t *mem_type_bits)
++{
++   if (dev->physical_device->mem_type_spoof && (*mem_type_bits & ~1u))
++      *mem_type_bits &= ~1u;
++}
++
+ static void
+ vkr_dispatch_vkCreateImage(struct vn_dispatch_context *dispatch,
+                            struct vn_command_vkCreateImage *args)
+@@ -39,10 +139,26 @@ vkr_dispatch_vkCreateImage(struct vn_dispatch_context *dispatch,
+     * TODO vkGetPhysicalDeviceImageFormatProperties2 still reports the host's
+     * view of the guest's handle types.
+     */
++   const bool shared_linear = vkr_image_info_is_shared_linear(dev, args->pCreateInfo);
+    if (vkr_physical_device_should_use_host_memory_import(dev->physical_device))
+       vkr_remove_struct(args->pCreateInfo,
+                         VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO);
+-   vkr_image_create_and_add(dispatch->data, args);
++
++   const bool emulated = vkr_image_info_wants_emulation(dev, args->pCreateInfo);
++   if (emulated) {
++      const VkSubresourceLayout *wanted = NULL;
++      args->ret = vkr_image_make_linear(args->pCreateInfo, &wanted);
++      if (args->ret == VK_SUCCESS && wanted)
++         args->ret = vkr_image_check_layout(dev, args->pCreateInfo, wanted);
++      if (args->ret != VK_SUCCESS)
++         return;
++   }
++
++   struct vkr_image *image = vkr_image_create_and_add(dispatch->data, args);
++   if (image) {
++      image->emulated_modifier = emulated;
++      image->shared_linear = shared_linear;
++   }
+ }
+ 
+ static void
+@@ -60,10 +176,15 @@ vkr_dispatch_vkGetImageMemoryRequirements(
+    struct vkr_device *dev = vkr_device_from_handle(args->device);
+    struct vn_device_proc_table *vk = &dev->proc_table;
+ 
++   const struct vkr_image *image = vkr_image_from_handle(args->image);
++   const bool shared_linear = image && image->shared_linear;
++
+    vn_replace_vkGetImageMemoryRequirements_args_handle(args);
+    vk->GetImageMemoryRequirements(args->device, args->image, args->pMemoryRequirements);
+    vkr_physical_device_mem_type_spoof(dev->physical_device,
+                                       &args->pMemoryRequirements->memoryTypeBits);
++   if (shared_linear)
++      vkr_image_mappable_types(dev, &args->pMemoryRequirements->memoryTypeBits);
+ }
+ 
+ static void
+@@ -74,11 +195,16 @@ vkr_dispatch_vkGetImageMemoryRequirements2(
+    struct vkr_device *dev = vkr_device_from_handle(args->device);
+    struct vn_device_proc_table *vk = &dev->proc_table;
+ 
++   const struct vkr_image *image = vkr_image_from_handle(args->pInfo->image);
++   const bool shared_linear = image && image->shared_linear;
++
+    vn_replace_vkGetImageMemoryRequirements2_args_handle(args);
+    vk->GetImageMemoryRequirements2(args->device, args->pInfo, args->pMemoryRequirements);
+    vkr_physical_device_mem_type_spoof(
+       dev->physical_device,
+       &args->pMemoryRequirements->memoryRequirements.memoryTypeBits);
++   if (shared_linear)
++      vkr_image_mappable_types(dev, &args->pMemoryRequirements->memoryRequirements.memoryTypeBits);
+ }
+ 
+ static void
+@@ -140,6 +266,11 @@ vkr_dispatch_vkGetImageSubresourceLayout(
+    struct vkr_device *dev = vkr_device_from_handle(args->device);
+    struct vn_device_proc_table *vk = &dev->proc_table;
+ 
++   const struct vkr_image *image = vkr_image_from_handle(args->image);
++   if (image && image->emulated_modifier)
++      vkr_image_aspect_to_color(
++         &((VkImageSubresource *)args->pSubresource)->aspectMask);
++
+    vn_replace_vkGetImageSubresourceLayout_args_handle(args);
+    vk->GetImageSubresourceLayout(args->device, args->image, args->pSubresource,
+                                  args->pLayout);
+@@ -153,6 +284,11 @@ vkr_dispatch_vkGetImageSubresourceLayout2(
+    struct vkr_device *dev = vkr_device_from_handle(args->device);
+    struct vn_device_proc_table *vk = &dev->proc_table;
+ 
++   const struct vkr_image *image = vkr_image_from_handle(args->image);
++   if (image && image->emulated_modifier)
++      vkr_image_aspect_to_color(
++         &((VkImageSubresource2 *)args->pSubresource)->imageSubresource.aspectMask);
++
+    vn_replace_vkGetImageSubresourceLayout2_args_handle(args);
+    vk->GetImageSubresourceLayout2(args->device, args->image, args->pSubresource,
+                                   args->pLayout);
+@@ -167,6 +303,10 @@ vkr_dispatch_vkGetDeviceImageSubresourceLayout(
+    struct vn_device_proc_table *vk = &dev->proc_table;
+ 
+    vn_replace_vkGetDeviceImageSubresourceLayout_args_handle(args);
++   if (vkr_image_info_wants_emulation(dev, args->pInfo->pCreateInfo) &&
++       vkr_image_make_linear(args->pInfo->pCreateInfo, NULL) == VK_SUCCESS)
++      vkr_image_aspect_to_color(&((VkImageSubresource2 *)args->pInfo->pSubresource)
++                                    ->imageSubresource.aspectMask);
+    vk->GetDeviceImageSubresourceLayout(args->device, args->pInfo, args->pLayout);
+ }
+ 
+@@ -178,6 +318,17 @@ vkr_dispatch_vkGetImageDrmFormatModifierPropertiesEXT(
+    struct vkr_device *dev = vkr_device_from_handle(args->device);
+    struct vn_device_proc_table *vk = &dev->proc_table;
+ 
++   const struct vkr_image *image = vkr_image_from_handle(args->image);
++   if (image && image->emulated_modifier) {
++      args->pProperties->drmFormatModifier = VKR_DRM_FORMAT_MOD_LINEAR;
++      args->ret = VK_SUCCESS;
++      return;
++   }
++   if (!vk->GetImageDrmFormatModifierPropertiesEXT) {
++      args->ret = VK_ERROR_EXTENSION_NOT_PRESENT;
++      return;
++   }
++
+    vn_replace_vkGetImageDrmFormatModifierPropertiesEXT_args_handle(args);
+    args->ret = vk->GetImageDrmFormatModifierPropertiesEXT(args->device, args->image,
+                                                           args->pProperties);
+@@ -236,14 +387,21 @@ vkr_dispatch_vkGetDeviceImageMemoryRequirements(
+    struct vn_device_proc_table *vk = &dev->proc_table;
+ 
+    vn_replace_vkGetDeviceImageMemoryRequirements_args_handle(args);
++   const bool shared_linear =
++      vkr_image_info_is_shared_linear(dev, args->pInfo->pCreateInfo);
+    if (vkr_physical_device_should_use_host_memory_import(dev->physical_device))
+       vkr_remove_struct(args->pInfo->pCreateInfo,
+                         VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO);
++   if (vkr_image_info_wants_emulation(dev, args->pInfo->pCreateInfo))
++      vkr_image_make_linear(args->pInfo->pCreateInfo, NULL);
+    vk->GetDeviceImageMemoryRequirements(args->device, args->pInfo,
+                                         args->pMemoryRequirements);
+    vkr_physical_device_mem_type_spoof(
+       dev->physical_device,
+       &args->pMemoryRequirements->memoryRequirements.memoryTypeBits);
++   if (shared_linear)
++      vkr_image_mappable_types(
++         dev, &args->pMemoryRequirements->memoryRequirements.memoryTypeBits);
+ }
+ 
+ static void
+@@ -255,6 +413,8 @@ vkr_dispatch_vkGetDeviceImageSparseMemoryRequirements(
+    struct vn_device_proc_table *vk = &dev->proc_table;
+ 
+    vn_replace_vkGetDeviceImageSparseMemoryRequirements_args_handle(args);
++   if (vkr_image_info_wants_emulation(dev, args->pInfo->pCreateInfo))
++      vkr_image_make_linear(args->pInfo->pCreateInfo, NULL);
+    vk->GetDeviceImageSparseMemoryRequirements(args->device, args->pInfo,
+                                               args->pSparseMemoryRequirementCount,
+                                               args->pSparseMemoryRequirements);
+diff --git a/src/venus/vkr_image.h b/src/venus/vkr_image.h
+index 70a9800..3d90c2d 100644
+--- a/src/venus/vkr_image.h
++++ b/src/venus/vkr_image.h
+@@ -10,6 +10,12 @@
+ 
+ struct vkr_image {
+    struct vkr_object base;
++
++   /* the guest has a DRM modifier image, the host a LINEAR one */
++   bool emulated_modifier;
++
++   /* LINEAR, to be shared: its memory has to be one the guest can map */
++   bool shared_linear;
+ };
+ VKR_DEFINE_OBJECT_CAST(image, VK_OBJECT_TYPE_IMAGE, VkImage)
+ 
 diff --git a/src/venus/vkr_physical_device.c b/src/venus/vkr_physical_device.c
-index 7a2ab7e..7dcee48 100644
+index 7a2ab7e..12700dd 100644
 --- a/src/venus/vkr_physical_device.c
 +++ b/src/venus/vkr_physical_device.c
-@@ -519,6 +519,22 @@ vkr_physical_device_init_extensions(struct vkr_physical_device *physical_dev)
+@@ -286,7 +286,11 @@ vkr_physical_device_init_memory_properties(struct vkr_physical_device *physical_
+                  sizeof(p->memoryTypes[0]) * p->memoryTypeCount);
+          p->memoryTypeCount++;
+          p->memoryTypes[0].propertyFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+-         p->memoryTypes[1].propertyFlags &= ~VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
++         /* Type 1 stays device local where dma-bufs are emulated: a shared LINEAR
++          * image is refused type 0 (vkr_image.c) and GL asks for device local.
++          */
++         if (!physical_dev->EXT_external_memory_host || physical_dev->EXT_image_drm_format_modifier)
++            p->memoryTypes[1].propertyFlags &= ~VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+          physical_dev->mem_type_spoof = true;
+       }
+    }
+@@ -460,6 +464,9 @@ vkr_physical_device_init_extensions(struct vkr_physical_device *physical_dev)
+       else if (!strcmp(props->extensionName,
+                        VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME))
+          physical_dev->ANDROID_external_memory_android_hardware_buffer = true;
++      else if (!strcmp(props->extensionName,
++                       VK_EXT_IMAGE_DRM_FORMAT_MODIFIER_EXTENSION_NAME))
++         physical_dev->EXT_image_drm_format_modifier = true;
+       else if (!strcmp(props->extensionName, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME))
+          physical_dev->EXT_queue_family_foreign = true;
+       else if (!strcmp(props->extensionName, VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME))
+@@ -519,6 +526,50 @@ vkr_physical_device_init_extensions(struct vkr_physical_device *physical_dev)
        } else {
           vkr_log("failed to inject VK_KHR_external_memory_fd");
        }
@@ -56,11 +367,127 @@ index 7a2ab7e..7dcee48 100644
 +      } else {
 +         vkr_log("failed to inject VK_EXT_external_memory_dma_buf");
 +      }
++
++      /* A dma-buf is of use to the guest's GL only with DRM format modifiers
++       * and the foreign queue family. Only LINEAR is offered, and neither
++       * extension is enabled on the host device.
++       */
++      const struct {
++         bool host_has;
++         const char *name;
++         uint32_t spec_version;
++      } emulated_exts[] = {
++         { physical_dev->EXT_image_drm_format_modifier,
++           VK_EXT_IMAGE_DRM_FORMAT_MODIFIER_EXTENSION_NAME, 2 },
++         { physical_dev->EXT_queue_family_foreign,
++           VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME, 1 },
++      };
++      for (uint32_t i = 0; i < 2; i++) {
++         if (emulated_exts[i].host_has)
++            continue;
++         new_exts = realloc(exts, sizeof(*exts) * (advertised_count + 1));
++         if (!new_exts) {
++            vkr_log("failed to inject %s", emulated_exts[i].name);
++            continue;
++         }
++         exts = new_exts;
++         strcpy(new_exts[advertised_count].extensionName, emulated_exts[i].name);
++         new_exts[advertised_count].specVersion = emulated_exts[i].spec_version;
++         advertised_count++;
++      }
     }
  
     physical_dev->extensions = realloc(exts, sizeof(*exts) * advertised_count);
-@@ -923,6 +939,22 @@ vkr_dispatch_vkGetPhysicalDeviceFormatProperties2(
+@@ -909,6 +960,21 @@ vkr_dispatch_vkGetPhysicalDeviceMemoryProperties2(
+    args->pMemoryProperties->memoryProperties = physical_dev->memory_properties;
+ }
+ 
++/* one plane of colour: neither depth, stencil, nor multi-planar or subsampled */
++static bool
++vkr_format_can_be_linear_modifier(VkFormat format)
++{
++   if (format >= VK_FORMAT_D16_UNORM && format <= VK_FORMAT_D32_SFLOAT_S8_UINT)
++      return false;
++   if (format >= VK_FORMAT_G8B8G8R8_422_UNORM &&
++       format <= VK_FORMAT_G16_B16_R16_3PLANE_444_UNORM)
++      return false;
++   if (format >= VK_FORMAT_G8_B8R8_2PLANE_444_UNORM &&
++       format <= VK_FORMAT_G16_B16R16_2PLANE_444_UNORM)
++      return false;
++   return true;
++}
++
+ static void
+ vkr_dispatch_vkGetPhysicalDeviceFormatProperties2(
+    UNUSED struct vn_dispatch_context *dispatch,
+@@ -919,10 +985,88 @@ vkr_dispatch_vkGetPhysicalDeviceFormatProperties2(
+    struct vn_physical_device_proc_table *vk = &physical_dev->proc_table;
+ 
+    vn_replace_vkGetPhysicalDeviceFormatProperties2_args_handle(args);
++   if (!vkr_physical_device_emulates_modifiers(physical_dev)) {
++      vk->GetPhysicalDeviceFormatProperties2(args->physicalDevice, args->format,
++                                             args->pFormatProperties);
++      return;
++   }
++
++   /* the host must not see the modifier lists, and the reply must keep them */
++   void *prev = vkr_find_prev_struct(
++      args->pFormatProperties,
++      VK_STRUCTURE_TYPE_DRM_FORMAT_MODIFIER_PROPERTIES_LIST_EXT);
++   VkDrmFormatModifierPropertiesListEXT *list =
++      prev ? (void *)vkr_pnext_get_next(prev) : NULL;
++   if (list)
++      vkr_pnext_set_next(prev, list->pNext);
++   void *prev2 = vkr_find_prev_struct(
++      args->pFormatProperties,
++      VK_STRUCTURE_TYPE_DRM_FORMAT_MODIFIER_PROPERTIES_LIST_2_EXT);
++   VkDrmFormatModifierPropertiesList2EXT *list2 =
++      prev2 ? (void *)vkr_pnext_get_next(prev2) : NULL;
++   if (list2)
++      vkr_pnext_set_next(prev2, list2->pNext);
++
+    vk->GetPhysicalDeviceFormatProperties2(args->physicalDevice, args->format,
                                            args->pFormatProperties);
++
++   const VkFormatFeatureFlags features =
++      vkr_format_can_be_linear_modifier(args->format)
++         ? args->pFormatProperties->formatProperties.linearTilingFeatures
++         : 0;
++
++   /* put back in the reverse order of removal */
++   if (list2)
++      vkr_pnext_set_next(prev2, list2);
++   if (list)
++      vkr_pnext_set_next(prev, list);
++
++   if (list) {
++      if (!list->pDrmFormatModifierProperties) {
++         list->drmFormatModifierCount = features ? 1 : 0;
++      } else if (features && list->drmFormatModifierCount) {
++         list->pDrmFormatModifierProperties[0] = (VkDrmFormatModifierPropertiesEXT){
++            .drmFormatModifier = VKR_DRM_FORMAT_MOD_LINEAR,
++            .drmFormatModifierPlaneCount = 1,
++            .drmFormatModifierTilingFeatures = features,
++         };
++         list->drmFormatModifierCount = 1;
++      } else {
++         list->drmFormatModifierCount = 0;
++      }
++   }
++   if (list2) {
++      if (!list2->pDrmFormatModifierProperties) {
++         list2->drmFormatModifierCount = features ? 1 : 0;
++      } else if (features && list2->drmFormatModifierCount) {
++         list2->pDrmFormatModifierProperties[0] = (VkDrmFormatModifierProperties2EXT){
++            .drmFormatModifier = VKR_DRM_FORMAT_MOD_LINEAR,
++            .drmFormatModifierPlaneCount = 1,
++            .drmFormatModifierTilingFeatures = features,
++         };
++         list2->drmFormatModifierCount = 1;
++      } else {
++         list2->drmFormatModifierCount = 0;
++      }
++   }
  }
  
 +/* Is handle_type one of the guest's that a host pointer import stands in for? */
@@ -82,10 +509,27 @@ index 7a2ab7e..7dcee48 100644
  static void
  vkr_dispatch_vkGetPhysicalDeviceImageFormatProperties2(
     UNUSED struct vn_dispatch_context *dispatch,
-@@ -933,8 +965,32 @@ vkr_dispatch_vkGetPhysicalDeviceImageFormatProperties2(
+@@ -933,8 +1077,49 @@ vkr_dispatch_vkGetPhysicalDeviceImageFormatProperties2(
     struct vn_physical_device_proc_table *vk = &physical_dev->proc_table;
  
     vn_replace_vkGetPhysicalDeviceImageFormatProperties2_args_handle(args);
++   if (args->pImageFormatInfo->tiling == VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT &&
++       vkr_physical_device_emulates_modifiers(physical_dev)) {
++      const VkPhysicalDeviceImageDrmFormatModifierInfoEXT *modifier = vkr_find_struct(
++         args->pImageFormatInfo->pNext,
++         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_DRM_FORMAT_MODIFIER_INFO_EXT);
++      if (!modifier || modifier->drmFormatModifier != VKR_DRM_FORMAT_MOD_LINEAR ||
++          !vkr_format_can_be_linear_modifier(args->pImageFormatInfo->format)) {
++         args->ret = VK_ERROR_FORMAT_NOT_SUPPORTED;
++         return;
++      }
++      vkr_remove_struct(
++         args->pImageFormatInfo,
++         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_DRM_FORMAT_MODIFIER_INFO_EXT);
++      ((VkPhysicalDeviceImageFormatInfo2 *)args->pImageFormatInfo)->tiling =
++         VK_IMAGE_TILING_LINEAR;
++   }
++
 +   const VkPhysicalDeviceExternalImageFormatInfo *external = vkr_find_struct(
 +      args->pImageFormatInfo->pNext,
 +      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO);
@@ -115,7 +559,7 @@ index 7a2ab7e..7dcee48 100644
  }
  
  static void
-@@ -961,6 +1017,13 @@ vkr_dispatch_vkGetPhysicalDeviceExternalBufferProperties(
+@@ -961,6 +1146,13 @@ vkr_dispatch_vkGetPhysicalDeviceExternalBufferProperties(
     struct vn_physical_device_proc_table *vk = &physical_dev->proc_table;
  
     vn_replace_vkGetPhysicalDeviceExternalBufferProperties_args_handle(args);
@@ -129,3 +573,28 @@ index 7a2ab7e..7dcee48 100644
     vk->GetPhysicalDeviceExternalBufferProperties(
        args->physicalDevice, args->pExternalBufferInfo, args->pExternalBufferProperties);
  }
+diff --git a/src/venus/vkr_physical_device.h b/src/venus/vkr_physical_device.h
+index a37414f..18a29f4 100644
+--- a/src/venus/vkr_physical_device.h
++++ b/src/venus/vkr_physical_device.h
+@@ -23,6 +23,7 @@ struct vkr_physical_device {
+ 
+    bool KHR_external_memory_fd;
+    bool EXT_external_memory_dma_buf;
++   bool EXT_image_drm_format_modifier;
+    bool KHR_portability_subset;
+ 
+    bool KHR_external_fence_fd;
+@@ -78,4 +79,12 @@ vkr_physical_device_should_use_host_memory_import(
+           !physical_dev->is_opaque_fd_export_supported;
+ }
+ 
++/* Is LINEAR the one DRM format modifier offered in the name of a host driver that has none? */
++static inline bool
++vkr_physical_device_emulates_modifiers(const struct vkr_physical_device *physical_dev)
++{
++   return vkr_physical_device_should_use_host_memory_import(physical_dev) &&
++          !physical_dev->EXT_image_drm_format_modifier;
++}
++
+ #endif /* VKR_PHYSICAL_DEVICE_H */
