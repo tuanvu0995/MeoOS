@@ -497,7 +497,7 @@ notifications and `HOME` are in the base now. `PERMISSIONS` and `FIRST_PARTY_PER
 - An IDE, a debugger, hot reload, a GUI designer.
 - An app store, downloads, a repository.
 - A prebuilt SDK bundle that works without the OS source tree (the layout allows it; **Planned**).
-- amd64 (the tool takes the target from the OS build; nothing is tested there).
+- amd64 on a real computer (`--arch amd64` is tried in QEMU only), and `meoapp` running on MeoOS itself.
 - An MCP server (section 2.6).
 
 ## 8. Answers of the owners, and what is still open

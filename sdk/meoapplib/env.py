@@ -11,15 +11,19 @@ from .errors import EXIT_ENVIRONMENT, MeoError
 
 SDK_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))      # .../sdk
 ROOT = os.path.dirname(SDK_DIR)                                             # the SDK root: the OS source tree
-SOC = "qemu-virt"                                   # the one machine the SDK runs apps on today
-QEMU = "qemu-system-aarch64"
+# The processors an app can be built for, and the OS build (make's SOC) each one takes its libraries from.
+SOCS = {"arm64": "qemu-virt", "amd64": "qemu-pc"}
+DEFAULT_ARCH = "arm64"
+QEMUS = {"arm64": "qemu-system-aarch64", "amd64": "qemu-system-x86_64"}
+IMAGES = {"arm64": "c3os.elf", "amd64": "c3os.bin"}  # what QEMU starts, in the build directory
 
 
 def _make_var(path, name, default=""):
-    """The value of a simple `NAME := value` or `NAME ?= value` line of a make fragment (no make expansion)."""
+    """The value of a simple `NAME := value` or `NAME ?= value` line of a make fragment (no make expansion).
+    A value may go on over several lines that end in a backslash."""
     try:
         with open(path, encoding="utf-8") as f:
-            for line in f:
+            for line in f.read().replace("\\\n", " ").splitlines():
                 m = re.match(r"%s\s*[:?]?=\s*(.*)$" % re.escape(name), line)
                 if m:
                     return m.group(1).split("#")[0].strip()
@@ -28,22 +32,32 @@ def _make_var(path, name, default=""):
     return default
 
 
-# What the OS build says about the target: never repeated here, read from its make fragments.
-ARCH = _make_var(os.path.join(ROOT, "soc", SOC, "soc.mk"), "ARCH", "arm64")
-_ARCH_MK = os.path.join(ROOT, "arch", ARCH, "arch.mk")
-RUST_TARGET = _make_var(_ARCH_MK, "RUST_TARGET", "aarch64-unknown-none-softfloat")
-USER_RUSTFLAGS = _make_var(_ARCH_MK, "USER_RUSTFLAGS")       # per-architecture flags of user programs
 sys.path.append(os.path.join(ROOT, "tools"))
 import hostsdk  # noqa: E402,F401  (SDKROOT on macOS, for the programs built for this computer)
 
-CROSS_GCC = _make_var(os.path.join(ROOT, "soc", SOC, "soc.mk"), "CROSS", "aarch64-elf-") + "gcc"
-PKG_ARCH = RUST_TARGET.split("-")[0]                # the --arch of the package tool
+
+def select_arch(name):
+    """Set what depends on the processor. What the OS build says about it is never repeated here: it is read from
+    its make fragments."""
+    global ARCH, SOC, RUST_TARGET, USER_RUSTFLAGS, CROSS_GCC, PKG_ARCH, QEMU, IMAGE
+    ARCH, SOC, QEMU, IMAGE = name, SOCS[name], QEMUS[name], IMAGES[name]
+    soc_mk = os.path.join(ROOT, "soc", SOC, "soc.mk")
+    arch_mk = os.path.join(ROOT, "arch", _make_var(soc_mk, "ARCH", name), "arch.mk")
+    RUST_TARGET = _make_var(arch_mk, "RUST_TARGET")
+    USER_RUSTFLAGS = " ".join(_make_var(arch_mk, "USER_RUSTFLAGS").split())     # per-architecture flags of user programs
+    CROSS_GCC = _make_var(soc_mk, "CROSS", "aarch64-elf-") + "gcc"
+    PKG_ARCH = RUST_TARGET.split("-")[0]            # the --arch of the package tool
+
+
+select_arch(DEFAULT_ARCH)
 SCREEN_W, SCREEN_H = 800, 600                       # GUI_W, GUI_H in gui/compositor.c
 
 
 def build_dir():
-    """The OS build directory the tool uses: $MEOAPP_BUILD, or build-sdk in the SDK root."""
-    return os.path.abspath(os.environ.get("MEOAPP_BUILD") or os.path.join(ROOT, "build-sdk"))
+    """The OS build directory the tool uses: $MEOAPP_BUILD, or build-sdk in the SDK root. The objects of two
+    processors must not mix, so any but the default one has a directory of its own below that name."""
+    base = os.environ.get("MEOAPP_BUILD") or os.path.join(ROOT, "build-sdk")
+    return os.path.abspath(base if ARCH == DEFAULT_ARCH else "%s-%s" % (base.rstrip("/"), ARCH))
 
 
 def cargo():
@@ -97,7 +111,7 @@ def doctor():
     add("sdk", os.path.isfile(os.path.join(SDK_DIR, CRATE, "Cargo.toml")) and os.path.isfile(os.path.join(ROOT, "user", "app.ld")),
         ROOT, "use the %s command from a complete %s source tree" % (TOOL, PRODUCT))
     gcc = shutil.which(CROSS_GCC)
-    add("cross-compiler", gcc, gcc or CROSS_GCC + " not found", "brew install aarch64-elf-gcc")
+    add("cross-compiler", gcc, gcc or CROSS_GCC + " not found", "brew install " + CROSS_GCC)
     make = shutil.which("make")
     add("make", make, make or "make not found", "xcode-select --install")
     c = cargo()
@@ -111,7 +125,7 @@ def doctor():
     cc = shutil.which("cc")
     add("host-compiler", cc, cc or "cc not found", "xcode-select --install")
     b = build_dir()
-    built = os.path.isfile(os.path.join(b, "c3os.elf")) and os.path.isfile(os.path.join(b, "user", "libc3.a"))
+    built = os.path.isfile(os.path.join(b, "user", "libc3.a")) and (ARCH != DEFAULT_ARCH or os.path.isfile(os.path.join(b, IMAGE)))
     add("os-build", built, b, "%s build   (builds the OS once, a few minutes)" % TOOL)
     ok = all(ch["ok"] for ch in checks if ch["name"] != "os-build")
     return {"ready": ok, "checks": checks, "sdk_root": ROOT, "build_dir": b}

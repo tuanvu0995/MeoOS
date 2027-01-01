@@ -24,7 +24,7 @@ def _target(session_name, app_dir):
 
 
 def run(app_dir, session_name=None, args="", keep_disk=False, boot_timeout=60):
-    app = build.build_app(app_dir)
+    app = build.build_app(app_dir, image=True)
     s = sessions.create(session_name or app["id"], keep_disk)
     try:
         t = open_target(s)
