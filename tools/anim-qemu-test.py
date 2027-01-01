@@ -147,6 +147,7 @@ try:
     animtest("close-during")
     animtest("resize-during")
     animtest("off")
+    animtest("many")
     text = run("composer status")
     check("the composer is still there and never failed", ", 0 failures" in text, text)
 

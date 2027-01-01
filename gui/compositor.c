@@ -4348,15 +4348,16 @@ int win_hide_pointer(int id)
 
 /* ---- window transitions (docs/animations.md, gui/winanim.h) ----
  * The hooks keep the table of running transitions and damage what it says. A moving window is left out of the
- * scene and the composer draws it at its pose (transition_layers below); without a composer the CPU blends it
- * into the scene. Menus, popups and notifications are never passed here. All with the lock
+ * scene and the composer draws it at its pose (transition_layers below); without a composer, or with more
+ * windows than it has layers for, the CPU blends it into the scene. Menus, popups and notifications are never passed here. All with the lock
  * held. */
 static bool composited;                 /* this frame goes to a composer that draws the screen */
+static bool apart;                      /* and that composer draws the moving windows as layers of their own */
 /* What the layers need and a closed window can no longer tell: its place in the stack and its corners.
  * live: the picture follows the window (it is not the picture of a frame that is gone). */
 static struct { int id, at, radius; bool live; } moving[ANIM_MAX];
 
-static bool drawn_as_layer(const struct win *w) { return composited && winanim_running(w->id); }
+static bool drawn_as_layer(const struct win *w) { return apart && winanim_running(w->id); }
 
 /* ---- a layer per window (docs/gpu-compositor.md) ----
  * While 'layered', the scene is composed only where show() cuts it out (cpu_areas()); windows are drawn as
@@ -4378,10 +4379,8 @@ static void moving_pictures(void);
 static void closed_blend(int at, struct display_rect r);
 static void running_blend(int id, struct display_rect r);
 
-/* Nothing moves while the session is locked or something the user must decide on is on screen, and a window
- * of that kind never moves itself */
-/* The composer draws every window above a moving one as a layer of its own (transition_layers), so nothing
- * moves while more are shown than it has layers for */
+/* The composer draws every window above a moving one as a layer of its own (transition_layers). With more shown
+ * than it has layers for, the CPU draws the transitions instead */
 static bool few_windows(void)
 {
     int n = 0;
@@ -4389,9 +4388,11 @@ static bool few_windows(void)
     return n <= WINLAYERS_MAX;
 }
 
+/* Nothing moves while the session is locked or something the user must decide on is on screen, and a window
+ * of that kind never moves itself */
 static bool may_transition(const struct win *w)
 {
-    return winanim_on() && (!composited || few_windows()) && !is_popup(w) && !is_bottom(w) && !is_overlay(w) &&
+    return winanim_on() && !is_popup(w) && !is_bottom(w) && !is_overlay(w) &&
            full_id < 0 && !winswitch_panel() && !w->trusted && !(w->flags & WIN_F_COVER) && !session_shield() && !gui_trusted_prompt_showing() && !trusted_shown() &&
            !ending_overlaps(0, 0, GUI_W, GUI_H);
 }
@@ -4526,7 +4527,7 @@ static void transition_frame(uint64_t now_us)
 {
     if (drag_id >= 0) transition_stop(drag_id);
     if (rs.id >= 0) transition_stop(rs.id);
-    if (!composited) moving_pictures();             /* before the CPU draws them into the scene */
+    if (!apart) moving_pictures();                  /* before the CPU draws them into the scene */
     struct winanim_now was[ANIM_MAX];
     int count = winanim_list(was);
     struct display_rect r[WINANIM_RECTS];
@@ -4546,8 +4547,14 @@ static void transition_gate(void)
     composited = composer_ready && composer_ready();
     /* the panel of a shutdown lies over every window in the scene: nothing may move over it */
     bool secure = session_shield() || gui_trusted_prompt_showing() || trusted_shown() ||
-                  ending_overlaps(0, 0, GUI_W, GUI_H) || (composited && winanim_active() && !few_windows());
+                  ending_overlaps(0, 0, GUI_W, GUI_H);
     if (winanim_gate(composited, secure, screen_w, screen_h)) damage(0, 0, GUI_W, GUI_H);
+    bool was = apart;
+    apart = composited && few_windows();
+    if (apart != was && winanim_active()) {         /* the moving windows change hands, mid-transition */
+        if (!apart) moving_pictures();
+        damage(0, 0, GUI_W, GUI_H);
+    }
 }
 
 /* Something the user must decide on, or the lock, has just come up: nothing moves any more, and a frame the
@@ -5074,7 +5081,7 @@ static void draw_from(int start, struct display_rect r, bool bg)
     t1 = platform_time_us(); guiperf_part(GP_WALLPAPER, (uint32_t)(t1 - t0)); t0 = t1;
     mark_hidden(start, r);
     /* moving windows are drawn here where the composer has no layer for them: in its CPU areas, or without it */
-    bool blend = (blend_moving || !composited) && winanim_active();
+    bool blend = (blend_moving || !apart) && winanim_active();
     for (int i = start; i <= norder; i++) {
         if (blend) closed_blend(i, r);
         struct win *w = i < norder ? by_id(order[i]) : NULL;
@@ -5128,11 +5135,11 @@ static void compose_rect(struct display_rect r, int depth)
  * Only while the desktop is up and no popup is open. */
 static void scene_redraw(bool moving_apart)
 {
-    bool was = composited;
-    composited = moving_apart;
+    bool was = apart;
+    apart = moving_apart;
     dock_prepare();
     compose_rect((struct display_rect){ 0, 0, screen_w, screen_h }, 0);
-    composited = was;
+    apart = was;
 }
 
 /* ---- what goes to the screen ----
@@ -5312,7 +5319,7 @@ static void moving_blend(const struct winanim_now *t, struct display_rect r)
     if (!t->pic.px) return;
     const int clip[4] = { r.x0, r.y0, r.x1, r.y1 };
     /* beside the composer's layers the pixels must be its own; alone, the CPU takes the cheaper way */
-    (composited ? winlayers_blend : winlayers_zoom)(scene.px, scene.stride, clip, t->pic.px, t->pic.w, t->pic.h,
+    (apart ? winlayers_blend : winlayers_zoom)(scene.px, scene.stride, clip, t->pic.px, t->pic.w, t->pic.h,
                     t->pose.x, t->pose.y, t->pose.w, t->pose.h, t->pose.alpha, moving_radius(t));
 }
 
@@ -5681,7 +5688,7 @@ static int gpu_layers(const struct win *w, const struct winlayer *p, struct comp
 static int transition_layers(struct composer_layer *out, const struct pop_geo *popup, bool shield)
 {
     struct winanim_now now[ANIM_MAX];
-    int count = composited ? winanim_list(now) : 0;
+    int count = apart ? winanim_list(now) : 0;
     if (!count && !layered) return 0;
     int n = 0;
     bool done[ANIM_MAX] = { false };
@@ -5817,7 +5824,7 @@ static void show(struct display_rect *r, int n)
     static struct display_rect areas[CPU_AREAS_MAX];        /* the lock is held */
     const struct display_rect *drawn = r;
     int nd = m;
-    if (!secure && composited) moving_pictures();
+    if (!secure && apart) moving_pictures();
     if (layered) { nd = compose_areas(r, m, areas, shield); drawn = areas; }
 
     /* One area per layer: the box around what the rectangles cover of it. The rectangles may overlap, and
@@ -6087,7 +6094,7 @@ static uint32_t compose(bool overlay)
     /* a layer per window, unless only the CPU may draw or a screenshot needs a whole scene */
     bool was_layered = layered;
     layered = composited && !shot_wanted && !session_shield() && !gui_trusted_prompt_showing() && !trusted_shown() &&
-              !ending_overlaps(0, 0, GUI_W, GUI_H) &&
+              !ending_overlaps(0, 0, GUI_W, GUI_H) && (apart || !winanim_active()) &&  /* the CPU draws those */
               !winswitch_panel() && !winswitch_wants_panel(now_ms());      /* the CPU draws the switcher */
     bool moved = false;
     if (layered) {
@@ -8125,7 +8132,7 @@ static bool capture_lock(bool *redrawn)
             shot_wanted = true;
             scene_dirty = true;
         } else if (scene_shown && !scene_dirty && !ndmg) {
-            if (!(composited && winanim_active() && (pop.kind != P_NONE || clippop_up()))) break;
+            if (!(apart && winanim_active() && (pop.kind != P_NONE || clippop_up()))) break;
             winanim_cancel_all();       /* a popup is drawn by the display server task only: nothing moves */
             scene_dirty = true;
         }
@@ -8133,7 +8140,7 @@ static bool capture_lock(bool *redrawn)
         if (tries == 50) { shot_wanted = false; return false; }
         task_sleep(10);
     }
-    *redrawn = composited && winanim_active();
+    *redrawn = apart && winanim_active();
     if (*redrawn) scene_redraw(false);
     return true;
 }

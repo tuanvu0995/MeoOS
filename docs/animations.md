@@ -79,7 +79,7 @@ happened and redraws the areas it returns.
 | `destroy` | `ANIM_CLOSE` with a picture taken before the pixels are released, by any cause: the app, a force close, an app that ended |
 | `minimize_window` | `ANIM_MINIMIZE` towards the app's cell in the dock, the questions over the window too |
 | `raise` / `raise_app` of a minimized window | `ANIM_RESTORE` from the cell |
-| `draw_from` without a composer | the moving windows are blended at their place in the stack |
+| `draw_from` without a composer, or with one and more than `WINLAYERS_MAX` (16) windows shown | the moving windows are blended at their place in the stack |
 | `toggle_maximize` | `ANIM_MAXIMIZE` / `ANIM_UNMAXIMIZE` from a picture of the old size |
 | Main loop | while something runs: one step per frame (`FRAME_US`), damaging the pose left and the pose to draw. After the last step there is no further frame |
 | `win_core` | empty for a moving window, so it hides nothing: no occlusion, no hole in what is drawn behind it |
@@ -109,7 +109,9 @@ Rules, and keep them when changing this:
 ## Drawing them
 
 A composer draws each running transition at its pose, over a scene that leaves the window out
-([gpu-compositor.md](gpu-compositor.md#window-transitions)). **Planned:** a screenshot that shows the composed
+([gpu-compositor.md](gpu-compositor.md#window-transitions)). It needs a layer for every window above a moving one,
+so with more than `WINLAYERS_MAX` (16) windows shown the CPU draws the transitions into the scene, as it does
+without a composer, and the composer shows that scene. A transition is never dropped for the number of windows. **Planned:** a screenshot that shows the composed
 result, and `tools/guiperf.py` figures with the setting on and off.
 
 ## Security screens
