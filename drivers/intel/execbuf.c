@@ -136,7 +136,7 @@ static long fences(const struct igd_mem *mem, struct work *w, const struct drm_i
 
 #define TIMES_US 5000000u                       /* one report of each kind in this time */
 
-enum { T_BEGIN, T_PREPARED, T_PLACED, T_DEPS, T_STARTED, T_DONE, T_POINTS };
+enum { T_BEGIN, T_PREPARED, T_PLACED, T_POINTS };
 
 static struct { struct igd_submit_times sum; uint64_t since; } spent[2];       /* [1]: the composer's; mem->lock */
 
@@ -145,22 +145,48 @@ static void mark(const struct igd_mem *mem, uint64_t *at, int point)
     if (mem->time_us) at[point] = mem->time_us(mem->ctx);
 }
 
-/* One submission that ran to its end */
-static void account(const struct igd_mem *mem, bool composer, const uint64_t *at)
+/* ---- the job, as the core's queue runs it ---- */
+
+struct queued {
+    struct igd_job job;
+    const struct igd_mem *mem;
+    const struct igd_engine *engine;
+    uint32_t prepare_us, place_us;              /* spent in the ioctl */
+};
+_Static_assert(sizeof(struct queued) <= GPU_JOB_DATA, "the job does not fit the queue's");
+
+static int job_start(void *ctx, const void *data, struct gpu_fence *fence)
 {
+    const struct queued *q = data;
+    return q->engine->submit(q->engine->ctx, &q->job, fence);
+}
+
+static bool job_finish(void *ctx)
+{
+    const struct igd_engine *engine = ctx;
+    return engine->finish(engine->ctx);
+}
+
+/* One submission that ran to its end */
+static void job_done(void *ctx, const void *data, bool composer, uint64_t queued_us, uint64_t start_us,
+                     uint64_t run_us)
+{
+    const struct queued *q = data;
+    const struct igd_mem *mem = q->mem;
     if (!mem->time_us || !mem->times) return;
+    uint64_t now = mem->time_us(mem->ctx);
     struct igd_submit_times report = { 0 };
     mem->lock(mem->ctx);
     struct igd_submit_times *t = &spent[composer].sum;
-    if (!t->jobs++) spent[composer].since = at[T_BEGIN];
-    t->prepare_us += at[T_PREPARED] - at[T_BEGIN];
-    t->place_us += at[T_PLACED] - at[T_PREPARED];
-    t->deps_us += at[T_DEPS] - at[T_PLACED];
-    t->queue_us += at[T_STARTED] - at[T_DEPS];
-    t->run_us += at[T_DONE] - at[T_STARTED];
-    uint64_t all = at[T_DONE] - at[T_BEGIN];
+    if (!t->jobs++) spent[composer].since = now;
+    t->prepare_us += q->prepare_us;
+    t->place_us += q->place_us;
+    t->deps_us += queued_us;
+    t->queue_us += start_us;
+    t->run_us += run_us;
+    uint64_t all = q->prepare_us + q->place_us + queued_us + start_us + run_us;
     if (all > t->longest_us) t->longest_us = (uint32_t)all;
-    if (at[T_DONE] > spent[composer].since && at[T_DONE] - spent[composer].since >= TIMES_US) {
+    if (now > spent[composer].since && now - spent[composer].since >= TIMES_US) {
         report = *t;
         *t = (struct igd_submit_times){ 0 };
     }
@@ -168,11 +194,13 @@ static void account(const struct igd_mem *mem, bool composer, const uint64_t *at
     if (report.jobs) mem->times(mem->ctx, composer, &report);
 }
 
-/* Hand the job to the engine, in the order the core asks for: what it waits for, then its buffers, then what it
- * signals. Whatever fails, the fence ends as not done and no syncobj changes. */
-static long submit(const struct igd_mem *mem, const struct igd_engine *engine, struct gpu_file *f,
-                   const struct work *w, const struct igd_job *job, uint64_t *at)
+static const struct gpu_job_ops job_ops = { .start = job_start, .finish = job_finish, .done = job_done };
+
+/* Queue the job, in the order the core asks for: what it waits for, then its buffers, then what it signals.
+ * Whatever fails before it is queued, the fence ends as not done and no syncobj changes. */
+static long submit(struct gpu_file *f, const struct work *w, struct queued *q)
 {
+    const struct igd_engine *engine = q->engine;
     struct gpu_fence *fence = gpu_fence_new(f);
     if (!fence) return -C3_ENOMEM;
     long r = 0;
@@ -183,18 +211,19 @@ static long submit(const struct igd_mem *mem, const struct igd_engine *engine, s
     for (uint32_t i = 0; !r && i < w->nfences; i++)
         if (w->fence[i].flags & I915_EXEC_FENCE_SIGNAL)
             r = gpu_fence_signals(fence, w->fence[i].handle, w->fence[i].point);
-    if (!r) r = gpu_fence_wait_deps(fence);         /* the engine cannot wait by itself */
-    mark(mem, at, T_DEPS);
-    if (!r) r = engine->submit(engine->ctx, job, fence);
-    mark(mem, at, T_STARTED);
-    gpu_fence_publish(fence, !r);                   /* before the fence can signal and go */
-    if (r) gpu_fence_signal(fence, false);          /* never sent */
-    else {
-        engine->finish(engine->ctx);
-        mark(mem, at, T_DONE);
-        account(mem, job->composer, at);
+    int wait = 0;
+    if (!r && engine->admit) {
+        wait = engine->admit(engine->ctx, &q->job);
+        if (wait < 0) r = wait;
     }
-    return r;
+    if (r) {
+        gpu_fence_publish(fence, false);            /* before the fence can signal and go */
+        gpu_fence_signal(fence, false);
+        return r;
+    }
+    struct gpu_job job = { .ops = &job_ops, .ctx = (void *)engine, .file = f, .owner = q->job.owner,
+                           .composer = q->job.composer, .data = q, .size = sizeof(*q) };
+    return gpu_queue_push(fence, &job, wait);
 }
 
 long igd_execbuffer(const struct igd_mem *mem, const struct igd_engine *engine, struct gpu_file *f, void *render,
@@ -206,21 +235,31 @@ long igd_execbuffer(const struct igd_mem *mem, const struct igd_engine *engine, 
         return -C3_EINVAL;
     uint64_t at[T_POINTS] = { 0 };
     mark(mem, at, T_BEGIN);
-    struct igd_job job = { .file = render, .context = (uint32_t)a->rsvd1, .pml4 = igd_render_root(render),
-                           .owner = mem->owner ? mem->owner(mem->ctx) : 0,
-                           .composer = composer };
-    long r = igd_context_engine(mem, contexts, job.context, a->flags & I915_EXEC_RING_MASK, &job.engine_class);
+    struct queued q = { .mem = mem, .engine = engine };
+    q.job = (struct igd_job){ .file = render, .context = (uint32_t)a->rsvd1, .pml4 = igd_render_root(render),
+                              .owner = mem->owner ? mem->owner(mem->ctx) : 0, .composer = composer };
+    long r = igd_context_engine(mem, contexts, q.job.context, a->flags & I915_EXEC_RING_MASK, &q.job.engine_class);
     if (r) return r;
     struct work *w = work_new(mem, a->buffer_count);
     if (!w) return -C3_ENOMEM;
     r = objects(mem, f, w, a->buffers_ptr, p);
-    if (!r) r = batch(w, a, &job.batch);
-    if (!r) job.batch = igd_render_batch(render, job.batch);
+    if (!r) r = batch(w, a, &q.job.batch);
+    if (!r) q.job.batch = igd_render_batch(render, q.job.batch);
     if (!r) r = fences(mem, w, a, p);
     mark(mem, at, T_PREPARED);
-    if (!r) r = igd_render_place(render, w->bo, w->va, w->n, !engine || !engine->busy(engine->ctx, job.pml4));
+    if (!r) {
+        bool queued = engine && gpu_queue_busy(f);
+        bool idle = !queued && (!engine || !engine->busy(engine->ctx, q.job.pml4));
+        r = igd_render_place(render, w->bo, w->va, w->n, idle);
+        if (r == -C3_EBUSY && queued) {         /* an address is taken over: after what is queued, as i915 does */
+            gpu_queue_drain(f);
+            r = igd_render_place(render, w->bo, w->va, w->n, !engine->busy(engine->ctx, q.job.pml4));
+        }
+    }
     mark(mem, at, T_PLACED);
-    if (!r) r = engine ? submit(mem, engine, f, w, &job, at) : -C3_ENODEV;
+    q.prepare_us = (uint32_t)(at[T_PREPARED] - at[T_BEGIN]);
+    q.place_us = (uint32_t)(at[T_PLACED] - at[T_PREPARED]);
+    if (!r) r = engine ? submit(f, w, &q) : -C3_ENODEV;
     work_free(mem, w);
     return r;
 }

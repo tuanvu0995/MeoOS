@@ -233,8 +233,10 @@ static long gem_mmap_offset(struct gpu_file *f, struct drm_i915_gem_mmap_offset 
 }
 
 /* The context calls (context.c), and what the engine has to hear of them or add to them */
-static long context_ioctl(struct render_file *r, unsigned nr, void *arg, struct proc *p)
+static long context_ioctl(struct gpu_file *f, struct render_file *r, unsigned nr, void *arg, struct proc *p)
 {
+    /* a queued job of a context that goes would make its image again */
+    if (nr == I915_NR_GEM_CONTEXT_DESTROY) gpu_queue_drain(f);
     long err = igd_context_ioctl(mem, &r->contexts, nr, arg, p);
     if (err || !engine) return err;
     if (nr == I915_NR_GEM_CONTEXT_DESTROY)
@@ -275,7 +277,7 @@ static long render_ioctl(struct gpu_file *f, void *priv, unsigned nr, void *arg,
     case I915_NR_QUERY:
         return igd_query_ioctl(mem, chip, nr, arg, p);
     default:
-        return context_ioctl(priv, nr, arg, p);
+        return context_ioctl(f, priv, nr, arg, p);
     }
 }
 

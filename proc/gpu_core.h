@@ -75,6 +75,13 @@ int  gpu_sync_file_new(struct proc *p, struct gpu_fence *const *fences, uint32_t
 /* The fences of the sync file behind 'fd', each with a reference: their number, -EINVAL or -ENOMEM */
 int  gpu_sync_file_fences(struct proc *p, int fd, struct gpu_fence **out, uint32_t room);
 
+/* proc/gpu_sync.c: has everything the fence waits for signalled? */
+bool gpu_fence_deps_done(const struct gpu_fence *x);
+/* proc/gpu_queue.c */
+void gpu_queue_wake(void);                  /* a fence has signalled: from any context */
+void gpu_queue_cancel(const struct gpu_file *f);    /* queued jobs of a file being closed fail; waits */
+bool gpu_queue_step(void);                  /* run the next job, if one is ready: the queue's task, and its test */
+
 /* proc/gpu_resv.c */
 void gpu_resv_release(struct gpu_fence *x);         /* the clean-up task: the buffers of a signalled fence */
 void gpu_resv_destroy(struct gpu_bo *bo);           /* the buffer goes: so do the fences still on it */

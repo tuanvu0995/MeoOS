@@ -27,7 +27,7 @@ flowchart TD
     render --> context["context.c<br/>contexts of one file"]
     render --> execbuf["execbuf.c<br/>submissions"]
     execbuf --> core
-    execbuf -- "struct igd_engine" --> engine["execlists.c<br/>one batch at a time"]
+    execbuf -- "struct igd_engine" --> engine["execlists.c<br/>one batch at a time, from the core's queue"]
     engine --> lrc["lrc.c<br/>context image, ring commands, descriptor"]
     engine --> gt["gt.c<br/>workarounds, MOCS, whitelist"]
     lrc --> gt
@@ -174,32 +174,38 @@ sequenceDiagram
     alt no engine
         E-->>A: -ENODEV
     else
-        E->>C: gpu_fence_new, waits_for, hold (WRITE, ASYNC), signals, wait_deps
-        E->>G: submit(job, fence)
-        E->>C: gpu_fence_publish
-        E->>G: finish()
-        G->>G: poll until the GPU is done, or reset it
-        G-->>C: gpu_fence_signal
-        E-->>A: 0
+        E->>C: gpu_fence_new, waits_for, hold (WRITE, ASYNC), signals
+    E->>G: admit(job)
+    E->>C: gpu_queue_push(fence, job)
+    E-->>A: 0
+    C->>G: submit(job, fence), from the task "gpuq"
+    C->>G: finish()
+    G->>G: poll until the GPU is done, or reset it
+    G-->>C: gpu_fence_signal
     end
 ```
 
-- **A submission never counts as done unless the engine says so.** Whatever fails after the fence exists, it is
-  published as not submitted (no syncobj changes) and signalled as failed.
+- **`EXECBUFFER2` returns once the job is queued** ([the job queue](gpu-device.md#the-job-queue)), so the program
+  prepares its next frame while the GPU draws. It waits for the start only while its context has no image on the GPU
+  yet and in guarded mode, so that `-ENODEV`, `-ENOMEM` and the like still reach the program.
+- **A submission never counts as done unless the engine says so.** What fails before the job is queued is published
+  as not submitted (no syncobj changes) and signalled as failed; what fails later signals the fence as failed, and
+  the context's next call hears `-EIO` if it is banned.
 - **Addresses used again.** A binding that is in the way of a submission (another buffer at the address, or the
-  same buffer somewhere else) is dropped, but only while `busy()` says that nothing of the file is running;
-  otherwise the call answers `-EBUSY`. i915 waits instead.
-- The ioctl sleeps until what the submission waits for has signalled: the core has no queue for it.
+  same buffer somewhere else) is dropped only while nothing of the file is queued or running. If jobs are queued,
+  the call first waits for them, as i915 does.
+- What the submission waits for is the queue's to wait for, not the program's.
+- Destroying a context first waits for the file's queued jobs.
 
 **Open:** two threads that submit on one file at once can drop each other's bindings before either job runs
 (the GPU would read the scratch page: no other memory, but wrong). It needs a lock per file that may be held
-while sleeping. `-EBUSY` where i915 waits is another: ANV takes a failed submission as a lost device.
+while sleeping.
 
 ## Engine back end
 
 `execlists.c` runs **one batch at a time**, on the render engine (RCS) or the copy engine (BCS), by execlist
-submission, and **the ioctl waits for it**: the fence has signalled when `EXECBUFFER2` returns. It polls; no
-interrupt is used. A queue, a task or interrupt that completes jobs, and more than one job in flight are
+submission. The [core's queue](gpu-device.md#the-job-queue) calls it from its task, which waits by polling; the fence
+signals when the batch is done. An interrupt for completion and more than one batch given to the GPU at a time are
 **Planned**.
 
 | Step | What happens |
@@ -941,20 +947,19 @@ is the larger part.
 While programs use the GPU, the log has a line about every 5 s for the composer and one for all other programs:
 
 ```
-[igd-render] programs: <n> jobs, mean us: prepare <a>, place <b>, fences <c>, queue <d>, run <e>; longest <f>
+[igd-render] programs: <n> jobs, mean us: prepare <a>, place <b>, waiting <c>, start <d>, run <e>; longest <f>
 ```
 
 | Step | What it is |
 |---|---|
 | prepare | reading the request and its buffers |
 | place | giving the buffers their addresses in the page tables |
-| fences | waiting for the work this one depends on |
-| queue | waiting for the [turn](#sharing-the-gpu) and the locks, and starting the batch |
+| waiting | queued: for the [turn](#sharing-the-gpu), and for the work this one depends on |
+| start | taking the locks and giving the batch to the GPU |
 | run | from the start of the batch until it is seen to be done |
 
-Who gives a turn back wakes everybody in the queue, and each looks whether it is next. They also look once per 1 ms
-tick, because a lost driver wakes nobody. The entries of one page table are flushed from the CPU cache together, not
-one by one. What the two save on the real GPU is not measured.
+The task of the queue is woken by a new job and by every fence that signals. The entries of one page table are
+flushed from the CPU cache together, not one by one. What the queue saves on the real GPU is not measured.
 
 ### Shader cache
 
@@ -992,7 +997,7 @@ One batch runs at a time and cannot be preempted. A program is a user's applicat
 |---|---|
 | GPU buffers it has made | a quarter of the RAM |
 | context images | 8 of the 32 |
-| turns | [the composer](#the-composer) first; else the waiting program that has had the least GPU time; a program that was away gets no credit |
+| turns | [the job queue](gpu-device.md#the-job-queue): [the composer](#the-composer) first; else the program that has had the least GPU time; a program that was away gets no credit |
 | hung batches | 3 within a minute refuse that program's submissions for a minute; no other program is touched |
 
 A program whose batches take almost 2 s makes every other wait that long for each of them.
@@ -1010,18 +1015,19 @@ already ([gpu-compositor.md](gpu-compositor.md#who-may-compose)).
 flowchart TD
     io["EXECBUFFER2 or REG_READ (timestamp)"] --> ask["gpu_file_composer(f)<br/>takes the composer's lock and gives it back"]
     ask --> gate{"root, or normal mode and<br/>(composer or igdaccess programs)?"}
-    gate -- no --> perm["-EPERM; no turn taken, nothing written"]
-    gate -- yes --> turn["place in the queue (turns lock)"]
-    turn --> run["guard lock, then engine lock: run the batch"]
+    gate -- no --> perm["-EPERM; nothing queued, nothing written"]
+    gate -- yes --> queue["the core's job queue"]
+    queue --> again["the queue's task: still the composer?"]
+    again --> run["guard lock, then engine lock: run the batch"]
 ```
 
 | Rule | |
 |---|---|
 | asked | once at the start of each submission and each timestamp read, and used for that call only: a composer that was given up has lost the right at its next call (`-EPERM`) while it keeps `/dev/compose` open |
-| lock order | the composer's lock is taken first and alone: the driver calls the core there with none of its locks held, and never while it holds one. Then turns lock (released before the next), guard lock, engine lock, buffer lock |
+| lock order | the composer's lock is taken first and alone: the driver calls the core there with none of its locks held, and never while it holds one. Then the queue's lock (never held while the driver is called), guard lock, engine lock, buffer lock |
 | guarded mode | root only, the composer included |
-| priority | ahead of every waiting program, whatever GPU time it has had; while one of them waits, at most 4 of its batches in a row (`TURNS_FIRST_RUN`), then one of theirs. The batch that is running is not preempted |
-| queue | 32 places, and one more that only the composer can take |
+| priority | ahead of every ready program, whatever GPU time it has had; while one of them is ready, at most 4 of its batches in a row (`GPU_SCHED_COMPOSER_RUN`), then one of theirs. The batch that is running is not preempted |
+| queue | 64 jobs: every open file's 8 pending submissions fit |
 | limits | the same as for every program: memory, context images, the 2 s batch time, the hang refusal, the watchdog |
 | a passed descriptor | the core refuses every `ioctl` on a file to any process but the one that opened it |
 
@@ -1306,7 +1312,7 @@ For `vkCreateDevice` and a triangle on the PC:
 - A screen to show it: a program reads what it rendered with the CPU. Presenting needs the display side
   ([Caching](#caching): scanout does not snoop).
 
-Later: chip figures from the fuse registers, other device ids, a queue with interrupts, one global GTT allocator,
+Later: chip figures from the fuse registers, other device ids, completion by interrupt, more than one job at a time, one global GTT allocator,
 the `GEM_CLOSE` hook of the core ([Lifetimes](#lifetimes)), and the per-file submit lock
 ([Submission](#submission)).
 
@@ -1316,6 +1322,8 @@ the `GEM_CLOSE` hook of the core ([Lifetimes](#lifetimes)), and the per-file sub
 as the GPU would do it, scratch entries, a buffer that outlives a file which bound it, allocation failures at each step, the range allocator, the calls of
 the driver, contexts, submissions against a mock engine (the order of the fence calls, failures, addresses used
 again), the context image and ring words, and that nothing the GPU could still remember is freed.
+
+`gpu_queue_test` runs the core's job queue ([gpu-device.md](gpu-device.md#the-job-queue)).
 
 `execlists_test` runs the back end against a model of the GPU that reads the descriptor, the image and the ring
 through the global GTT and the batch through the job's page tables: batches on both engines, the ring going

@@ -949,6 +949,15 @@ static bool record_default(struct igd_execlists *e, const struct igd_job *like)
     return e->have_default[d];
 }
 
+/* Without the engine's lock, which a running job holds: a stale answer only means that the job fails later */
+static int el_admit(void *ctx, struct igd_job *job)
+{
+    struct igd_execlists *e = ctx;
+    if (e->stopping || e->state == EL_LOST) return -C3_EIO;
+    const struct el_slot *s = e->state == EL_READY ? find(e, job) : NULL;
+    return !s ? 1 : s->banned ? -C3_EIO : 0;
+}
+
 static int el_submit(void *ctx, const struct igd_job *job, struct gpu_fence *fence)
 {
     struct igd_execlists *e = ctx;
@@ -1045,7 +1054,7 @@ static void report_times(struct igd_execlists *e)
     say(e, "mean release, us", (uint32_t)(e->release_us / e->jobs));
 }
 
-static void el_finish(void *ctx)
+static bool el_finish(void *ctx)
 {
     struct igd_execlists *e = ctx;
     struct el_slot *s = e->running;
@@ -1095,6 +1104,7 @@ static void el_finish(void *ctx)
     e->running_pml4 = 0;
     e->hw.unlock(e->hw.ctx);
     if (fence) gpu_fence_signal(fence, ok);    /* without the lock: this may free buffers, which asks to invalidate */
+    return ok;
 }
 
 static bool el_busy(void *ctx, uint64_t pml4) { return ((struct igd_execlists *)ctx)->running_pml4 == pml4; }
@@ -1425,7 +1435,7 @@ const struct igd_engine *igd_execlists_init(struct igd_execlists *e, const struc
 {
     e->hw = *hw;
     e->mem = mem;
-    e->engine = (struct igd_engine){ .ctx = e, .submit = el_submit, .finish = el_finish, .busy = el_busy,
+    e->engine = (struct igd_engine){ .ctx = e, .admit = el_admit, .submit = el_submit, .finish = el_finish, .busy = el_busy,
                                      .release = el_release, .resets = el_resets,
                                      .timestamp = el_timestamp, .lost = el_lost };
     return &e->engine;

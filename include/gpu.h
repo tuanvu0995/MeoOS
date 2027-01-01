@@ -145,3 +145,38 @@ void gpu_fence_publish(struct gpu_fence *fence, bool submitted);
  * fence can signal and go, or after gpu_fence_new() and before the submission; in both cases after every
  * gpu_fence_waits_for() and gpu_fence_hold(). */
 int  gpu_fence_fd(struct gpu_fence *fence, struct proc *p);
+
+/* ---- the job queue (proc/gpu_queue.c; docs/gpu-device.md, "The job queue") ----
+ * For a driver whose device takes one job at a time from the processor: the ioctl queues the job and returns, and
+ * a task of the core runs it once its fence's dependencies have signalled. Jobs of one file keep their order.
+ * The composer's go first, then the program that has had the least GPU time. A driver whose device queues by
+ * itself (virtio-gpu) does not need it. */
+struct gpu_job_ops {
+    /* Give the job to the device. 0: it has it and finish() follows, from the same task; -errno: it has not, and
+     * the core signals the fence as failed. */
+    int  (*start)(void *ctx, const void *data, struct gpu_fence *fence);
+    /* Wait until the device is done with it or gives it up, and signal the fence. False: given up (a hang). */
+    bool (*finish)(void *ctx);
+    /* Optional, after a job that ran: how long it was queued, being given to the device, and running */
+    void (*done)(void *ctx, const void *data, bool composer, uint64_t queued_us, uint64_t start_us, uint64_t run_us);
+};
+
+#define GPU_JOB_DATA    96          /* bytes of the driver's own in a job; copied, so no pointer into the caller */
+
+struct gpu_job {
+    const struct gpu_job_ops *ops;
+    void *ctx;                      /* for the ops */
+    struct gpu_file *file;
+    uint32_t owner;                 /* the program: its user and application */
+    bool composer;                  /* gpu_file_composer()'s answer, asked again before the job runs */
+    const void *data;
+    uint32_t size;
+};
+
+/* Queue the job that 'fence' stands for, after gpu_fence_hold() and gpu_fence_signals(). The call publishes the
+ * fence and, whatever fails, signals it: the caller is done with it. With 'wait' it returns only once the job has
+ * started, with start()'s answer. 0 or -errno (-EIO: the program hung the device too often). */
+int  gpu_queue_push(struct gpu_fence *fence, const struct gpu_job *job, bool wait);
+/* Is a job of this file queued or running? And wait until none is. */
+bool gpu_queue_busy(const struct gpu_file *f);
+void gpu_queue_drain(const struct gpu_file *f);

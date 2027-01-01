@@ -91,7 +91,7 @@ static uint64_t mem_time_us(void *ctx) { return platform_time_us(); }
 
 static void mem_times(void *ctx, bool composer, const struct igd_submit_times *t)
 {
-    kprintf("[igd-render] %s: %u jobs, mean us: prepare %u, place %u, fences %u, queue %u, run %u; longest %u\n",
+    kprintf("[igd-render] %s: %u jobs, mean us: prepare %u, place %u, waiting %u, start %u, run %u; longest %u\n",
             composer ? "composer" : "programs", (unsigned)t->jobs, (unsigned)(t->prepare_us / t->jobs),
             (unsigned)(t->place_us / t->jobs), (unsigned)(t->deps_us / t->jobs), (unsigned)(t->queue_us / t->jobs),
             (unsigned)(t->run_us / t->jobs), (unsigned)t->longest_us);

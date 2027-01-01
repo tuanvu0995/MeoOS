@@ -14,17 +14,22 @@ struct igd_job {
     uint64_t batch;             /* GPU address of the first command */
     uint32_t owner;             /* the program that asks: its user and application (turns.h) */
     bool composer;              /* the core's word on the file, for this submission (gpu_file_composer()) */
+    bool program;               /* asked for by a program without root (set by admit()) */
 };
 
 #define IGD_ALL_CONTEXTS    UINT32_MAX
 
 struct igd_engine {
     void *ctx;
-    /* 0: the GPU has the job, and finish() must follow, from the same task. -errno: it has not, and the fence is
-     * the caller's to signal. 'job' is gone after the call. */
+    /* In the caller's own process, before the job is queued; NULL: every job is queued. -errno: refused, the
+     * program hears it from EXECBUFFER2. 0: queue it. 1: queue it and wait until it has started, since it may
+     * still fail in a way the program must hear (no image yet). */
+    int (*admit)(void *ctx, struct igd_job *job);
+    /* From the core's queue task (or a test command). 0: the GPU has the job, and finish() must follow, from the
+     * same task. -errno: it has not, and the fence is the caller's to signal. 'job' is gone after the call. */
     int (*submit)(void *ctx, const struct igd_job *job, struct gpu_fence *fence);
-    /* Wait until the GPU is done with the job or gives it up, then signal its fence, once. */
-    void (*finish)(void *ctx);
+    /* Wait until the GPU is done with the job or gives it up, then signal its fence, once. False: given up. */
+    bool (*finish)(void *ctx);
     /* may the GPU still be running anything in this address space? */
     bool (*busy)(void *ctx, uint64_t pml4);
     /* 'context' of 'file' (or IGD_ALL_CONTEXTS) is gone: drop what the engine keeps for it. May sleep. */

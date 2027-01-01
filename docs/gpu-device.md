@@ -119,6 +119,7 @@ The core (`proc/gpu.c`, `proc/gpu_sync.c`, `proc/gpu_resv.c`, `include/gpu.h`) h
 | fences: signalled from an interrupt, waited for with `poll` | what a file needs, at open and close |
 | sync files, buffers held by submissions | buffer free; `bo_page(bo, offset)`: the page and how the CPU caches it |
 | limits and clean-up | asynchronous submission, signalling a core fence |
+| [the job queue](#the-job-queue), for a device that takes one job at a time | giving a job to the device and waiting for it (`struct gpu_job_ops`) |
 
 No virtio resource id, no single queue and no fence that only a host can signal is in the core: a buffer is a
 list of pages that the driver gives out, which a native GPU needs for its own page tables. The virtgpu ioctls
@@ -163,6 +164,50 @@ A submission is at most one request page (4064 bytes of commands), else `-EINVAL
 sends large command data through rings in shared memory, so its direct submissions should be small. `vktest` stays
 below it.
 
+## The job queue
+
+For a device that takes one job at a time from the processor (today: [Intel](intel-render-design.md)). The driver's
+submit ioctl checks, prepares and queues the job with `gpu_queue_push()` and returns; the program goes on while the
+GPU works. virtio-gpu does not use it: its device queues by itself and `EXECBUFFER` already returns at once.
+
+```mermaid
+sequenceDiagram
+    participant P as program
+    participant D as driver ioctl
+    participant Q as proc/gpu_queue.c
+    participant T as task "gpuq"
+    participant G as GPU
+    P->>D: EXECBUFFER2
+    D->>Q: gpu_queue_push(fence, job)
+    Q->>Q: publish the fence: syncobjs name the job
+    D-->>P: returns
+    T->>Q: dependencies signalled? whose turn?
+    T->>G: start()
+    T->>G: finish(): wait
+    G-->>T: done or given up
+    T-->>P: the fence signals
+```
+
+| Rule | |
+|---|---|
+| order | jobs of one open file run in the order they were pushed; a job that waits for a fence holds up its own file only |
+| composer | its jobs go first, at most 4 in a row while another program's is ready (`GPU_SCHED_COMPOSER_RUN`) |
+| programs | else the program (user and application) that has had the least GPU time, then the job that came first; one that was away gets no credit |
+| one job | runs at a time and is not preempted |
+| bounded | 8 pending submissions per file (the core's fences), 64 jobs in all; a dependency that has not signalled 10 s after the push fails the job |
+| rights | decided in the caller's process before the push. The composer's right is asked again before the job runs: a composer that was given up, or a file that is closed, loses what it queued |
+| hangs | 3 given-up jobs of one program within a minute: its pushes (`-EIO`) and queued jobs are refused for a minute |
+| start with `wait` | the push returns `start()`'s error; for a job that can fail in a way the program must hear at once |
+| close, exit, exec | the core waits up to 5 s for the file's jobs, then fails what is still queued and waits for the running one, before `close()` of the driver |
+| lost driver or GPU | no queued job reaches a lost driver; every fence is signalled as failed |
+
+The order is in `proc/gpu_sched.c`, plain bookkeeping without a kernel call; `proc/gpu_queue.c` has the task. Both
+are tested on the host (`tests/host/gpu_queue_test.c`). A driver whose `start()` fails or whose `finish()` returns
+signals exactly once per job.
+
+**Planned:** an interrupt that reports completion (the Intel driver polls), and more than one job given to the
+device at a time.
+
 ## Syncobjs and sync files
 
 For drivers with `GPU_FEATURE_SYNCOBJ` (`struct gpu_driver.features`); a native Intel driver needs them, since
@@ -188,7 +233,7 @@ lower than the last one counts as the last one.
 A driver's submission says between `gpu_fence_new()` and the submit what the work waits for
 (`gpu_fence_waits_for()`, then `gpu_fence_wait_deps()` where the device cannot wait itself) and what it signals
 (`gpu_fence_signals()`, then `gpu_fence_publish()` once the device has the work, or with `false` if it never
-will). Nothing in the tree calls these yet, so they have not run.
+will). The Intel driver calls them and leaves the wait for dependencies to [the job queue](#the-job-queue).
 
 **Descriptors and threads.** The object of a descriptor that is not the one of the running call is looked up
 and referenced in one step under the kernel lock (`gpu_fd_object()`); the descriptor of the call itself is held

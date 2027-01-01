@@ -22,28 +22,9 @@ void kprintf(const char *fmt, ...) { }
 static jmp_buf left_task;
 static unsigned naps, leave_after;
 static bool driver_lost;                         /* the module faulted (proc/gpu.c) */
-static unsigned waits, lose_after;               /* looks at the queue, and the one at which another task faults */
 void task_sleep(uint32_t ms)
 {
     if (ms == IGD_LOST_CHECK_MS && ++naps >= leave_after) longjmp(left_task, 1);
-}
-static unsigned posts;                           /* wake-ups of who waits for the turn */
-static void (*while_waiting)(void);              /* what another task does meanwhile, once */
-void sem_init(sem_t *s, int count) { s->count = count; }
-void sem_post(sem_t *s) { s->count++; posts++; }
-bool sem_wait_timeout(sem_t *s, uint32_t ms)
-{
-    CHECK(ms == 1);                              /* a lost driver wakes nobody: the limit stays short */
-    waits++;
-    if (lose_after && waits >= lose_after) driver_lost = true;
-    if (while_waiting) {
-        void (*fn)(void) = while_waiting;
-        while_waiting = NULL;
-        fn();
-    }
-    if (!s->count) return false;
-    s->count--;
-    return true;
 }
 static void (*lost_fn)(void *);
 static unsigned lost_tasks, sync_tasks;
@@ -120,12 +101,13 @@ static int r_submit(void *ctx, const struct igd_job *j, struct gpu_fence *f)
     if (!submit_error) e.state = EL_READY;
     return submit_error;
 }
-static void r_finish(void *ctx) { CHECK(igd_guard_writes_held() == !igd_render_guard_is_normal()); note("finish "); }
+static bool r_finish(void *ctx) { CHECK(igd_guard_writes_held() == !igd_render_guard_is_normal()); note("finish "); return e.last_ok; }
 static bool r_busy(void *ctx, uint64_t pml4) { return false; }
 static void r_release(void *ctx, const void *file, uint32_t context) { CHECK(igd_guard_writes_held() == !igd_render_guard_is_normal()); note("drop "); if (igd_render_guard_is_normal()) e.state = EL_IDLE; }
 static uint32_t r_resets(void *ctx, const void *file, uint32_t context) { return 0; }
 static int r_timestamp(void *ctx, bool composer, uint64_t *value) { *value = 77; return 0; }
-static const struct igd_engine real = { NULL, r_submit, r_finish, r_busy, r_release, r_resets, r_timestamp, NULL };
+static const struct igd_engine real = { .submit = r_submit, .finish = r_finish, .busy = r_busy, .release = r_release,
+                                        .resets = r_resets, .timestamp = r_timestamp };
 void igd_execlists_stop(struct igd_execlists *x) { CHECK(igd_guard_writes_held()); x->state = EL_IDLE; note("stop "); }
 void igd_execlists_forget(struct igd_execlists *x, const void *file, uint32_t context) { note("forget "); }
 bool igd_execlists_at_rest(const struct igd_execlists *x) { return !lost && x->state != EL_READY; }
@@ -144,8 +126,13 @@ bool igd_execlists_lost(const struct igd_execlists *e) { return lost; }
 
 #define DID(s) (!strcmp(done, s))
 
-static const struct igd_engine *turn_holder;
-static void holder_finishes(void) { turn_holder->finish(turn_holder->ctx); }
+/* As the driver does it: asked in the caller's process, then given to the GPU by the core's task */
+static int go(const struct igd_engine *g, const struct igd_job *job)
+{
+    struct igd_job j = *job;
+    int r = g->admit(g->ctx, &j);
+    return r < 0 ? r : g->submit(g->ctx, &j, NULL);
+}
 
 int main(void)
 {
@@ -165,7 +152,7 @@ int main(void)
     CHECK(igd_render_guard_normal(true) == 0 && igd_render_guard_is_normal() && e.give_back);
     CHECK(DID("hold release "));                    /* what was pending went to the stick first */
     done[0] = 0;
-    CHECK(g->submit(g->ctx, &job, NULL) == 0 && DID("flush submit ") && !igd_guard_writes_held() && igd_guard_armed());
+    CHECK(go(g, &job) == 0 && DID("flush submit ") && !igd_guard_writes_held() && igd_guard_armed());
     g->finish(g->ctx);
     CHECK(DID("flush submit finish ") && !igd_guard_armed() && igd_guard_kexec_refused());
     done[0] = 0;
@@ -176,10 +163,10 @@ int main(void)
     CHECK(DID("drop ") && !igd_guard_armed());
     e.state = EL_IDLE, done[0] = 0;
     root = false;
-    CHECK(g->submit(g->ctx, &job, NULL) == -C3_EPERM && DID(""));
+    CHECK(go(g, &job) == -C3_EPERM && DID(""));
     root = true;
     driver_lost = true;                             /* nothing goes to a GPU whose driver faulted */
-    CHECK(g->submit(g->ctx, &job, NULL) == -C3_EIO && DID(""));
+    CHECK(go(g, &job) == -C3_EIO && DID(""));
     driver_lost = false;
     CHECK(igd_render_guard_normal(false) == 0 && !e.give_back);
     done[0] = 0;
@@ -189,7 +176,7 @@ int main(void)
         CHECK(igd_render_guard_normal(!to) == 0);
         e.state = EL_IDLE, done[0] = 0;
         switch_to = to;
-        CHECK(g->submit(g->ctx, &job, NULL) == 0);
+        CHECK(go(g, &job) == 0);
         CHECK(igd_render_guard_is_normal() == to && igd_guard_writes_held() == !to);
         g->finish(g->ctx);
         CHECK(!igd_guard_writes_held() && !igd_guard_armed());
@@ -197,10 +184,10 @@ int main(void)
     SECTION("every way out lets the writes to the stick go");
     e.state = EL_IDLE;
     flush_fails = true, done[0] = 0;
-    CHECK(g->submit(g->ctx, &job, NULL) == -C3_EIO && !igd_guard_writes_held() && !igd_guard_armed());
+    CHECK(go(g, &job) == -C3_EIO && !igd_guard_writes_held() && !igd_guard_armed());
     CHECK(igd_render_guard_normal(true) == -C3_EIO && !igd_render_guard_is_normal());
     flush_fails = false, submit_error = -C3_ENOMEM;
-    CHECK(g->submit(g->ctx, &job, NULL) == -C3_ENOMEM && !igd_guard_writes_held() && !igd_guard_armed());
+    CHECK(go(g, &job) == -C3_ENOMEM && !igd_guard_writes_held() && !igd_guard_armed());
     submit_error = 0, done[0] = 0;
 
     SECTION("normal from the start: no flush, no hold; the clock is asked in normal mode only, by root");
@@ -214,11 +201,11 @@ int main(void)
     root = false;
     CHECK(g->timestamp(g->ctx, false, &t) == -C3_EPERM);
     root = true;
-    CHECK(g->submit(g->ctx, &job, NULL) == 0 && !igd_guard_writes_held());
+    CHECK(go(g, &job) == 0 && !igd_guard_writes_held());
     CHECK(DID("flush submit "));                    /* once before the engines are taken, nothing held */
     g->finish(g->ctx);
     done[0] = 0;
-    CHECK(g->submit(g->ctx, &job, NULL) == 0 && DID("submit "));
+    CHECK(go(g, &job) == 0 && DID("submit "));
     g->finish(g->ctx);
     CHECK(igd_render_guard_normal(false) == 0 || e.state == EL_READY);
     e.state = EL_IDLE;
@@ -233,31 +220,27 @@ int main(void)
     root = false, done[0] = 0;
     uint64_t now = 0;
     struct igd_job theirs = { .owner = 42 };
-    CHECK(g->submit(g->ctx, &theirs, NULL) == -C3_EPERM && DID(""));
+    CHECK(go(g, &theirs) == -C3_EPERM && DID(""));
     igd_render_guard_programs(true);
     CHECK(g->timestamp(g->ctx, false, &now) == 0);
-    CHECK(g->submit(g->ctx, &theirs, NULL) == 0);
+    CHECK(go(g, &theirs) == 0);
     g->finish(g->ctx);
 
-    SECTION("a program that keeps hanging is refused; another goes on");
-    for (int i = 0; i < 3; i++) {
-        CHECK(g->submit(g->ctx, &theirs, NULL) == 0);
-        e.last_ok = false;
-        g->finish(g->ctx);
-        e.last_ok = true;
-    }
-    CHECK(g->submit(g->ctx, &theirs, NULL) == -C3_EIO);
-    struct igd_job other = { .owner = 43 };
-    CHECK(g->submit(g->ctx, &other, NULL) == 0);
-    g->finish(g->ctx);
-    clock_us += 61000000ull;
-    CHECK(g->submit(g->ctx, &theirs, NULL) == 0);
-    g->finish(g->ctx);
+    SECTION("who asked is told at admit(), and travels with the job: the core's task runs it");
+    struct igd_job queued = { .owner = 42 };
+    CHECK(g->admit(g->ctx, &queued) == 0 && queued.program);
+    root = true;                                    /* the queue's task is the kernel's own */
+    e.state = EL_IDLE;
+    CHECK(igd_render_guard_normal(false) == 0);
+    CHECK(g->submit(g->ctx, &queued, NULL) == -C3_EPERM);      /* guarded since it was queued */
+    CHECK(g->admit(g->ctx, &queued) == 1 && !queued.program);  /* guarded mode: waited for, one at a time */
+    CHECK(igd_render_guard_normal(true) == 0);
+    root = false;
 
     SECTION("guarded mode stays for root");
     e.state = EL_IDLE;
     CHECK(igd_render_guard_normal(false) == 0);
-    CHECK(g->submit(g->ctx, &theirs, NULL) == -C3_EPERM);
+    CHECK(go(g, &theirs) == -C3_EPERM);
     igd_render_guard_programs(false);
     root = true;
     e.state = EL_IDLE;
@@ -267,35 +250,27 @@ int main(void)
     SECTION("the composer submits without root, in normal mode only, and only for the submission that says so");
     struct igd_job composed = { .owner = 9, .composer = true }, plain = { .owner = 9 };
     root = false, done[0] = 0;
-    CHECK(g->submit(g->ctx, &composed, NULL) == -C3_EPERM && DID(""));         /* guarded mode */
+    CHECK(go(g, &composed) == -C3_EPERM && DID(""));         /* guarded mode */
     root = true;
     CHECK(igd_render_guard_normal(true) == 0);
     root = false, done[0] = 0;
     uint64_t ts = 0;
     CHECK(g->timestamp(g->ctx, true, &ts) == 0 && ts == 77);
     CHECK(g->timestamp(g->ctx, false, &ts) == -C3_EPERM);
-    CHECK(g->submit(g->ctx, &composed, NULL) == 0);
+    CHECK(go(g, &composed) == 0);
     g->finish(g->ctx);
     done[0] = 0;
-    CHECK(g->submit(g->ctx, &plain, NULL) == -C3_EPERM && DID(""));            /* the role gone, or never had */
+    CHECK(go(g, &plain) == -C3_EPERM && DID(""));            /* the role gone, or never had */
     CHECK(!igd_render_guard_has_programs());
     root = true;
-    CHECK(g->submit(g->ctx, &plain, NULL) == 0);                               /* root needs no role */
+    CHECK(go(g, &plain) == 0);                               /* root needs no role */
     g->finish(g->ctx);
     root = false;
 
-    SECTION("a lost GPU, a hanging composer: the flag changes nothing about the limits");
+    SECTION("a lost GPU: the composer's is refused like any");
     submit_error = -C3_EIO;                                                    /* as execlists.c does when lost */
-    CHECK(g->submit(g->ctx, &composed, NULL) == -C3_EIO);
+    CHECK(go(g, &composed) == -C3_EIO);
     submit_error = 0;
-    for (int i = 0; i < 3; i++) {
-        CHECK(g->submit(g->ctx, &composed, NULL) == 0);
-        e.last_ok = false;
-        g->finish(g->ctx);
-        e.last_ok = true;
-    }
-    CHECK(g->submit(g->ctx, &composed, NULL) == -C3_EIO);
-    clock_us += 61000000ull;
     root = true;
     e.state = EL_IDLE;
     CHECK(igd_render_guard_normal(false) == 0);
@@ -304,11 +279,11 @@ int main(void)
 
     SECTION("only root submits, and nothing is held for anybody else");
     root = false;
-    CHECK(g->submit(g->ctx, &job, NULL) == -C3_EPERM && DID("") && !igd_guard_kexec_refused());
+    CHECK(go(g, &job) == -C3_EPERM && DID("") && !igd_guard_kexec_refused());
     root = true;
 
     SECTION("a submission is held from submit to finish");
-    CHECK(g->submit(g->ctx, &job, NULL) == 0 && DID("hold submit "));
+    CHECK(go(g, &job) == 0 && DID("hold submit "));
     CHECK(igd_guard_writes_held());
     g->finish(g->ctx);
     CHECK(DID("hold submit finish release "));
@@ -324,7 +299,7 @@ int main(void)
     for (int latched = 0; latched < 2; latched++) {     /* in a process of its own: the loss stays until a restart */
         pid_t child = fork();
         if (!child) {
-            if (g->submit(g->ctx, &job, NULL)) _exit(2);
+            if (go(g, &job)) _exit(2);
             driver_lost = true;
             if (latched) igd_guard_gpu_lost();
             else igd_guard_gpu_unsafe(true);            /* what a driver can take back: here the kexec is allowed */
@@ -336,25 +311,9 @@ int main(void)
         CHECK(child > 0 && waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == latched);
     }
 
-    SECTION("who waits for the turn of a task that faulted in the driver does not wait for ever");
-    CHECK(g->submit(g->ctx, &job, NULL) == 0);      /* it has the turn and gives it back only below */
-    done[0] = 0, waits = 0, lose_after = 3;
-    CHECK(g->submit(g->ctx, &job, NULL) == -C3_EIO && waits == 3 && DID(""));
-    driver_lost = false, lose_after = 0;
-    e.state = EL_IDLE;
-    g->finish(g->ctx);
-
-    SECTION("who gives the turn back wakes who waits for it");
-    CHECK(g->submit(g->ctx, &job, NULL) == 0);
-    waits = 0, posts = 0, turn_holder = g, while_waiting = holder_finishes;
-    CHECK(g->submit(g->ctx, &job, NULL) == 0 && waits == 1 && posts == 1);
-    e.state = EL_IDLE;
-    g->finish(g->ctx);
-    CHECK(posts == 1);                              /* nobody waits any more */
-
     SECTION("a refused submission lets go at once");
     done[0] = 0, submit_error = -C3_ENODEV;
-    CHECK(g->submit(g->ctx, &job, NULL) == -C3_ENODEV && DID("hold submit release "));
+    CHECK(go(g, &job) == -C3_ENODEV && DID("hold submit release "));
     CHECK(!igd_guard_kexec_refused());
     submit_error = 0;
 
@@ -385,12 +344,12 @@ int main(void)
     g->release(g->ctx, &e, IGD_ALL_CONTEXTS);
     CHECK(DID("hold drop stop release "));
     cached = own = true;
-    CHECK(g->submit(g->ctx, &job, NULL) == 0);      /* taken over again, for what follows */
+    CHECK(go(g, &job) == 0);      /* taken over again, for what follows */
     g->finish(g->ctx);
 
     SECTION("a filesystem that cannot be flushed: the GPU is left alone");
     flush_fails = true, done[0] = 0;                /* with the engines taken over */
-    CHECK(g->submit(g->ctx, &job, NULL) == -C3_EIO);
+    CHECK(go(g, &job) == -C3_EIO);
     g->release(g->ctx, &e, IGD_ALL_CONTEXTS);
     igd_render_guard_invalidate(NULL, 0);
     CHECK(DID("forget "));                          /* the closed file is forgotten all the same */
@@ -418,13 +377,13 @@ int main(void)
     igd_render_guard_stoppable(true);
     e.state = EL_IDLE, done[0] = 0;
     CHECK(igd_render_guard_normal(true) == 0);
-    CHECK(g->submit(g->ctx, &job, NULL) == 0 && !igd_guard_kexec_refused());
+    CHECK(go(g, &job) == 0 && !igd_guard_kexec_refused());
     g->finish(g->ctx);
     CHECK(e.state == EL_READY && !igd_guard_kexec_refused());
     done[0] = 0;
 
     SECTION("an engine that cannot be reset: kexec stays refused, the machine restarts");
-    CHECK(g->submit(g->ctx, &job, NULL) == 0);
+    CHECK(go(g, &job) == 0);
     lost = true;
     g->finish(g->ctx);
     CHECK(igd_guard_kexec_refused() && !igd_guard_writes_held());
@@ -435,7 +394,7 @@ int main(void)
     SECTION("a lost GPU: no more work, by the guard itself");
     done[0] = 0, watches = 0;
     uint64_t when = 0;
-    CHECK(g->submit(g->ctx, &job, NULL) == -C3_EIO && DID("") && !igd_guard_armed());
+    CHECK(go(g, &job) == -C3_EIO && DID("") && !igd_guard_armed());
     CHECK(g->timestamp(g->ctx, false, &when) == -C3_EIO);
     e.state = EL_READY;                             /* refused whatever the back end says */
     g->release(g->ctx, &e, IGD_ALL_CONTEXTS);
