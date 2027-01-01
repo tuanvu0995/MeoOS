@@ -4,9 +4,13 @@
 //!
 //! What fits is decided here, from /proc/hardware and the downloaded list: nothing about the hardware is sent. The
 //! kernel checks a driver file again by itself before it keeps it (signature, processor, interface, version).
+//!
+//! The GPU desktop has a row of its own: its driver is in the system, what is missing is a package (meo-vulkan).
+//! /proc/gpudesktop says where it stands (docs/gpu-compositor.md, "At boot"), and only the MeoOS repository's package
+//! list (repo.list, beside drivers.list) can offer it.
 
 use crate::reader::{self, unhex, Against};
-use crate::{admin, hex, z};
+use crate::{admin, hex, pkg, z};
 use crate::repo::{self, Package};
 use alloc::format;
 use alloc::string::String;
@@ -29,6 +33,8 @@ const LIST_MAX: usize = 256 * 1024;
 /// The serial of the newest list seen. The list is public and expires, and the kernel refuses older drivers: this
 /// only keeps a server from going back to an old list. An added repository has "drivers.<its id>".
 const SERIAL: &str = "drivers.serial";
+/// The same for the MeoOS repository's package list, as far as this page reads it.
+const PACKAGES_SERIAL: &str = "drivers.packages";
 
 extern "C" {
     static driver_repo_url: [c_char; 0];
@@ -98,6 +104,16 @@ pub enum Row {
     /// Installed or removed since the system started.
     Restart { name: String, title: String, removed: bool },
     Failed { name: String, title: String, why: String },
+    /// The graphics driver is there and the package of the GPU desktop can be installed.
+    Graphics { id: String, kind: String, package: Package },
+    /// That package is installed and being tried.
+    Starting { id: String, kind: String },
+}
+
+/// Is `name` of a Restart or Failed row a package (the GPU desktop's) and not a driver? A driver's name can't hold a
+/// hyphen.
+pub fn is_package(name: &str) -> bool {
+    name.contains('-')
 }
 
 fn device(line: &str) -> Option<(String, Device)> {
@@ -273,10 +289,11 @@ pub fn rows() -> Result<Vec<Row>, String> {
     let hardware = fs::read_to_string("/proc/hardware").map_err(|_| String::from("cannot read the list of devices"))?;
     let devices: Vec<(String, Device)> = hardware.lines().filter_map(device).collect();
     let missing = missing(&hardware);
+    let graphics = graphics(&hardware);
     let mut shown: Vec<&Module> = modules.iter()
         .filter(|m| ["installed", "removed", "failed", "unused"].contains(&m.state.as_str()))
         .collect();
-    let mut out = Vec::new();
+    let mut out: Vec<Row> = graphics.into_iter().collect();
     if missing.is_empty() && shown.is_empty() {
         return Ok(out); // nothing to ask a server about
     }
@@ -318,6 +335,109 @@ pub fn rows() -> Result<Vec<Row>, String> {
     Ok(out)
 }
 
+/// What /proc/gpudesktop says: the phase, and the package with the versions accepted (`min`, and below `end`).
+struct Desktop {
+    phase: String,
+    package: String,
+    min: u32,
+    end: u32,
+    why: String,
+}
+
+impl Desktop {
+    /// Is an accepted version of the package installed? The service looks only every few seconds.
+    fn installed(&self) -> bool {
+        pkg::info(&self.package).is_some_and(|i| i.vcode >= self.min && i.vcode < self.end)
+    }
+}
+
+fn desktop() -> Option<Desktop> {
+    let text = fs::read_to_string("/proc/gpudesktop").ok()?;
+    let mut d = Desktop { phase: String::new(), package: String::new(), min: 0, end: 0, why: String::new() };
+    for line in text.lines() {
+        match line.split_once(' ') {
+            Some(("phase", phase)) => d.phase = String::from(phase),
+            Some(("needs", needs)) => {
+                let mut w = needs.split(' ');
+                d.package = String::from(w.next()?);
+                d.min = w.next()?.parse().ok()?;
+                d.end = w.next()?.parse().ok()?;
+            }
+            Some(("why", why)) => d.why = String::from(why),
+            _ => {}
+        }
+    }
+    (!d.package.is_empty()).then_some(d)
+}
+
+/// The graphics card the row is about: its id (as for the other rows; "" if none is found) and what it is called.
+fn graphics_card(hardware: &str) -> (String, String) {
+    let id = hardware.lines()
+        .find_map(|line| {
+            let w: Vec<&str> = line.split(' ').collect();
+            let [bus, _place, ids, class, driver, _] = w[..] else { return None };
+            (class.starts_with("03.") && driver != "-").then(|| format!("{bus} {ids}"))
+        })
+        .unwrap_or_default();
+    let kind = if id.starts_with("pci 8086:") { "Intel graphics" } else { "Graphics card" };
+    (id, String::from(kind))
+}
+
+/// The package of the GPU desktop in the MeoOS repository, in a version this system accepts. None: the list is good and
+/// has none, or the build has no repository.
+fn offer(d: &Desktop) -> Result<Option<Package>, String> {
+    let Ok(url) = address() else { return Ok(None) };
+    let seen = settings::get_string(PACKAGES_SERIAL).and_then(|s| s.parse().ok()).unwrap_or(0);
+    let list = repo::official(url, unsafe { driver_repo_key }, seen)?;
+    if list.expired() {
+        return Err(String::from("the repository's list has expired"));
+    }
+    if list.serial > seen {
+        let _ = settings::set_string(PACKAGES_SERIAL, &format!("{}", list.serial));
+    }
+    Ok(list.packages().iter()
+        .find(|p| p.id == d.package && p.vcode >= d.min && p.vcode < d.end && p.abi > 0)
+        .cloned())
+}
+
+/// The row of the GPU desktop, if it has one.
+fn graphics(hardware: &str) -> Option<Row> {
+    let d = desktop()?;
+    let (id, kind) = graphics_card(hardware);
+    let name = d.package.clone();
+    match d.phase.as_str() {
+        "package" if d.installed() => Some(Row::Starting { id, kind }),
+        "package" => match offer(&d) {
+            Ok(package) => package.map(|package| Row::Graphics { id, kind, package }),
+            Err(why) => Some(Row::Unknown { id, kind, why }),
+        },
+        "starting" => Some(Row::Starting { id, kind }),
+        "blocked" => Some(Row::Failed { name, title: kind, why: d.why }),
+        "lost" => Some(Row::Restart { name, title: kind, removed: false }),
+        _ => None,
+    }
+}
+
+/// Is the package of the GPU desktop still being tried? No server is asked: for a window that waits.
+pub fn graphics_starting() -> bool {
+    desktop().is_some_and(|d| d.phase == "starting" || (d.phase == "package" && d.installed()))
+}
+
+/// Download the package of the GPU desktop and install it. It is used at once, without a restart.
+fn install_graphics(d: &Desktop, progress: &mut dyn FnMut(u64, u64) -> bool) -> Result<(), String> {
+    if d.phase != "package" {
+        return Err(String::from("not offered for this computer"));
+    }
+    let package = offer(d)?.ok_or_else(|| String::from("not offered for this computer"))?;
+    let from = address()?;
+    let path = repo::bring(from, &package, &format!("{}.c3pkg", d.package), progress)?;
+    let done = repo::checked(&path, &package).and_then(|()| pkg::install(&path));
+    if !from.starts_with('/') {
+        let _ = fs::remove(&path);
+    }
+    done
+}
+
 /// The kernel's answer: 0, or its reason.
 fn result(r: c_int, why: &[u8]) -> Result<(), String> {
     if r == 0 {
@@ -329,8 +449,11 @@ fn result(r: c_int, why: &[u8]) -> Result<(), String> {
 }
 
 /// Download the driver `name` of the repository `source` ("" for MeoOS's) that fits a device of this machine and
-/// install it. It is used after a restart.
+/// install it. It is used after a restart. The name of the GPU desktop's package installs that instead.
 pub fn install(name: &str, source: &str, progress: &mut dyn FnMut(u64, u64) -> bool) -> Result<(), String> {
+    if let Some(d) = desktop().filter(|d| d.package == name) {
+        return if source.is_empty() { install_graphics(&d, progress) } else { Err(String::from("not offered for this computer")) };
+    }
     let driver = rows()?.into_iter()
         .find_map(|r| match r {
             Row::Available { driver, .. } if driver.name == name && driver.source.id == source => Some(driver),
@@ -358,6 +481,18 @@ pub fn install(name: &str, source: &str, progress: &mut dyn FnMut(u64, u64) -> b
 }
 
 pub fn remove(name: &str) -> Result<(), String> {
+    if desktop().is_some_and(|d| d.package == name) {
+        pkg::remove(name, 0)?;
+        // The service looks every few seconds. Wait for it to have seen that the package is gone (it then removes the
+        // crash mark): the next look at the rows offers it again, and an install right after is a new try.
+        for _ in 0..40 {
+            if desktop().is_none_or(|d| d.phase != "blocked") {
+                break;
+            }
+            meokit::sys::sleep_ms(200);
+        }
+        return Ok(());
+    }
     admin::require_unless_root("driver-remove", name)?;
     let mut why = [0u8; 128];
     let r = unsafe {

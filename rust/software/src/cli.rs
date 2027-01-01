@@ -68,6 +68,10 @@ fn driver_row(row: &drivers::Row) -> String {
             format!("restart\t{name}\t{}\t{}", field(title), if *removed { "removed" } else { "installed" })
         }
         Failed { name, title, why } => format!("failed\t{name}\t{}\t{}", field(title), field(why)),
+        Graphics { id, kind, package: p } => {
+            format!("graphics\t{}\t{}\t{}\t{id}\t{kind}", p.id, field(&p.version), p.size)
+        }
+        Starting { id, kind } => format!("starting\t{id}\t{kind}"),
     }
 }
 
@@ -143,11 +147,19 @@ fn run(words: &[&str]) -> Result<i32, String> {
         }
         ["driver", "install", name] | ["driver", "install", name, _] => {
             drivers::install(name, words.get(3).unwrap_or(&""), &mut percent("downloading"))?;
-            say(&format!("installed {name}: it starts after a restart"));
+            if drivers::is_package(name) {
+                say(&format!("installed {name}: the desktop changes over by itself"));
+            } else {
+                say(&format!("installed {name}: it starts after a restart"));
+            }
         }
         ["driver", "remove", name] => {
             drivers::remove(name)?;
-            say(&format!("removed {name}: it stops after a restart"));
+            if drivers::is_package(name) {
+                say(&format!("removed {name}"));
+            } else {
+                say(&format!("removed {name}: it stops after a restart"));
+            }
         }
         _ => {
             say("usage: pkg refresh | search [<text>] | install <id> [<repository>] | repo [list | add <address> | \

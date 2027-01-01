@@ -106,6 +106,30 @@ The script first runs `screenflip test` and `vkcompute`; if one fails, the compo
 overrides, `--no-composer` leaves it out). It starts the composer with a time limit (`composer for 50`), ends every
 program it started, and leaves the CPU desktop on the screen.
 
+## Installing the graphics package
+
+A check of the one-button install ([missing-drivers.md](missing-drivers.md#the-graphics-package)). **Not run yet.** It
+needs its owner at the machine, their go-ahead for that exact file and the safety audit of it first. The image is an
+install build with `IGD=1 IGD_RENDER=1 MODULES=1 DRIVER_REPO=/data/drivers`, tried from RAM with `kexec` before anything
+is installed, the old slot kept.
+
+1. Note `uname -r`, `cat /proc/gpudesktop` and `pkg list`. If `meo-vulkan` is installed, remove it with the packages
+   that need it: the CPU desktop within 5 s, `phase package`.
+2. Copy the repository folder to `/data/drivers` with the modes of
+   [missing-drivers.md](missing-drivers.md#the-graphics-package).
+3. Software, Drivers, as the ordinary administrator: "Intel graphics", "Driver available". Install, then Esc: nothing is
+   installed.
+4. Install with the password: "Starting", then no row within 75 s, a whole picture throughout, `phase on`, and
+   `composer status` says composing with 0 failures.
+5. Use the desktop for 5 minutes: move windows, play a video, lock and unlock.
+6. Restart: `phase on` without a click, and no mark on the disk.
+7. The way back without a hang: turn the setting off, write a mark without a second line, turn it on, restart: "Did not
+   start". Remove, Install: `phase on`.
+
+Save `dmesg` and `/var/log/composer.log` after steps 4, 6 and 7. Stop at the first torn, black or frozen picture: hold
+the power button (the next start is on the CPU because of the mark), save the logs and report. Passed when steps 2 to 7
+hold and the log has no `[igd]` fault line.
+
 ## The GT clock
 
 `igdclock` reads only ([intel-render-design.md](intel-render-design.md#the-gt-clock)), so it may be run at any

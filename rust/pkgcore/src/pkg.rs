@@ -214,6 +214,16 @@ pub fn start_install(path: &str) -> Result<(), String> {
     run(path, BACKGROUND)
 }
 
+/// Verify and install the package file at `path` and wait for the end: for a caller that is in a thread of its own.
+/// Who is not root is asked for an administrator's approval of this very file first.
+#[cfg(feature = "net")]
+pub(crate) fn install(path: &str) -> Result<(), String> {
+    if let Some(target) = local_target(path) {
+        admin::require_unless_root("pkg-install", &target)?;
+    }
+    run(path, 0)
+}
+
 /// The background job: the one check or installation a large package takes long for.
 pub enum Job {
     None,
