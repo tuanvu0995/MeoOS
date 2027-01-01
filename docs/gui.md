@@ -453,6 +453,13 @@ toolkit's widget; the display server decides where they may be.
   neither a question over another (`win_set_over`) nor trusted. Password and permission dialogs never have tabs,
   and the system's part of a bar never holds anything from the app.
 
+**Pinned tabs.** A `Tab` with `pinned` set is narrow (a pitch of 33 columns), shows its picture alone (without
+one, the start of its title) and has no close button and no speaker. The pinned tabs are those at the start of the
+list, and the app keeps them there (the flag on a tab after an unpinned one is not looked at); a drag and its line
+keep to the tab's own group. Where pinned tabs would leave no room for the others, only some are shown, the active
+one among them, and the arrow lists all. Off, the default, nothing changes. `Ui::title_tabs` takes the same `Tab`,
+so an app of the toolkit can pin too; Lara, which draws with the widget itself, does.
+
 ### The toolkit's widget
 
 `rust/meokit/src/titletabs.rs` has the sizes, the hit testing, moving, closing and the drawing, needs only `core`
