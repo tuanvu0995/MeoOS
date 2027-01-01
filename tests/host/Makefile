@@ -293,6 +293,11 @@ $(OUT)/igd_test: igd_test.c test.h $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/i
 	    $(ROOT)/drivers/intel/igd_gen12.c $(ROOT)/drivers/intel/ggtt.c \
 	    $(ROOT)/drivers/display_core.c -o $@
 
+# The kernel's formatter
+$(OUT)/printf_test: printf_test.c test.h $(ROOT)/lib/printf.c
+	@mkdir -p $(OUT)
+	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/arch/x86_64 printf_test.c $(ROOT)/lib/printf.c -o $@
+
 # The same display core with the Gen8 table instead, as the intel_gen8 module links it, against a Broadwell mock
 $(OUT)/igd8_test: igd8_test.c test.h $(ROOT)/drivers/intel/igd.c $(ROOT)/drivers/intel/igd_gen8.c $(ROOT)/drivers/intel/ggtt.c \
                   $(ROOT)/drivers/display_core.c $(wildcard $(ROOT)/drivers/intel/*.h) $(ROOT)/include/display.h
@@ -458,7 +463,7 @@ $(OUT)/diskmount_test: diskmount_test.c test.h $(wildcard diskstub/*.h) $(ROOT)/
 	cp $(ROOT)/include/vfs.h $(OUT)/mountinc/vfs.h
 	$(HOSTCC) -Idiskstub -I$(OUT)/mountinc -Ishim/arch -I. $(HOSTCFLAGS) -DCONFIG_SENFS diskmount_test.c -o $@
 
-TESTS := dmar_test volname_test diskscan_test diskguard_test gpt_test rootdisk_test render_test ramrange_test bootpath_test gopmode_test cmos_time_test page_test splash_test display_test igd_test glue_test glue_test_full glue_test_nohook dump_test notify_test restrict_test devmark_test fullscreen_test rowspan_test pointer_accel_test helper_test keyapp_rules_test privacy_test fsd_create_test fsync_dir_test usb_stall_test senfs_times_test utimens_test realpath_test sshd_keys_test firewall_test hwp_test usb_retry_test usb_ring_test hdmi_audio_test execlists_test render_guard_test render_guard_test_restart espfs_test fatread_test installwrite_test installkeep_test diskreport_test diskseen_test diskmount_test bt_crypto_test bt_test usb_bt_test wifi_test mt7601u_test cdc_ecm_test frameshown_test screencopy_test gpuwin_test turns_test gpu_queue_test compose_gate_test compose_gate_root_test test_handoff fifo_test gpu_desktop_test kmod_test driver_match_test driver_missing_test fsd_wb_test writeback_test pstate_test cstate_test cpupolicy_test igd8_test igd_gen_test dump8_test bwfm_test
+TESTS := dmar_test volname_test diskscan_test diskguard_test gpt_test rootdisk_test render_test ramrange_test bootpath_test gopmode_test cmos_time_test page_test splash_test display_test igd_test glue_test glue_test_full glue_test_nohook dump_test notify_test restrict_test devmark_test fullscreen_test rowspan_test pointer_accel_test helper_test keyapp_rules_test privacy_test fsd_create_test fsync_dir_test usb_stall_test senfs_times_test utimens_test realpath_test sshd_keys_test firewall_test hwp_test usb_retry_test usb_ring_test hdmi_audio_test execlists_test render_guard_test render_guard_test_restart espfs_test fatread_test installwrite_test installkeep_test diskreport_test diskseen_test diskmount_test bt_crypto_test bt_test usb_bt_test wifi_test mt7601u_test cdc_ecm_test frameshown_test screencopy_test gpuwin_test turns_test gpu_queue_test compose_gate_test compose_gate_root_test test_handoff fifo_test gpu_desktop_test kmod_test driver_match_test driver_missing_test fsd_wb_test writeback_test pstate_test cstate_test cpupolicy_test printf_test igd8_test igd_gen_test dump8_test bwfm_test
 run: $(TESTS:%=$(OUT)/%) check-dump
 	for t in $(TESTS); do $(OUT)/$$t || exit 1; done
 
