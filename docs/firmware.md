@@ -27,6 +27,9 @@ pkg firmware remove brcm/x.bin                  # root
 A driver can be added from a file the same way (Add file at the top of the tab, a `.kmod`), so a machine without a
 network can get its network driver: [missing-drivers.md](missing-drivers.md#installing-from-a-file).
 
+A wrong file that a driver has already read is replaced with **Add file** at the top of the tab, picking a file with
+exactly the wanted name; it asks for the password again.
+
 ## How it works
 
 ```mermaid
@@ -84,7 +87,7 @@ The kernel hands firmware to hardware that can usually reach all of memory, and 
 
 - Only an administrator installs a file. The consent names the file and its SHA-256, is good once, and is checked
   against the kernel's own copy, so the file cannot be swapped after the question.
-- Without root, only a name that a driver asked for in this start is accepted.
+- Without root, only a name that a driver asked for in this start is accepted, and no more bytes than it takes.
 - The dialog shows the file's name, the device, and "Not checked by MeoOS".
 - The kernel writes the file as root (the caller may not write there), and `firmware_load` refuses a file that is not
   root's or that others may write.

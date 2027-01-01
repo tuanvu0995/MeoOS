@@ -31,8 +31,12 @@ int firmware_load(const struct firmware_request *r, size_t max, int owner, uint8
 int firmware_save(const char *name, const void *data, size_t len);
 int firmware_delete(const char *name);
 
-/* The word for the device that asked for `name` and has not got it, NULL: nobody did. For the consent dialog. */
+/* The word for the device that asked for `name`, loaded or not (a wrong file can be replaced), NULL: nobody did.
+ * For the consent dialog. */
 const char *firmware_wanted(const char *name);
+
+/* The largest file of that name the drivers that asked for it take, FIRMWARE_MAX_FILE if none did. */
+size_t firmware_limit(const char *name);
 
 /* /proc/firmware: "<state> <driver> <name> <device>", state: missing, optional, loaded or added */
 int firmware_proc(char *b, int max);

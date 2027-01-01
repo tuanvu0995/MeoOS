@@ -64,20 +64,23 @@ fn ending(name: &str) -> &str {
     base(name).rsplit_once('.').map_or("", |(_, e)| e)
 }
 
-/// The name under which a picked file is kept: the wanted file of that name, else the only missing one with the same
-/// ending (a maker's file is often named for the chip, the driver's for the device). `driver`: only its files, from
-/// the button of its row.
+/// The name under which a picked file is kept: the wanted file of that name, loaded or not. From the button of a
+/// device's row (`driver`), a file of another name also goes to the device's only missing file with the same ending
+/// (a maker's file is often named for the chip, the driver's for the device).
 pub fn name_for(driver: Option<&str>, picked: &str) -> Result<String, String> {
     let wants = wants();
-    let mine = || wants.iter().filter(|w| driver.is_none_or(|d| w.driver == d) && w.state != State::Loaded);
+    let mine = || wants.iter().filter(|w| driver.is_none_or(|d| w.driver == d));
     if let Some(w) = mine().find(|w| base(&w.name) == base(picked)) {
         return Ok(w.name.clone());
     }
     let mut missing = mine().filter(|w| w.state == State::Missing);
-    let first = missing.next().ok_or_else(|| String::from("no device is missing this file"))?;
-    if driver.is_none() && missing.any(|w| ending(&w.name) == ending(picked)) {
-        return Err(String::from("use Add file in the device's row"));
+    if driver.is_none() {
+        return Err(String::from(match missing.next() {
+            Some(_) => "use Add file in the device's row",
+            None => "no driver asked for a file of this name",
+        }));
     }
+    let first = missing.next().ok_or_else(|| String::from("no device is missing this file"))?;
     if ending(&first.name) != ending(picked) {
         return Err(format!("this device needs {}", base(&first.name)));
     }

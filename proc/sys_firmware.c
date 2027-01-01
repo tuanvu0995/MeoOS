@@ -56,7 +56,8 @@ static long sys_firmware_install(struct proc *p, const uint64_t *a)
     int e = vfs_load(path, FIRMWARE_MAX_FILE, OWNER_KERNEL, &data, &len);
     if (e) return refuse(p, a[2], a[3], why_of(e));
     const char *why = NULL;
-    if (!consented(data, len, name)) why = "an administrator did not approve it";
+    if (len > firmware_limit(name)) why = "the file is too large for this driver";
+    else if (!consented(data, len, name)) why = "an administrator did not approve it";
     else {
         /* the approval is the right to keep this one file: /data is root's, and so is what lands there */
         uint16_t uid = current_task->uid;
