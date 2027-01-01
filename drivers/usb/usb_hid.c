@@ -1,21 +1,29 @@
 /* USB HID boot-protocol keyboard and mouse. Reports become input events in drivers/hidinput.c.
  * The ring keeps room for releases; this driver's part is to send one for every key still down when a
- * device goes away or stops answering. */
+ * device goes away or stops answering.
+ * Apple's built-in keyboard and trackpad (usb_hid_apple.h) are taken further: the keyboard in report protocol for
+ * its Fn key, the trackpad in its multitouch mode. If that fails they stay boot keyboard and mouse. */
 #include "kernel.h"
 #include "driver.h"
 #include "hidinput.h"
 #include "usb.h"
+#include "usb_hid_apple.h"
 
 #define MAX_HID 8
 
 struct hid {
     struct usb_dev *dev;
     uint8_t  ep, kind;          /* kind: 1 keyboard, 2 mouse (as in struct vinput_event) */
-    uint8_t  len, failures;
+    uint8_t  failures;
+    uint16_t len;
     bool     failed;
     bool     given_up;          /* too many failures: not listened to until it is plugged in again */
     uint8_t *buf;
-    uint8_t  last[8];           /* keyboard: the previous report; mouse: [0] = buttons */
+    uint8_t  last[8];           /* keyboard: the previous report (boot layout); mouse: [0] = buttons */
+    struct apple_kbd_layout layout;     /* nkeys not 0: an Apple keyboard in report protocol */
+    struct apple_fn fn;
+    bool     wellspring;        /* an Apple trackpad in multitouch mode */
+    struct bcm5974_pad pad;
 };
 
 static struct hid *hids[MAX_HID];
@@ -31,7 +39,34 @@ static bool usb_hid_listening(uint32_t *last)
     return false;
 }
 
-static void keyboard(struct hid *h, const uint8_t *r) { hidinput_keyboard(h->last, r); }
+static uint16_t fn_map(void *arg, uint8_t usage, uint16_t key, bool down) { return apple_fn_key(arg, usage, key, down); }
+
+static void keyboard(struct hid *h, const uint8_t *r)
+{
+    if (h->layout.nkeys) hidinput_keyboard_map(h->last, r, fn_map, &h->fn);
+    else hidinput_keyboard(h->last, r);
+}
+
+static void apple_keyboard(struct hid *h, uint32_t n)
+{
+    uint8_t boot[8];
+    bool fn;
+    if (!apple_kbd_report(&h->layout, h->buf, n, boot, &fn)) return;
+    h->fn.fn = fn;
+    keyboard(h, boot);
+}
+
+static void trackpad(struct hid *h, uint32_t n)
+{
+    struct bcm5974_finger f[2];
+    struct bcm5974_move m;
+    bool pressed;
+    int fingers = bcm5974_fingers(h->buf, n, f, 2, &pressed);
+    if (fingers < 0) return;
+    bcm5974_step(&h->pad, f, fingers, pressed, ticks, &m);
+    if (m.tap) { hidinput_mouse(&h->last[0], 1, 0, 0, 0); hidinput_mouse(&h->last[0], 0, 0, 0, 0); }
+    hidinput_mouse(&h->last[0], m.buttons, m.dx, m.dy, m.wheel);
+}
 
 static void mouse(struct hid *h, const uint8_t *r, uint32_t n)
 {
@@ -44,36 +79,99 @@ static void report(struct usb_dev *d, void *arg, int status, uint32_t bytes)
     if (status != USB_OK) { h->failed = true; return; }        /* restarted by usb_hid_service() */
     h->failures = 0;
     last_report = ticks;
-    if (h->kind == 1 && bytes >= 8) keyboard(h, h->buf);
+    if (h->layout.nkeys) apple_keyboard(h, bytes);
+    else if (h->wellspring) trackpad(h, bytes);
+    else if (h->kind == 1 && bytes >= 8) keyboard(h, h->buf);
     else if (h->kind == 2 && bytes >= 3) mouse(h, h->buf, bytes);
     if (usb_intr_start(d, h->ep, h->buf, h->len, report, h) != USB_OK) h->failed = true;
 }
 
-static const struct driver_device devices[] = { DEVICE_USB_CLASS(3, 1, 1), DEVICE_USB_CLASS(3, 1, 2) };    /* boot keyboard, boot mouse */
+static const struct driver_device devices[] = {
+    DEVICE_USB_CLASS(3, 1, 1), DEVICE_USB_CLASS(3, 1, 2),      /* boot keyboard, boot mouse */
+    DEVICE_USB_PRODUCT(APPLE_VENDOR, 0x0272), DEVICE_USB_PRODUCT(APPLE_VENDOR, 0x0273), DEVICE_USB_PRODUCT(APPLE_VENDOR, 0x0274),
+};
 
 static bool usb_hid_match(const struct usb_iface *i)
 {
     const struct driver_device have = { .bus = DEVICE_BUS_USB, .class = i->class, .subclass = i->subclass, .protocol = i->protocol };
+    if (i->class == 3 && apple_wellspring9(i->vendor, i->product)) return true;    /* every HID interface of it */
     return device_matches(&devices[0], &have) || device_matches(&devices[1], &have);
+}
+
+/* bcm5974_wellspring_mode(): the trackpad sends finger reports instead of boot mouse reports. NULL if it did. */
+static const char *wellspring_on(struct usb_dev *d)
+{
+    uint8_t *b = usb_buf_alloc(BCM5974_MODE_LEN);
+    if (!b) return "no memory";
+    const char *why = NULL;
+    int n = usb_control(d, 0xa1, 0x01, BCM5974_MODE_VALUE, BCM5974_MODE_INDEX, b, BCM5974_MODE_LEN);     /* GET_REPORT */
+    if (n < BCM5974_MODE_LEN) why = "the mode could not be read";
+    else {
+        b[BCM5974_MODE_BYTE] = BCM5974_MODE_ON;
+        if (usb_control(d, 0x21, 0x09, BCM5974_MODE_VALUE, BCM5974_MODE_INDEX, b, BCM5974_MODE_LEN) < 0) why = "the mode could not be set";  /* SET_REPORT */
+    }
+    usb_buf_release(d, b);
+    return why;
+}
+
+/* The keyboard's report descriptor and report protocol. NULL if it is in report protocol now. */
+static const char *apple_report_protocol(struct usb_dev *d, const struct usb_iface *i, struct apple_kbd_layout *l)
+{
+    enum { DESC = 512 };
+    uint8_t *b = usb_buf_alloc(DESC);
+    if (!b) return "no memory";
+    const char *why = NULL;
+    int n = usb_control(d, 0x81, 0x06, 0x2200, i->num, b, DESC);       /* GET_DESCRIPTOR: report */
+    if (n <= 0) why = "no report descriptor";
+    else if (!apple_kbd_layout(b, (unsigned)n, l)) why = "no keys in the report descriptor";
+    else if (usb_control(d, 0x21, 0x0b, 1, i->num, NULL, 0) < 0) why = "SET_PROTOCOL refused";      /* report protocol */
+    usb_buf_release(d, b);
+    if (why) memset(l, 0, sizeof(*l));
+    return why;
 }
 
 static void *usb_hid_attach(struct usb_dev *d, const struct usb_iface *i)
 {
-    const struct usb_ep_info *in = NULL;
+    const struct usb_ep_info *in = NULL, *pad = NULL;
     int slot = -1;
-    for (unsigned k = 0; k < i->nep; k++)
+    bool apple = apple_wellspring9(i->vendor, i->product);
+    for (unsigned k = 0; k < i->nep; k++) {
         if (i->ep[k].type == USB_EP_INTR && (i->ep[k].addr & 0x80) && !in) in = &i->ep[k];
+        if (apple && i->ep[k].type == USB_EP_INTR && i->ep[k].addr == BCM5974_EP) pad = &i->ep[k];
+    }
+    if (apple && !pad && i->protocol != 1 && i->protocol != 2) {
+        kprintf("[usb] port %s: Apple interface %u (protocol %u) not used\n", d->path, i->num, i->protocol);
+        return NULL;
+    }
     for (int k = 0; k < MAX_HID; k++) if (!hids[k] && slot < 0) slot = k;
     struct hid *h = in && slot >= 0 ? kmalloc_owner(sizeof(*h), OWNER_KERNEL) : NULL;
     if (!h) return NULL;
     memset(h, 0, sizeof(*h));
     h->dev = d;
     h->ep = in->addr;
-    h->kind = i->protocol;
-    h->len = (uint8_t)(in->mps < 8 ? in->mps : 8);
-    h->buf = usb_buf_alloc(8);
+    h->kind = pad ? 2 : i->protocol;
+    h->len = (uint16_t)(in->mps < 8 ? in->mps : 8);
+    if (pad) {
+        const char *why = wellspring_on(d);
+        if (!why) {
+            h->wellspring = true;
+            h->ep = pad->addr;
+            h->len = BCM5974_REPORT;
+            kprintf("[bcm5974] wellspring mode on, %d fingers max\n", BCM5974_FINGERS);
+        } else if (i->protocol == 2) kprintf("[bcm5974] %s: boot mouse\n", why);
+        else { kprintf("[bcm5974] %s: trackpad not used\n", why); kfree(h); return NULL; }
+    } else if (apple && h->kind == 1) {
+        const char *why = apple_report_protocol(d, i, &h->layout);
+        if (!why) {
+            h->len = (uint16_t)(in->mps < 64 ? in->mps : 64);
+            if (h->len < h->layout.bytes) h->len = h->layout.bytes;
+            if (h->layout.fn_size) kprintf("[apple-kbd] report protocol, Fn at bit %u, report %u of %u bytes\n", h->layout.fn_bit, h->layout.id, h->layout.bytes);
+            else kprintf("[apple-kbd] report protocol, no Fn key, report %u of %u bytes\n", h->layout.id, h->layout.bytes);
+        } else kprintf("[apple-kbd] %s: boot protocol\n", why);
+    }
+    h->buf = usb_buf_alloc(h->len < 8 ? 8 : h->len);
     if (!h->buf) { kfree(h); return NULL; }
-    usb_control(d, 0x21, 0x0b, 0, i->num, NULL, 0);             /* SET_PROTOCOL: boot */
+    if (!h->wellspring && !h->layout.nkeys) usb_control(d, 0x21, 0x0b, 0, i->num, NULL, 0);   /* SET_PROTOCOL: boot */
     if (h->kind == 1) usb_control(d, 0x21, 0x0a, 0, i->num, NULL, 0);   /* SET_IDLE: report only changes (may be refused) */
     if (usb_intr_start(d, h->ep, h->buf, h->len, report, h) != USB_OK) { usb_buf_release(d, h->buf); kfree(h); return NULL; }
     hids[slot] = h;

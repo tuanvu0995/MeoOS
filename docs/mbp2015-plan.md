@@ -399,8 +399,9 @@ the `intel_gen8` module), and nothing changes on `4C8B`.
    the duty only, into whichever of the two registers the PWM takes it from, never below 5 %, and refuses (changes
    nothing) when the PWM is off or its period is 0; `display_brightness()` in `include/display.h`; the `brightness
    [0-100]` command. The level is not kept and not restored on the final release: after a restart the firmware sets
-   its own. Not built: the keys (the USB keyboard runs in boot protocol, where F1/F2 arrive as plain F1/F2 without
-   Fn: stepping the backlight there would take F1/F2 from every keyboard) and a slider in Settings (the Display page of
+   its own. The keys: the display server steps it by 6 % on the brightness codes (224, 225), which only
+   the MacBook keyboard sends for F1/F2 without Fn (Stage P2); other keyboards keep plain F1/F2. Not built: a slider
+   in Settings (the Display page of
    `docs/design-system.md`). **Test on the MacBook:** the boot log line `[igd] backlight: duty from the PCH|CPU PWM
    (c8254|48254), period P, duty D: N%` (which register block the firmware uses, and its period, are what is not known
    yet; `N` should match the level macOS left); `brightness 10`, `50`, `100` visibly change the panel without flicker,
@@ -461,14 +462,16 @@ self-contained without external USB dongles:
   integrated boot-HID keyboard/mouse proxy interfaces before OS SPI handover, verify `usb_hid.c` attaches or ignores
   them cleanly.
 
-### Stage P2: Built-in Keyboard & Force Touch Trackpad (`drivers/input/apple_spi.c`, ISC reference)
-- On `MacBookPro12,1` (Early 2015), the internal keyboard and trackpad connect over **Intel Wildcat Point-LP GSPI
-  (`8086:9CE6`)** (with chip-select / IRQ described in ACPI `APP000D` / PCI `00:15.4`).
-- Reference **OpenBSD `sys/dev/acpi/aplspi.c`, `aplkbd.c`, `aplms.c`** (**ISC licence**, ~1,100 lines total, PIO mode
-  over the LPSS DesignWare SPI registers — requires **zero DMA** and **zero AML interpreter**, only fixed BAR0 MMIO
-  reads/writes of the `8086:9CE6` PCI function plus GPIO interrupt or 4 ms poll!).
-- Feed key reports directly into `hidinput_keyboard()` and multi-touch finger deltas + clickpad button + 2-finger
-  scroll directly into `input_moved()` / `input_event()` (`drivers/vinput.h`).
+### Stage P2: Built-in Keyboard & Force Touch Trackpad (USB `05AC:0273`, written, not yet run on the MacBook)
+- On `MacBookPro12,1` the keyboard and trackpad are one USB device, `05AC:0273` (ISO; `0272` ANSI, `0274` JIS), not
+  SPI (that came with the 2016 models). Linux drives it with `hid-apple.c` and `bcm5974.c` ("wellspring 9").
+- `drivers/usb/usb_hid.c` with `drivers/usb/usb_hid_apple.c`: the keyboard in report protocol for the Fn key, mapped as
+  macOS does (F1/F2 brightness in 6 % steps through `display_brightness()`, F7-F9 media, F10-F12 mute and volume as
+  the `volume` command sets them, Fn+F-key the plain key, F3-F6 plain keys); the trackpad switched to its multitouch
+  mode: pointer, click, right click with two fingers, two-finger scroll, tap to click. No three-finger gestures, no
+  horizontal scroll, no palm rejection.
+- In the boot log: `[apple-kbd] report protocol, Fn at bit ...` and `[bcm5974] wellspring mode on, 16 fingers max`;
+  a failure names its reason and leaves the boot keyboard or mouse.
 
 ### Stage P3: Built-in Speakers & Headphone Jack (`8086:9CA0` HDA + Cirrus `CS4208`)
 - Add `DEVICE_PCI(0x8086, 0x9CA0)` (Wildcat Point-LP HD Audio, **not** `8086:160C` which is the Broadwell HDMI display

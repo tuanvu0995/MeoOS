@@ -134,7 +134,8 @@ Rust: `settings::get_int("mouse.speed", 100)`, `settings::set_int(..)`, `setting
   nothing is stored and nothing can set it. Nothing wakes an app when it changes; a page that is open
   sees it at its next redraw (the next event in its window, or the half-second tick of `ui::run`). A mouse
   that is plugged in but has not moved yet is not known.
-- **For a driver of a relative device** (the USB and Bluetooth mice do this in `drivers/hidinput.c`): report movement as `EV_REL` code 0 (x) and 1 (y) followed
+- **For a driver of a relative device** (the USB and Bluetooth mice do this in `drivers/hidinput.c`, the MacBook trackpad too, with its
+  fingers turned into movement and wheel steps in `drivers/usb/usb_hid_apple.c`): report movement as `EV_REL` code 0 (x) and 1 (y) followed
   by `EV_SYN`, through `vinput_put()`, and keep no position of your own. The display server then owns the
   position, applies the speed and keeps the pointer on the screen. The driver ring adds relative movements
   up, so they take no room in it.

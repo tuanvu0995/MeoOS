@@ -33,18 +33,22 @@ static bool has(const uint8_t *r, uint8_t usage)
     return false;
 }
 
-void hidinput_keyboard(uint8_t last[8], const uint8_t r[8])
+void hidinput_keyboard(uint8_t last[8], const uint8_t r[8]) { hidinput_keyboard_map(last, r, NULL, NULL); }
+
+void hidinput_keyboard_map(uint8_t last[8], const uint8_t r[8], hidinput_map_fn map, void *arg)
 {
     if (r[2] == 1) return;                      /* too many keys held: the report carries no information */
     for (int b = 0; b < 8; b++)
         if ((r[0] ^ last[0]) & (1 << b)) push(1, EV_KEY, mod_key[b], r[0] >> b & 1);
     for (int i = 2; i < 8; i++) {               /* released, then pressed */
         uint8_t u = last[i];
-        if (u >= 4 && u < sizeof(usage_key) && usage_key[u] && !has(r, u)) push(1, EV_KEY, usage_key[u], 0);
+        if (u >= 4 && u < sizeof(usage_key) && usage_key[u] && !has(r, u))
+            push(1, EV_KEY, map ? map(arg, u, usage_key[u], false) : usage_key[u], 0);
     }
     for (int i = 2; i < 8; i++) {
         uint8_t u = r[i];
-        if (u >= 4 && u < sizeof(usage_key) && usage_key[u] && !has(last, u)) push(1, EV_KEY, usage_key[u], 1);
+        if (u >= 4 && u < sizeof(usage_key) && usage_key[u] && !has(last, u))
+            push(1, EV_KEY, map ? map(arg, u, usage_key[u], true) : usage_key[u], 1);
     }
     memcpy(last, r, 8);
 }
