@@ -59,6 +59,7 @@ That history is not part of the public repository.
 | [driver-modules.md](driver-modules.md) | you build, install or sign a driver as a file of its own |
 | [gpu-driver-module.md](gpu-driver-module.md) | you work on the Intel GPU driver as a module, or on choosing modules by hardware (**Planned**) |
 | [missing-drivers.md](missing-drivers.md) | you work on the notice for a device without a driver, or on drivers in Software (**Planned**) |
+| [firmware.md](firmware.md) | you write a driver that needs a firmware file, or work on adding one in Software |
 | [installer-design.md](installer-design.md) | you work on the installer: which disks can be chosen, the layout of an installed disk, how it starts, the install stick |
 | [internal-disks.md](internal-disks.md) | you work on the NVMe or SATA drivers, the `lsdisk` command, or what protects a disk from being erased |
 | [usb.md](usb.md) | you touch USB: xHCI, hubs, keyboard and mouse, the system on a USB stick, the log file on the stick |

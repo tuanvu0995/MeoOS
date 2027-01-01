@@ -97,7 +97,7 @@ The patch is the vendor's file and is **never part of the source tree or an imag
 `/data/firmware/brcm/` under the names Linux uses (`linux-firmware`, `brcm/`): `<chip>-<vendor>-<product>.hcd`,
 e.g. `BCM20703A1-05ac-8290.hcd`, else `BCM-<vendor>-<product>.hcd`; then in the older place
 `/data/firmware/bluetooth/<vendor>-<product>.hcd` (hex ids, e.g. `0a5c-21e8.hcd`). It is loaded into the
-controller's RAM at every start. Without it the controller runs what is in its ROM, which may be enough, and
+controller's RAM at every start. The user adds the file in Software, Drivers ([firmware.md](firmware.md)). Without it the controller runs what is in its ROM, which may be enough, and
 the log says `[bt] 05ac:8290: no patch in /data/firmware/brcm (<chip>-05ac-8290.hcd): the adapter runs what is in
 its ROM`. A Windows driver ships the same patch in another format, which has to be converted first. Take the file only
 from a copy of the vendor's software that you are licensed to use, and do not pass it on.

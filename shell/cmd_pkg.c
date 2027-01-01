@@ -106,7 +106,7 @@ static void list_updated(void)
 
 APP_STACK(pkg, "install [--force] <file> | install <id> [<repository>] | verify <file> | list | info <id> | "
           "remove <id> [--purge] | revert <id> | refresh | search [<text>] | repo [add <address> | remove <name>] | "
-          "driver [install <name> | remove <name>] | codecs [install <folder> | remove] | keys",
+          "driver [install <name> | remove <name>] | firmware [install <file> [<name>] | remove <name>] | codecs [install <folder> | remove] | keys",
           "apps installed from signed packages and repositories", 16384)
 {
     struct pkg_info p;
@@ -115,6 +115,7 @@ APP_STACK(pkg, "install [--force] <file> | install <id> [<repository>] | verify 
     const char *arg = NULL;
     unsigned flags = 0;
     if (!strcmp(cmd, "refresh") || !strcmp(cmd, "search") || !strcmp(cmd, "repo") || !strcmp(cmd, "driver") ||
+        !strcmp(cmd, "firmware") ||
         (!strcmp(cmd, "install") && argc > 2 && argv[2][0] != '-' && !strchr(argv[2], '/') && !strstr(argv[2], ".c3pkg") &&
          vfs_stat(argv[2], &st)))
         return repo_cmd(argc, argv);

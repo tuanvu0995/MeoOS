@@ -342,7 +342,7 @@ The SenFS library has its own host tests in `senfs/tests/`.
 
 A FAT32 volume of another disk, a USB stick above all, is mounted under `/volumes` like a SenFS one: a click on its
 row in Files, or Mount in Disks. It is the way to bring a file, such as a
-[driver](missing-drivers.md#installing-from-a-usb-stick), to a computer with no network.
+[driver](missing-drivers.md#installing-from-a-file), to a computer with no network.
 
 ```mermaid
 flowchart LR

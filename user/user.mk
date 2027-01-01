@@ -10,10 +10,13 @@
 SDK := sdk/
 include $(SDK)library.mk
 USER_CFLAGS += -Iinclude
-# The one file of the library that is this system's alone: it needs the official driver repository's key and
+# A file of the library that is this system's alone: it needs the official driver repository's key and
 # address, which the build generates (tools/c3pkg/c3pkg.mk)
 USER_OBJS += $(BUILD)/user/user/lib/drivers.c.o
 $(USER_LIB): $(BUILD)/user/user/lib/drivers.c.o
+# and the firmware calls, which only this system's own programs may make (include/firmware.h)
+USER_OBJS += $(BUILD)/user/user/lib/firmware.c.o
+$(USER_LIB): $(BUILD)/user/user/lib/firmware.c.o
 
 # Test programs in C (user/tests): not apps (apps are Rust) and not in a normal image. `make TESTS=1` adds them;
 # the test tools build such an image in a directory of their own (<build directory>-tests). A TEST=1 image has

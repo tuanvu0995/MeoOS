@@ -18,10 +18,11 @@
 #include "vfs.h"
 #include "wifi_service.h"
 #include "bwfm.h"
+#include "firmware.h"
 #include <string.h>
 
-#define FW_PATH         "/data/firmware/brcm/brcmfmac43602-pcie.bin"
-#define NVRAM_PATH      "/data/firmware/brcm/brcmfmac43602-pcie.txt"
+#define FW_NAME         "brcm/brcmfmac43602-pcie.bin"   /* below FIRMWARE_DIR */
+#define NVRAM_NAME      "brcm/brcmfmac43602-pcie.txt"
 #define FW_MAX          (1024 * 1024)
 #define NVRAM_MAX       (16 * 1024)
 #define BUF_SIZE        2048            /* a receive, event or send buffer */
@@ -795,20 +796,23 @@ static void power_on(const struct pci_dev *d)
 
 static bool load_files(void)
 {
-    int r = vfs_load(FW_PATH, FW_MAX, OWNER_KERNEL, &bw.fw, &bw.fw_len);
+    struct firmware_request want = { "bwfm", "Wi-Fi card", FW_NAME, false };
+    int r = firmware_load(&want, FW_MAX, OWNER_KERNEL, &bw.fw, &bw.fw_len);
     if (r == VE_NOENT) {
-        kprintf("[bwfm] firmware %s not found: the Wi-Fi chip is left alone\n", FW_PATH);
+        kprintf("[bwfm] firmware " FIRMWARE_DIR "/" FW_NAME " not found: the Wi-Fi chip is left alone\n");
         return false;
     }
     if (r || bw.fw_len < 4) {
-        kprintf("[bwfm] firmware %s cannot be read (%d)\n", FW_PATH, r);
+        kprintf("[bwfm] firmware " FIRMWARE_DIR "/" FW_NAME " cannot be read (%d)\n", r);
         if (!r) kfree(bw.fw);
         bw.fw = NULL;
         return false;
     }
     uint8_t *text;
     size_t len;
-    if (vfs_load(NVRAM_PATH, NVRAM_MAX, OWNER_KERNEL, &text, &len)) return true;      /* optional */
+    want.name = NVRAM_NAME;
+    want.optional = true;
+    if (firmware_load(&want, NVRAM_MAX, OWNER_KERNEL, &text, &len)) return true;
     bw.nvram = kmalloc_owner(len + 8, OWNER_KERNEL);
     if (bw.nvram) bw.nvram_len = bwfm_nvram_pack(text, len, bw.nvram, len + 8);
     kfree(text);
