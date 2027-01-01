@@ -6,6 +6,7 @@
 #include "kernel.h"
 #include "ksync.h"
 #include "page.h"
+#include "pci.h"
 #include "fakegpu.h"
 #include "c3os_syscall.h"
 
@@ -93,13 +94,14 @@ static long ioctl(struct gpu_file *f, void *priv, unsigned nr, void *arg, struct
     return r;
 }
 
-static const struct gpu_driver driver = {
+static struct gpu_driver driver = {
     .name = "fakegpu", .features = GPU_FEATURE_SYNCOBJ | GPU_FEATURE_PRIME, .ready = ready, .open = open,
     .close = close, .get_cap = get_cap, .ioctl = ioctl, .bo_free = bo_free, .bo_page = bo_page,
 };
 
 static bool start(void)
 {
+    driver.pci = pci_find(&(struct pci_match){ 0x1234, 0x11e8, PCI_ANY, PCI_ANY, PCI_ANY }, 0);
     return task_create("fakegpu", device, NULL, 8192, 3, NULL) >= 0 && gpu_register(&driver);
 }
 static const struct driver_device devices[] = { DEVICE_PCI(0x1234, 0x11e8) };     /* QEMU's "edu" */

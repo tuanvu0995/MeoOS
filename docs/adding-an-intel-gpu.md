@@ -36,7 +36,7 @@ include HDMI sound unless built with `IGD_AUDIO=`.
 
 ```mermaid
 flowchart TD
-    mesa["Mesa ANV + tools/anv/libdrm.c"] --> core["/dev/gpu0 core (proc/gpu*.c): any GPU"]
+    mesa["Mesa ANV + libdrm (tools/libdrm)"] --> core["/dev/gpu0 core (proc/gpu*.c): any GPU"]
     core --> render["render.c, context.c, execbuf.c, query.c, ppgtt.c"]
     render --> guard["render_guard.c, turns.c, igd_guard*.c: deadline, memory per program"]
     guard --> engine["execlists.c, lrc.c"]
@@ -57,7 +57,7 @@ All files are in `drivers/intel/` unless named otherwise.
 | Modules | `intel_gpu.c` (Gen12 ids), `intel_gen8.c` (Gen8 ids) | one module per generation, each listing only its own ids, so a machine loads one generation's code ([gpu-driver-module.md](gpu-driver-module.md)) |
 | Rendering | `render*.c`, `execlists.c`, `lrc.c`, `gt.c`, `ppgtt.c`, `ggtt*.c` | one address space per open file, one batch at a time on the render or copy engine, polled; reset of a hung engine, banned context, watchdog |
 | Access | `render_guard.c`, `render_c3os.c` | root and the composer may submit; `igdaccess programs` lets apps in after four tests pass in this boot |
-| Mesa | `tools/anv/build.sh`, `libdrm.c` ([vulkan-package.md](vulkan-package.md#amd64-anv)) | unmodified ANV (Mesa 26.3.2), built with `-Dvulkan-drivers=intel` |
+| Mesa | `tools/anv/build.sh`, [libdrm](libdrm.md) ([vulkan-package.md](vulkan-package.md#amd64-anv)) | unmodified ANV (Mesa 26.3.2), built with `-Dvulkan-drivers=intel` |
 
 `execlists.c` writes only the registers that its `allowed()` accepts. Keep that: a new register is a new line there.
 
@@ -190,7 +190,7 @@ included): it holds old contents of RAM. Send what `ggtt_check` prints.
 - No firmware blobs (DMC, GuC, HuC). A chip that cannot work without one needs a discussion first.
 - Mesa is MIT.
 - MeoOS is AGPL-3.0-or-later. Some files are also published under MIT by the App SDK, among them
-  `include/gpu_abi.h` and `tools/anv/libdrm.c` ([licensing.md](licensing.md)). Add no licence headers of your
+  `include/gpu_abi.h` and `tools/libdrm/` ([licensing.md](licensing.md)). Add no licence headers of your
   own; the contribution terms are in [CONTRIBUTING.md](../CONTRIBUTING.md#licence).
 
 ## Wanted chips

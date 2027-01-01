@@ -25,6 +25,10 @@ struct pci_dev {
 #define PCI_DEV(d)  ((d)->devfn >> 3)
 #define PCI_FN(d)   ((d)->devfn & 7)
 
+/* Registers of a device's configuration space that more than one driver reads */
+#define PCI_SUBSYSTEM_VENDOR    0x2c
+#define PCI_SUBSYSTEM_ID        0x2e
+
 /* ---- finding devices ---- */
 #define PCI_ANY (-1)
 struct pci_match { int vendor, device, class, subclass, prog_if; };     /* PCI_ANY in a field matches everything */

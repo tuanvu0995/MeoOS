@@ -879,6 +879,7 @@ static long put_stat(struct proc *p, uint64_t ubuf, const struct vstat *st, uint
     ls.atime = st->atime; ls.atime_ns = st->atime_ns; ls.mtime = st->mtime; ls.mtime_ns = st->mtime_ns;
     ls.ctime = st->ctime; ls.ctime_ns = st->ctime_ns;
     ls.ino = ino ? ino : 1;
+    if (st->type == VT_DEV) ls.rdev = vfs_device_number(ino);
     return copy_to_user(p, ubuf, &ls, sizeof(ls));
 }
 

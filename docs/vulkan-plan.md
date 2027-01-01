@@ -83,7 +83,7 @@ self-contained `[V]`.
 | C++17 run time and standard library | brw compiler: 71 `.cpp` files `[V]` | **missing**; no C++ anywhere in MeoOS today |
 | zlib >= 1.2.3 or zstd | shader cache (can be disabled at first) | missing |
 | expat | only for driver configuration files (`xmlconfig`): disable | not needed |
-| libdrm >= 2.4.109 | ANV's use is thin: `drmIoctl`, `drmGetVersion`, `drmGetDevices2`, `drmSyncobj*` `[V]` | write a small shim instead of porting libdrm |
+| libdrm >= 2.4.109 | ANV's use is thin: `drmIoctl`, `drmGetVersion`, `drmGetDevices2`, `drmSyncobj*` `[V]` | write a small shim instead of porting libdrm (since 2027-01-01 it is upstream's library: [libdrm.md](libdrm.md)) |
 | `dlopen` | only `vk_instance.c` and `u_dl.c` on the ANV path `[V]` | avoid: link statically |
 | `dl_iterate_phdr` | was a blocker in a Haiku ANV attempt `[P]` | provide a trivial version for the static image |
 | Packages for the PC architecture, tens of MB in size | delivery as an optional package | packaging is RISC-V-era and not built for ARM64/amd64 in this tree; other branch (`packages`) |

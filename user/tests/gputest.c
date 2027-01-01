@@ -126,6 +126,12 @@ static void queries(long fd)
     check(!ioc(fd, DRM_IOCTL_VERSION, &v) && !strcmp(name, "virtio_gpu") && !v.major, "VERSION: virtio_gpu 0");
     struct drm_get_cap cap = { DRM_CAP_SYNCOBJ_TIMELINE, 7 };
     check(!ioc(fd, DRM_IOCTL_GET_CAP, &cap) && !cap.value, "GET_CAP: no timeline syncobjs");
+    struct drm_meoos_device where = { .bustype = 7, .vendor = 7 };
+    check(!ioc(fd, DRM_IOCTL_MEOOS_DEVICE, &where) && where.bustype == DRM_MEOOS_BUS_PLATFORM && !where.vendor,
+          "MEOOS_DEVICE: not by its place on a bus");
+    uint32_t magic[1] = { 0 };
+    check(ioc(fd, GPU_IOW(0x11, magic), magic) == -13 && ioc(fd, GPU_IOWR(0xb2, magic), magic) == -13,
+          "AUTH_MAGIC and MODE_CREATE_DUMB, as on a render node: -EACCES");
     int value = 0, all = 1;
     static const int wanted[] = { VIRTGPU_PARAM_3D_FEATURES, VIRTGPU_PARAM_CAPSET_QUERY_FIX,
                                   VIRTGPU_PARAM_RESOURCE_BLOB, VIRTGPU_PARAM_HOST_VISIBLE,
@@ -415,10 +421,10 @@ static void prime(long fd)
     SC1(NR_close, give.fd);
     SC1(NR_close, maker);
     nap(300);
-    long more[8];
+    long more[16];
     int n = 0;
-    while (n < 8 && (more[n] = gpu_open()) >= 0) n++;
-    check(n == 6, "its place is free: only the two files still open are taken");
+    while (n < 16 && (more[n] = gpu_open()) >= 0) n++;
+    check(n == 14, "its place is free: only the two files still open are taken");
     while (n) SC1(NR_close, more[--n]);
     long kept = map_bo(other, take.handle, BLOB);
     check(kept > 0, "the buffer lives on in the importer");
@@ -456,6 +462,13 @@ static long export_fences(long buffer, uint32_t flags)
     struct dma_buf_sync_file a = { flags, -1 };
     long r = ioc(buffer, DMA_BUF_IOCTL_EXPORT_SYNC_FILE, &a);
     return r ? r : a.fd;
+}
+
+/* Before (or with _END after) the processor uses the buffer */
+static long cpu_access(long buffer, uint64_t flags)
+{
+    struct dma_buf_sync s = { flags };
+    return ioc(buffer, DMA_BUF_IOCTL_SYNC, &s);
 }
 
 static long import_fences(long buffer, uint32_t flags, long sync)
@@ -497,7 +510,10 @@ static void implicit(void)
     check(!test_fence(g, in.handle, 0, false, &r2) && r2.deps == 1, "a second read does not wait for the first");
     check(!test_fence(f, out.handle, HOLD_WRITE, false, &w2) && w2.deps == 3, "a write waits for all three");
     check(!test_signal(f, w.slot) && ready(to_read) && ready(to_write), "the first write signals its exports");
+    check(cpu_access(buf, 0) == -22 && cpu_access(buf, 8 | DMA_BUF_SYNC_READ) == -22 &&
+          !cpu_access(buf, DMA_BUF_SYNC_RW | DMA_BUF_SYNC_END), "DMA_BUF_IOCTL_SYNC: its flags, and the end of an access");
     check(!test_signal(g, r.slot) && !test_signal(g, r2.slot) && !test_signal(f, w2.slot), "the others signal");
+    check(!cpu_access(buf, DMA_BUF_SYNC_RW), "and the processor may write");
     SC1(NR_close, to_read);
     SC1(NR_close, to_write);
     SC1(NR_close, w.fd);
@@ -821,10 +837,10 @@ static void caching(long fd)
 
 static void files(void)
 {
-    long fd[9];
+    long fd[17];
     int n = 0;
-    while (n < 9 && (fd[n] = gpu_open()) >= 0) n++;
-    check(n == 7 && fd[n] == -24, "the ninth open file of the system is -EMFILE");
+    while (n < 17 && (fd[n] = gpu_open()) >= 0) n++;
+    check(n == 15 && fd[n] == -24, "the seventeenth open file of one process is -EMFILE");
     for (int i = 0; i < n; i++) SC1(NR_close, fd[i]);
     nap(300);
     long again = gpu_open();

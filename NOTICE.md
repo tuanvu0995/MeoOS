@@ -51,6 +51,7 @@ The repository includes or uses the following components under their own licence
 |---|---|---|
 | littlefs | `third_party/littlefs` | BSD-3-Clause (`LICENSE.md`) |
 | lwIP | `third_party/lwip` | BSD-3-Clause (`COPYING`) |
+| libdrm 2.4.125, core library (unmodified) | `third_party/libdrm`; in the package `meo-vulkan`, not in the system image | MIT (`LICENSE`) |
 | Monocypher | `third_party/monocypher` | BSD-2-Clause or CC0 (`LICENCE.md`) |
 | Symphonia 0.6.1 (audio decoders, modified) | `third_party/symphonia` | MPL-2.0 (`LICENSE`); the modified sources are in this repository |
 | Opus 1.6.1 (decoder) | `third_party/opus` | BSD-3-Clause (`COPYING`) |

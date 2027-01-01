@@ -790,6 +790,13 @@ static uint64_t virtual_ino(int m, const char *sub)
     return virtual_ino_at(m, i);
 }
 
+uint32_t vfs_device_number(uint64_t ino)
+{
+    uint64_t first = virtual_ino_at(M_DEV, 0);
+    const struct devfile *f = ino >= first && ino - first < DEVFILE_MAX ? devfile_at((int)(ino - first)) : NULL;
+    return f ? f->number : 0;
+}
+
 int vfs_stat(const char *path, struct vstat *st)
 {
     uint64_t ino;

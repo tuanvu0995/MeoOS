@@ -542,5 +542,5 @@ each while composing and during a transition.
 - **Shipping.** "Always composes with a usable GPU" needs the composer and Mesa on a normal disk (6 MB). A
   static build of Venus with musl, inside the system image, would avoid glibc; it has not been tried.
 - At 1920x1080 both modes show the CPU path's pixels on virtio-gpu; times and memory are still to be measured.
-- The limits of `/dev/gpu0` (8 open files, 192 MB of mapped buffers per file) were chosen before a composer
+- The limits of `/dev/gpu0` (32 open files, 16 of one process, 192 MB of mapped buffers per file) were chosen before a composer
   existed and have to be checked against what it needs.

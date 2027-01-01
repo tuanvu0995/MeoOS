@@ -9,6 +9,7 @@
 /* What Mesa is told about the chip. The platform fills it in from the machine; a 0 means "not read", and the
  * question it answers is then refused rather than guessed (docs/intel-render-design.md, "What the chip is"). */
 struct igd_gpu_info {
+    const struct pci_dev *pci;          /* NULL in a test without one */
     uint16_t device_id;                 /* PCI configuration space */
     uint8_t revision;                   /* PCI configuration space */
     uint8_t subslices;                  /* bit n: dual subslice n (of 6) is there; fuse registers */

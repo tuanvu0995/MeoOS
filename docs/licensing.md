@@ -92,8 +92,8 @@ side by side and can differ. Until the switch:
 | `gui/gfx.c`, `gui/icons12.c`, `gui/appicons.c` | drawing library and icon data, built for the kernel and for apps |
 | `kernel/sandbox_core.c` | manifest and permission-set code, built for the kernel and for apps |
 | `include/alarm.h`, `app_origin.h`, `appid.h`, `appicon.h`, `audio.h`, `avatar.h`, `camera.h`, `c3os_syscall.h`, `compose_abi.h`, `display.h`, `filepick.h`, `fw_names.h`, `gfx.h`, `gpu_abi.h`, `handoff.h`, `helper_name.h`, `icons.h`, `keyapp.h`, `netapi.h`, `netinfo.h`, `notify.h`, `pkg.h`, `pty_syscall.h`, `repo_list.h`, `sandbox.h`, `session_syscall.h`, `settings.h`, `sha256.h`, `ssh.h`, `svc_syscall.h`, `uitheme.h`, `utf8.h`, `win.h`, `win_scale.h` | the headers that the app library and app-side sources include, directly or through another header |
-| `tools/anv/libdrm.c` | the libdrm that programs using the Intel Vulkan driver load |
-| `tools/venus/libdrm.c`, `vktest.c`, `tri.c`, `tri.vert`, `tri.frag`, `composer.c`, `composer.comp`, `shaders.h`, `meoos.h` | the libdrm that Vulkan programs load, and the Vulkan test programs |
+| `tools/libdrm/` | how the libdrm that Vulkan programs load finds the device, and its test (libdrm itself is third-party, `third_party/libdrm`) |
+| `tools/venus/vktest.c`, `tri.c`, `tri.vert`, `tri.frag`, `composer.c`, `composer.comp`, `shaders.h`, `meoos.h` | the Vulkan test programs |
 | `audio/dsp_core.h` | the sound device requests, included by programs |
 | `arch/arm64/abi.h`, `arch/x86_64/abi.h` | the Linux ABI of each architecture, included by the app library |
 

@@ -61,6 +61,11 @@ static long sys_statx(struct proc *p, const uint64_t *a)
                                    st.type == VT_LINK ? 0120000u : st.type == VT_FIFO ? 0010000u : st.type == VT_SOCK ? 0140000u : 0100000u));
     x.ino = ino ? ino : 1;
     x.size = st.size;
+    if (st.type == VT_DEV) {
+        uint32_t number = vfs_device_number(ino);
+        x.rdev_major = number >> 8;
+        x.rdev_minor = number & 0xff;
+    }
     x.blocks = blocks != UINT64_MAX ? blocks : (st.size + 511) / 512;
     x.atime = (struct time_abi){ st.atime, (uint32_t)st.atime_ns, 0 };
     x.mtime = (struct time_abi){ st.mtime, (uint32_t)st.mtime_ns, 0 };
