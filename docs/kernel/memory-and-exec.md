@@ -63,8 +63,9 @@ in `PagesFree` too, and when the pool runs short `page_alloc` asks the cache for
 
 ## Address spaces
 
-The kernel is identity mapped below 4 GB (`mmu_init`): devices, then RAM. RAM from 4 GB up is in the upper half
-(`TTBR1`), the same in every address space. Code and read-only data are read-only,
+RAM below 4 GB is identity mapped from 1 GB (`mmu_init`). Devices (the first GB of physical addresses) and RAM from
+4 GB up are in the upper half (`TTBR1`), the same in every address space; the first GB of addresses belongs to
+each process (its low window, [syscall-design.md](../syscall-design.md#programs-of-other-toolchains)). Code and read-only data are read-only,
 everything else is never executable (`PXN`) ([immutable.md](../immutable.md)). PAN is on where
 the CPU has it.
 
@@ -411,4 +412,4 @@ The rules for app ids, data folders, the manifest, arguments and the start-up st
 [syscall-design.md](../syscall-design.md#programs).
 
 **Planned** ([syscall-design.md](../syscall-design.md#known-limits)): the kernel in the
-upper half with 48-bit user space, and with it programs linked at `0x400000`.
+upper half with 48-bit user space, and with it programs at fixed addresses that reach past 1 GB.

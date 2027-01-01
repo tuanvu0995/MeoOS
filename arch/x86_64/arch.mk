@@ -39,5 +39,4 @@ $(EARLY_OBJS): CFLAGS += -fpie -mcmodel=small
 BIN_CHECK = @if $(CROSS)objdump -r $(EARLY_OBJS) | awk '/^RELOCATION RECORDS/ { dbg = /\.debug/ } !dbg' | \
                grep -E 'R_X86_64_(64|32|32S|GOT[A-Z0-9]*)[[:space:]]'; then \
             echo "error: absolute address in early boot code (the files of EARLY_OBJS, arch/x86_64/arch.mk)"; rm -f $@; exit 1; fi
-# lowexec (user.mk) is linked below USER_BASE, to be refused
-LOW_LINK := 0x200000
+# lowexec (user.mk) is linked below USER_LOW_BASE, to be refused

@@ -13,7 +13,7 @@ struct task;
 /* ---- kernel addresses and physical addresses ----
  * A kernel pointer is not a physical address: each architecture has its own maps (arch.h). What is handed to a
  * device, a page table, a CPU that is being started or firmware is a physical address: say so with these.
- * KERNEL_VA_OFFSET is where device registers are reached: physical address + the offset (0 on ARM64). */
+ * KERNEL_VA_OFFSET is where device registers are reached: physical address + the offset (ARM64 has its own phys_to_virt()). */
 #ifndef KERNEL_VA_OFFSET
 #define KERNEL_VA_OFFSET 0ull           /* arch.h defines it where it is not 0 */
 #endif

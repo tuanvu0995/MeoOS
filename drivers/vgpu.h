@@ -27,7 +27,7 @@ struct vgpu_info {
 #define VGPU_BLOB_SHAREABLE 2u
 
 /* Memory of the host's GPU stack. A mappable one is in the host-visible window, and the kernel sees it at
- * 'ptr', which is also its physical address plus KERNEL_VA_OFFSET; else ptr is NULL. */
+ * 'ptr', where arch_map_io() put it; else ptr is NULL. */
 struct vgpu_blob {
     uint32_t res_id;
     uint64_t offset, size;              /* in the window (mappable only); size is the rounded one */

@@ -11,6 +11,10 @@
  * default (and Linux's ET_EXEC programs are). */
 #define USER_BASE   0x400000ull
 #define USER_TOP    0x800000000000ull   /* 128 TB */
+/* The low window (include/mm.h): programs linked below USER_BASE, as some are at 2 MB. Such a program may go on
+ * past USER_BASE, up to where the font atlas lies. */
+#define USER_LOW_BASE 0x200000ull
+#define USER_LOW_END  (USER_BASE + 0x38000000ull)
 
 /* Frequency of the counter user code reads for the time (the TSC); the platform measures it */
 extern uint64_t x86_tsc_hz;

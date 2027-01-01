@@ -28,7 +28,8 @@
 #define PROC_WIN_CHUNK 8
 
 /* Layout of the user address space (all inside the first gigabyte above USER_BASE: three page-table pages) */
-#define USER_BRK_END    (USER_BASE + 0x10000000ull)     /* the program and its brk() heap lie below */
+#define USER_BRK_END    (USER_BASE + 0x10000000ull)     /* the program and its brk() heap lie below; one of the
+                                                         * low window (mm.h) goes up to USER_LOW_END instead */
 #define USER_MMAP_BASE  (USER_BASE + 0x40000000ull)     /* mmap, window surfaces: grows up, to the top */
 #define USER_MMAP_END   USER_TOP
 #define USER_FONT_BASE  (USER_BASE + 0x38000000ull)     /* the font atlas, read-only, same pages in every process */
@@ -167,7 +168,7 @@ struct pmem {
     struct vma *vmas;                   /* sorted by address, none overlapping */
     int        nvmas, vma_cap;
     uint64_t   brk_start, brk;
-    uint64_t   image_end;               /* the program's segments lie in [USER_BASE, image_end) */
+    uint64_t   image_start, image_end;  /* the program's segments lie in [image_start, image_end) */
     uint64_t   args, args_bytes;        /* where the argument strings were put (/proc/self/cmdline) */
     uint32_t   mem_max;                 /* most pages it may have mapped (mm.pages, shared included), 0 = no limit */
     uint32_t   refs;                    /* processes that use it */

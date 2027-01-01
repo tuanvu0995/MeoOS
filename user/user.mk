@@ -49,17 +49,21 @@ USER_TESTS := $(filter-out dsptest,$(if $(TESTS),$(patsubst user/tests/%.c,%,$(w
               $(if $(TESTS),$(if $(filter 1,$(AUDIO)),dsptest))
 
 # pietest is a program as other toolchains make them: static-PIE, no libc3, its own start. lowexec (linked at
-# 0x400000) and needsinterp (names a dynamic linker) are the same object linked so that the loader refuses it;
+# 1 MB) and needsinterp (names a dynamic linker) are the same object linked so that the loader refuses it;
 # outloader names one outside the system, and testloader is what loadertest puts there. pie2mib and pie128m are
 # pietest with segments aligned to 2 MB and 128 MB; outloader and testloader are linked with 2 MB too.
-PIE_TESTS := $(if $(TESTS),pietest pie2mib pie128m lowexec needsinterp outloader testloader) $(if $(filter 1,$(TEST)),pietest)
+PIE_TESTS := $(if $(TESTS),pietest pie2mib pie128m lowexec lowfix needsinterp outloader testloader) $(if $(filter 1,$(TEST)),pietest)
 USER_TESTS := $(sort $(USER_TESTS) $(PIE_TESTS))
 $(BUILD)/user/user/tests/%.c.o: USER_CFLAGS += -Iuser/tests/arch/$(ARCH)
 PIE_OBJ := $(BUILD)/user/user/tests/pietest.c.o
-LOW_LINK ?= 0x400000       # below where programs are loaded (arch.mk)
+LOW_LINK := 0x100000       # below every place a program is loaded (include/mm.h)
 LOADER_OBJ := $(BUILD)/user/user/tests/testloader.c.o
 $(PIE_OBJ) $(LOADER_OBJ): USER_CFLAGS += -fpie -ftls-model=local-exec -fno-tree-loop-distribute-patterns   # no memset: no library
 PIE_LINK = @mkdir -p $(dir $@) && $(CC) -nostdlib $(USER_ARCH_LDFLAGS) $(PIE_OBJ) -o $@
+# lowfix is not position independent: linked where Linux toolchains put such a program, which the loader accepts
+$(BUILD)/user/apps/lowfix.elf: $(BUILD)/user/user/tests/lowfix.c.o
+	@mkdir -p $(dir $@)
+	$(CC) -nostdlib $(USER_ARCH_LDFLAGS) $< -o $@ -static -Wl,-Ttext-segment=0x200000
 $(BUILD)/user/apps/pietest.elf: $(PIE_OBJ)
 	$(PIE_LINK) -Wl,-pie -Wl,--no-dynamic-linker -Wl,-z,relro
 ALIGN_2MB := -Wl,-z,max-page-size=0x200000

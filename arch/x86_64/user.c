@@ -233,7 +233,7 @@ bool arch_thread_frame(struct uthread *u, const uint64_t *a, uint64_t sp)
 {
     uint64_t pc = a[F_RIP];                     /* 'a' is the frame of the system call */
     if (!sp) sp = a[F_RSP];
-    if (pc < USER_BASE || pc >= USER_TOP || sp <= USER_BASE || sp > USER_TOP) return false;
+    if (!user_addr(pc) || !user_addr(sp - 1)) return false;
     memcpy(u->frame, a, F_WORDS * sizeof(u->frame[0]));
     u->frame[F_RAX] = 0;
     u->frame[F_RSP] = sp;

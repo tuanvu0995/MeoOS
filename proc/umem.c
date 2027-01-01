@@ -116,6 +116,7 @@ struct pmem *pmem_fork(struct proc *p, int owner)
     }
     m->brk_start = from->brk_start;
     m->brk = from->brk;
+    m->image_start = from->image_start;
     m->image_end = from->image_end;
     m->args = from->args;
     m->args_bytes = from->args_bytes;
@@ -244,7 +245,7 @@ static void vma_join(struct proc *p, int i)
 
 struct vma *vma_add(struct proc *p, uint64_t start, uint64_t end, int kind, int prot)
 {
-    if (start >= end || start < USER_BASE || end > USER_TOP) return NULL;
+    if (start >= end || !user_range(start, end)) return NULL;
     if (vma_overlaps(p, start, end) || !vma_room(p, 1)) return NULL;
     int i = vma_at(p, start);
     vma_insert(p, i, (struct vma){ .start = start, .end = end, .kind = (uint8_t)kind, .prot = (uint16_t)prot });
@@ -656,7 +657,7 @@ void proc_fault_fatal(struct proc *p, uint64_t addr)
 /* The page if it is there or can be made without giving up the memory lock */
 static void *page_locked(struct proc *p, uint64_t uaddr, bool write)
 {
-    if (uaddr < USER_BASE || uaddr >= USER_TOP) return NULL;
+    if (!user_addr(uaddr)) return NULL;
     uint64_t va = uaddr & ~(uint64_t)(PAGE_SIZE - 1);
     int prot = 0;
     uint8_t *pg = mm_lookup(&p->mem->mm, va, &prot);

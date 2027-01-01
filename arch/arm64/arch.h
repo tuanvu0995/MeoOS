@@ -9,11 +9,16 @@
 /* The user address space (include/mm.h) */
 #define USER_BASE   0x100000000ull      /* 4 GB: programs are linked here; the kernel is mapped below */
 #define USER_TOP    0x8000000000ull     /* 512 GB: all that 39-bit addresses reach */
+/* The low window, for programs that other toolchains link at a fixed low address (ET_EXEC below USER_BASE): the
+ * first gigabyte without its first 2 MB. The kernel maps nothing there once the MMU is on. */
+#define USER_LOW_BASE 0x200000ull
+#define USER_LOW_END  0x40000000ull
 
-/* Kernel addresses and physical addresses (include/hal.h). Below 4 GB the kernel is identity mapped (TTBR0:
- * devices, the image, the heap). Programs start at 4 GB, so RAM from there up is seen through the upper half
- * (TTBR1), at KERNEL_HIGH_BASE plus the physical address: up to 512 GB, 39 bits again. */
+/* Kernel addresses and physical addresses (include/hal.h). RAM from 1 GB to 4 GB is identity mapped (TTBR0: the
+ * image, the heap). The first gigabyte (devices) and RAM from 4 GB up are seen through the upper half (TTBR1), at
+ * KERNEL_HIGH_BASE plus the physical address, up to 512 GB (39 bits again): the lower addresses are the programs'. */
 #define ARCH_OWN_VIRT_TO_PHYS
+#define KERNEL_IO_END    0x40000000ull             /* physical: devices lie below, RAM from here */
 #define KERNEL_LOW_END   0x100000000ull
 #define KERNEL_HIGH_BASE 0xffffff8000000000ull
 #define KERNEL_HIGH_END  0x8000000000ull            /* physical: the first address the upper half cannot show */
@@ -24,7 +29,7 @@ static inline uint64_t virt_to_phys(const void *p)
 }
 static inline void *phys_to_virt(uint64_t pa)
 {
-    return (void *)(uintptr_t)(pa < KERNEL_LOW_END ? pa : KERNEL_HIGH_BASE + pa);
+    return (void *)(uintptr_t)(pa >= KERNEL_IO_END && pa < KERNEL_LOW_END ? pa : KERNEL_HIGH_BASE + pa);
 }
 /* Maps the RAM from 4 GB up to the physical address `end` into the upper half. Boot, before anybody uses it. */
 void arch_map_high_ram(uint64_t end);
