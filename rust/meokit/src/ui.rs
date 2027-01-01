@@ -112,7 +112,7 @@ const EV_SCALE: u8 = 23;
 const EV_MOUSE_LEAVE: u8 = 13;
 // 11 to 13 (moved, session, mouse leave) are not this event
 const EV_OPEN: u8 = 14;
-use crate::win::{EV_FILE_PICKED, EV_HANDOFF, EV_POINTER_LOCK, EV_RAW_MOTION};
+use crate::win::{EV_FILE_PICKED, EV_HANDOFF, EV_KEYAPP, EV_POINTER_LOCK, EV_RAW_MOTION};
 const SECRETS: usize = 16; // password texts a window remembers
 const EV_WINDOWS: u8 = 17; // only an app that called windows::list is sent it
 const EV_FRAME: u8 = 22; // the answer to a frame request (`Ui::confirm_frames`)
@@ -606,6 +606,7 @@ pub struct Ui {
     handoff_req: Notice,
     /// The answer of the system's Open dialog, until the chooser that asked reads it (sandboxed apps).
     picked: Option<(u32, bool)>,
+    keyapp: Option<(u32, u8)>,
     /// The pointer is locked to the window, and how far the mouse moved in this frame while it is.
     locked: bool,
     raw: (i32, i32),
@@ -1047,6 +1048,7 @@ impl Ui {
             }
             EV_HANDOFF => self.handoff_req.raise(),
             EV_FILE_PICKED => self.picked = Some((e.key, e.button == 1)),
+            EV_KEYAPP => self.keyapp = Some((e.key, e.button)),
             EV_RAW_MOTION => self.raw = (self.raw.0 + e.x, self.raw.1 + e.y),
             EV_POINTER_LOCK => self.locked = e.down != 0,
             EV_OPEN => {
@@ -1108,6 +1110,12 @@ impl Ui {
     }
 
     /// The answer to the request with this number, once; an answer to an older one is not it.
+    pub(crate) fn keyapp_answered(&mut self, request: u32) -> Option<u8> {
+        let (_, result) = self.keyapp.filter(|p| p.0 == request)?;
+        self.keyapp = None;
+        Some(result)
+    }
+
     pub(crate) fn file_picked(&mut self, request: u32) -> Option<bool> {
         let (_, chosen) = self.picked.filter(|p| p.0 == request)?;
         self.picked = None;
@@ -5841,6 +5849,7 @@ impl Window {
             windows_changed: false,
             handoff_req: Default::default(),
             picked: None,
+            keyapp: None,
             locked: false,
             raw: (0, 0),
             secret_shown: false,

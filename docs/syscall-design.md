@@ -297,7 +297,7 @@ that name musl's `rcrt1.o` are in `build_linux_probe()` of `tools/proc-test.py`.
   | 0x1090-0x109F | camera: `C3_cam_list` 0x1090, `C3_cam_open` 0x1091 ([camera-design.md](camera-design.md)) | `proc/sys_cam.c` | 0x1092-0x109F reserved |
   | 0x10A0-0x10A3 | Trash (`C3_trash` 0x10A0) | - | reserved |
   | 0x10A4-0x10AF | disks and volumes ([disks-design.md](disks-design.md)) | `include/disk_abi.h` | 0x10A4 `C3_volumes`, 0x10A5 `C3_disks`, 0x10A6 `_disk_parts`, 0x10A7 `_mount`, 0x10A8 `_unmount`, 0x10A9 `_erase`, 0x10AA `_check`, 0x10AB `_job`, 0x10AC `_safety` |
-  | 0x10B0-0x10BF | KeyApp | `include/keyapp.h` | 0x10B0 `C3_keyapp_account`, 0x10B1 `_verify`, 0x10B2 `_vault_dir` |
+  | 0x10B0-0x10BF | KeyApp | `include/keyapp.h` | 0x10B0 `C3_keyapp_account`, 0x10B1 `_verify`, 0x10B2 `_vault_dir`, 0x10B6 `_ask`, 0x10B7 `_take`, 0x10B8 `_agent`, 0x10B9 `_ctl` (0x10B4 and 0x10B5 are driver install and remove, `include/c3os_syscall.h`) |
   | 0x10C0-0x10CF | login and session | `include/session_syscall.h` | 0x10C0 `C3_session_state`, 0x10C1 `_verify`, 0x10C2 `_admin`, 0x10C3 `_lock`, 0x10C4 `_logout`, 0x10C5 `_password` |
   | 0x10D0-0x10DF | packages, second block | `include/pkg.h` | 0x10D0 `C3_pkg_needed_by`, 0x10D1 `C3_pkg_codecs` |
   | 0x10E0-0x10EF | what plays (media controls) | `include/media.h` | 0x10E0 `C3_media_publish`, 0x10E1 `C3_media_wait` |
@@ -308,7 +308,8 @@ that name musl's `rcrt1.o` are in `build_linux_probe()` of `tools/proc-test.py`.
   | 0x1130-0x113F | app icons since ABI 11 | `include/c3os_syscall.h`, `include/pkg.h` | 0x1130 `C3_app_list`, 0x1131 `C3_pkg_install`, 0x1132 `_icon`, 0x1133 `_progress` |
   | 0x1140-0x114F | the Open dialog of sandboxed apps ([sandbox-design.md](sandbox-design.md#a-file-the-user-picks)) | `include/c3os_syscall.h`, `proc/sys_filepick.c` | 0x1140-0x1144 |
   | 0x1150-0x115F | Wi-Fi for System Settings ([wifi.md](wifi.md)) | `include/wifi_service.h`, `kernel/wifi.c` | 0x1150-0x1155 |
-  | 0x1160 and up | free: the next block starts at 0x1160 (the kernel's table ends at 0x11FF, `C3_MAX` in `proc/syscall.c`) | | |
+  | 0x1160-0x116F | Bluetooth | `include/bt_service.h` | 0x1160 `C3_bt_status`, 0x1161 `C3_bt_request` |
+  | 0x1170 and up | free: the next block starts at 0x1170 (the kernel's table ends at 0x11FF, `C3_MAX` in `proc/syscall.c`) | | |
 
   **ioctl requests** that are MeoOS's own are registered the same way. Linux requests keep their Linux values
   (`TIOCGWINSZ` 0x5413, `TIOCSWINSZ` 0x5414, `FIONREAD` 0x541B, `FIONBIO` 0x5421).
@@ -823,6 +824,8 @@ Planned, in this order:
 | 0x1038 | `C3_tz_table(out, max)`: the time zone table of the system image ([clock.md](clock.md)): copies at most `max` bytes (nothing when `max` is 0 or less) into the caller's buffer and returns the size of the table; `-EFAULT` for a buffer the caller cannot write. Restricted processes are refused, as for every call not on their list | - |
 | 0x10E0, 0x10E1 | `C3_media_publish(info)`, `C3_media_wait(button, timeout_ms)`: the caller's entry in Quick controls and on the lock screen, and the commands sent to it ([media-controls.md](media-controls.md)) | publish: system apps |
 | 0x10B0-0x10B2 | `C3_keyapp_account(name, max)`, `C3_keyapp_verify(password, &wait)`, `C3_keyapp_vault_dir(dir, max, create)`: the caller's account, a rate-limited check of its login password, its vault folder ([keyapp-design.md](keyapp-design.md)) | the KeyApp program only |
+| 0x10B6-0x10B7 | `C3_keyapp_ask(win, ask, request)`, `C3_keyapp_take(win, result)`: save or fill one web password; KeyApp asks the user ([keyapp-design.md](keyapp-design.md#65-web-passwords)) | vendor-signed packages, their own window |
+| 0x10B8-0x10B9 | `C3_keyapp_agent`, `C3_keyapp_ctl`: KeyApp's side of the question, and the vault lock | the KeyApp program only |
 | 0x1100-0x1104 | `C3_win_drag_begin(id, desc)`, `_answer(id, op, word)`, `_take(token, out, max)`, `_open(token, index)`, `_peek(serial, out, max)`: drag and drop ([gui.md](gui.md#drag-and-drop)); `-ENOENT` not the caller's window or token, `-EINVAL` or `-EPERM` refused | own windows and tokens; peek: system programs |
 | 0x1140-0x1144 | `C3_file_pick(win, pick)` (NULL: take it back), `_take(win, out)`: ask the user for a file and get it read-only; `_answer(fd)`, `_info(out)`, `_attach(win)`: the chooser the system started ([filepick.h](../include/filepick.h)); `-EPERM` not the moment or not that program, `-EBUSY` a dialog is up, `-ENOENT` nothing to take | own window; the last three: that chooser only |
 | 0x1150-0x1155 | `C3_wifi_status(out)`, `_scan()`, `_list(out, max)` (the number filled), `_join(join)`, `_leave()`, `_forget(ssid, len)`: Wi-Fi ([wifi.md](wifi.md), structs in [netapi.h](../include/netapi.h)); a password goes in only; `-ENODEV` no adapter, `-EBUSY` scanning, `-ENOENT` not remembered, -100 Wi-Fi off | System Settings only, else `-EPERM` |

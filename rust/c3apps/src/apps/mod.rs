@@ -13,6 +13,8 @@ pub mod filechooser;
 pub mod sharedialog;
 pub mod hello;
 pub mod keyapp;
+mod keyapp_store;
+mod keyask;
 pub mod info;
 pub mod nettest;
 pub mod notes;

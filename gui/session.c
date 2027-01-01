@@ -9,6 +9,7 @@
 #include "privsign.h"
 #include "handoff_server.h"
 #include "filepick_server.h"
+#include "keyask_server.h"
 #include "win.h"
 #include "users.h"
 #include "vfs.h"
@@ -382,6 +383,7 @@ static void enter(const struct user *u, bool has_pw, const uint8_t *key)
     admin_session_changed();
     handoff_session_changed();
     filepick_cancel_all();
+    keyask_cancel_all();
     epoch++;
     signins++;
     note[0] = 0;
@@ -558,6 +560,7 @@ static void password_changed(const char *name, const char *old_pw, const char *n
     if (new_pw[0]) derive(name, new_pw, k_new);
     if (old_pw && old_pw[0]) derive(name, old_pw, k_old);
     gui_lock();
+    keyask_forget(u.uid);                       /* a vault held open was opened with the old password */
     notify_ev(&(struct session_event){ .type = SESSION_EV_PASSWORD, .uid = u.uid, .key = new_pw[0] ? k_new : NULL,
                                        .old_key = old_pw && old_pw[0] ? k_old : NULL });
     gui_unlock();
@@ -808,6 +811,7 @@ int session_lock(void)
         admin_session_changed();
         handoff_session_changed();
         filepick_cancel_all();
+        keyask_cancel_all();
         epoch++;
         pw_clear();
         note[0] = 0;
@@ -834,6 +838,7 @@ int session_logout(void)
         admin_session_changed();
         handoff_session_changed();
         filepick_cancel_all();
+        keyask_cancel_all();
         epoch++;
         busy = leaving = true;
         pw_clear();

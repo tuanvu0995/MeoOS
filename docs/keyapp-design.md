@@ -1,21 +1,22 @@
 # KeyApp: the system vault for secrets
 
 KeyApp is the MeoOS counterpart of the macOS Keychain: a system app that keeps passwords, secure notes and
-keys/tokens encrypted on the data partition, and (later) stores secrets for other apps.
+keys/tokens encrypted on the data partition. It also keeps the web passwords of a browser (section 6.5); a general
+store for other apps' secrets is planned.
 
 **State of this version:** built and tested in QEMU `virt` as a process of its own (section 8, which also says what
 was not tested).
 
 ```
- KeyApp GUI (rust/c3apps/src/apps/keyapp.rs)          other apps (planned, section 6)
-        │                                                      │
+ KeyApp GUI (rust/c3apps/src/apps/keyapp.rs)          "keyapp ask" (keyask.rs): web passwords of
+        │                                              vendor apps, section 6.5
         ▼                                                      ▼
  keyvault crate (rust/keyvault): file format, key slots, items, password generator
         │  thin FFI (rust/keyvault/src/mono.rs)
         ▼
  Monocypher (third_party/monocypher): Argon2id, XChaCha20-Poly1305, crypto_wipe, crypto_verify
- ═══════════════ all of the above is one process, /system/apps/keyapp ═══════════════
-        │  system calls: files, windows, clipboard, settings, session, getrandom, and three of its own (section 6.4)
+ ═════ all of the above is /system/apps/keyapp; the window and the question are two processes of it ═════
+        │  system calls: files, windows, clipboard, settings, session, getrandom, and its own (section 6.4)
         ▼
  kernel: proc/sys_keyapp.c, lib/keyapp_sys.c (account, login password check, vault folder)
 ```
@@ -288,7 +289,8 @@ Associated data: slot = `"C3KV-slot" + header[0..6] + vault id + slot[0..32]`; b
 `"C3KV-body" + header[0..32]`; item field = `"C3KV-item" + vault id + item id + field number`.
 
 Saving: serialize everything, write `vault.tmp`, close it, rename it over `vault.kv` (littlefs renames
-atomically and is power-loss safe). A stale `vault.tmp` is deleted at start.
+atomically and is power-loss safe). A stale `vault.tmp` is deleted at start unless a save is going on. Saves of the
+two KeyApp programs are serialized by a kernel lock and start from what is on disk (section 6.5).
 
 ## 5. Random numbers
 
@@ -323,7 +325,7 @@ function, in `lib/keyapp_sys.c` (C side) or keyapp.rs (marked `SEAM`).
 | Vault removed with its account | `user_secrets_remove(uid)`, the strong definition of the hook `user_delete()` calls with `delete_secrets` (`userdel --delete-secrets`) | `user_secrets_remove`, `keyapp_vault_remove`, declared in `include/users.h` |
 | Password changed | previous-password prompt (section 2) | `do_unlock`, `do_previous`, `do_current` |
 | Vault folder | checked and created with root's rights for the calling process's uid (security summary, point 5) | `C3_keyapp_vault_dir`, `vault_dir` |
-| Other apps' secrets | none: no IPC and no caller identity | section 6.5, library support only |
+| Web passwords of apps | four system calls, caller judged by the kernel (section 6.5) | `keyask::run`, `gui/keyask.c` |
 
 ### 6.1 Login work
 
@@ -353,6 +355,9 @@ The sandbox is in this base, with grants **per user**: every sandbox call means 
 as (`kernel/sandbox_sys.c`), as KeyApp's own calls do. KeyApp does not use it yet, because no app can ask it for
 anything (section 6.5).
 
+Web passwords (section 6.5) do not go through a permission. The rest of this section is for the other apps'
+secrets that are still **planned**.
+
 * **Caller identity comes from the kernel only**: `struct proc` carries `app_id[32]` and `is_system`. KeyApp
   never trusts an app id sent inside a request. App ids are `[a-z0-9-]{1,31}`. The vault's owner field holds
   any UTF-8 string up to 1024 bytes (`MAX_FIELD`), so every valid app id fits; the library does not check the
@@ -372,19 +377,14 @@ anything (section 6.5).
 ### 6.3 Processes work
 
 Built: KeyApp is a program of the system image (`rust/c3apps/src/bin/keyapp.rs`), started by name from the Start menu
-or the shell. **Planned** by the processes work, and needed for section 6.5:
-
-* **Local sockets**: AF_UNIX stream sockets. KeyApp's service binds `/run/keyapp`; clients connect to it.
-* **Peer identity**: `C3_peer(fd, struct c3_peer *)`, syscall 0x1028, fills `{pid, uid, app_id[32],
-  is_system}` for the other end of a connected socket. This is the identity used for `owner` in section 6.5.
-* **Windowless services** are started from the init list or on demand. The KeyApp service (answers requests,
-  no window) and the KeyApp window can then be two programs sharing the `keyvault` crate; today there is only
-  the window.
+or the shell for its window, and by the kernel as `keyapp ask` for a web password (section 6.5). Apps reach it
+through system calls, not through sockets: a general secret service for third-party apps, with local sockets and
+peer identity, is **planned**.
 
 ### 6.4 System calls KeyApp uses
 
-Its own three (`include/keyapp.h`; handlers in `proc/sys_keyapp.c`, work in `lib/keyapp_sys.c`, wrappers in
-`user/lib/keyapp.c`). Their block is 0x10B0-0x10BF in the registry of
+Its own (`include/keyapp.h`; wrappers in `user/lib/keyapp.c`). Three are for the vault of the window (handlers in
+`proc/sys_keyapp.c`, work in `lib/keyapp_sys.c`) and four for web passwords (`proc/sys_keyask.c`). Their block is 0x10B0-0x10BF in the registry of
 [syscall-design.md](syscall-design.md).
 
 | Number | Call | Result |
@@ -392,8 +392,12 @@ Its own three (`include/keyapp.h`; handlers in `proc/sys_keyapp.c`, work in `lib
 | 0x10B0 | `C3_keyapp_account(name, max)` | the account's name; 0 = it has a login password, 2 = it has none |
 | 0x10B1 | `C3_keyapp_verify(password, &wait)` | 0 right, 1 wrong, 2 the account has no password, 3 too many wrong attempts, nothing was checked, `wait` = seconds |
 | 0x10B2 | `C3_keyapp_vault_dir(dir, max, create)` | the path; 0 ready, 1 no folder yet, 2 a folder is unsafe, 3 `vault.kv` is unsafe |
+| 0x10B6 | `C3_keyapp_ask(win, ask, 0)`, `(win, NULL, request)` cancels | the request number; `-EPERM` not allowed or no fresh press, `-EBUSY` another question is open, `-EINVAL` bad origin, account or password. Caller: a vendor package, its own window |
+| 0x10B7 | `C3_keyapp_take(win, result)` | after `WIN_EV_KEYAPP` said saved or filled, once; else `-ENOENT`. Caller: the window and process that asked |
+| 0x10B8 | `C3_keyapp_agent(op, ...)`: wait for a request, attach the dialog, still pending?, answer | only `keyapp`; only the process the kernel started gets requests |
+| 0x10B9 | `C3_keyapp_ctl(op)`: take or release the vault lock, forget the held key | only `keyapp` |
 
-Rules that hold for all three: the caller must be the program `keyapp` from the read-only system image
+Rules that hold for the first three: the caller must be the program `keyapp` from the read-only system image
 (`proc->is_system` and `proc->app_id`, both set by the loader), everyone else gets `-EACCES`, other system apps
 included; the account is the uid of the calling process and there is no uid argument; pointers go through
 `strncpy_from_user` and `copy_to_user`, so a bad one gives `-EFAULT`; a buffer that is too small gives `-ERANGE`
@@ -416,19 +420,95 @@ What each direct kernel call of the in-kernel version became:
 | Cryptography | the kernel image's Monocypher | Monocypher linked into the program |
 | Vault removal for account deletion | `keyapp_vault_remove`, `user_secrets_remove` | unchanged: kernel code called by account removal, not reachable by a system call |
 
-### 6.5 Planned API for other apps (not implemented: it needs 6.2 and 6.3)
+### 6.5 Web passwords
 
-```
- put(service, account, secret)        -> ok            // owner = caller's app id, taken from the kernel
- get(service, account)                -> secret        // own items only
- delete(service, account)             -> ok
- get_other(owner, service, account)   -> secret        // needs SBX_KEYCHAIN_OTHERS + the user's consent
+A browser keeps the passwords of web sites in the vault without ever seeing the vault: it asks for one login to be
+saved or filled, and the user answers in a window of KeyApp that the browser does not control
+(`include/keyapp.h`; `proc/sys_keyask.c`, `gui/keyask.c`, `rust/c3apps/src/apps/keyask.rs`).
+
+```mermaid
+sequenceDiagram
+    participant App as Browser UI process
+    participant Sys as Kernel (gui/keyask.c)
+    participant Ask as keyapp ask
+    participant V as vault.kv
+    App->>Sys: C3_keyapp_ask(win, save or fill)
+    Sys->>Sys: vendor package? window focused? fresh click or key?
+    Sys->>Ask: start it if none is waiting
+    Ask->>Sys: C3_keyapp_agent(REQUEST)
+    Sys-->>Ask: app name and id, origin, account, password
+    Ask->>Sys: C3_keyapp_agent(ATTACH): dialog over the app's window
+    Note over Ask: the user types the login password if the vault is locked here, then agrees
+    Ask->>V: save: lock, re-read, change, write vault.tmp, rename
+    Ask->>Sys: C3_keyapp_agent(ANSWER, result)
+    Sys-->>App: WIN_EV_KEYAPP
+    App->>Sys: C3_keyapp_take(win): account and password, once
 ```
 
-The vault library is ready for it: every item has an `owner` (empty = created by the user in KeyApp), with
-`find(owner, service, account)`, `put_app_secret`, `remove`, and `purge_owners`. Because the vault can only be
-changed while it is unlocked, requests that arrive while it is locked must make KeyApp ask the user to
-unlock first.
+**Who may ask**: the main program of an installed package **signed by the vendor** (`pkg_signer_is_vendor`; today
+Lara). Refused: helpers (so no web process), restricted and masked processes, programs started outside their
+loader, system programs. The kernel judges this from its own process record (`exe` is the package's `app.elf`),
+never from anything the program passes. Giving other apps this right later changes only that check.
+
+**What an app gets**: only logins it saved itself. There is no call that lists anything. A web login is an item of
+kind Login whose `owner` is `<app id>@vendor`, set from the kernel's record, so a package with the same id from
+another signer gets nothing; `url` is the origin, and the title is the host. Items the user typed into KeyApp have
+no owner and are never offered, and editing an app's item in KeyApp keeps its owner. KeyApp's window shows the
+owner as "Stored by".
+
+**Origin**: `scheme://host[:port]`, `http` or `https`, lower-case ASCII (punycode) or a bracketed IPv6 address,
+no default port, no path and no user name. `keyapp_ask_valid` (`lib/keyapp_rules.c`) refuses anything else, and
+refuses accounts and passwords that are not UTF-8 or hold control or text-direction characters (255 bytes each).
+Matching is exact: no subdomain and no scheme fallback. The browser takes the origin from the committed URL in its
+UI process, never from a message of the page, checks it again before filling and cancels the request when the
+page is left.
+
+**When it may ask**: the app's window has the focus.
+
+* **Fill** needs a click or key press that has just happened and was not used before (the rule of the Open dialog),
+  because it hands a password out.
+* **Save** needs one at most 30 s old, used or not: a browser asks only once the site has accepted the sign-in,
+  which takes a while, and a save hands nothing back.
+
+**The question**: the dialog shows the app's name and id (a package chooses its own name), the whole origin, which
+is wrapped and never cut, "Not secure" for `http`, and the account. A save offers Save, Not now and Never (the title
+is "Update password?" when the account is saved already, and the account name can be corrected). A fill offers
+Fill and Cancel, with a choice of accounts when several are saved and the app named none. It is the system's
+trusted window, with the rules of the Open dialog ([sandbox-design.md](sandbox-design.md#a-file-the-user-picks));
+in addition its buttons do nothing for the first 0.5 s, Enter confirms only from the login password field, and it
+gives up after 110 s. When unlocking leaves nothing to choose (a save, or one account to fill), the button press
+that unlocked is the yes. A fill with nothing saved answers "not saved" without a dialog when no password is needed
+to know it.
+
+**Results**: saved, filled, not now, never, not saved, failed (the vault cannot be read or written) and cancelled.
+"Never" is only reported: the app keeps that list. A lock of the screen, log out, a dialog that is not up within
+10 s, the end of `keyapp ask` and the closing of the app's window all end a request without a password. One
+request waits at a time, system wide (`-EBUSY`). The kernel holds the password only until the app takes it (or
+until the request ends) and wipes it.
+
+**How long the vault stays open**: `keyapp ask` keeps the unlocked vault, without a window, for
+`ASK_UNLOCKED_MIN` = **5 minutes** after the user's last yes (the one place it is set, in keyask.rs); in that time
+a request takes one click. A cancelled request does not extend it. The process ends, and the key with it, when
+the time is over, and at once on a lock of the screen, log out, a change of the login password, and the Lock
+button or Ctrl+L in KeyApp's window. While nothing is held and nothing asked, no process runs. There are no core
+dumps.
+
+**Two writers of one vault**: KeyApp's window and `keyapp ask` can run at the same time. Every save in both goes
+through `commit` (`keyapp_store.rs`): take the kernel's vault lock, read `vault.kv` again with the key already held
+(`Vault::reload`), apply the one change, write `vault.tmp`, rename it, release. When the file no longer opens with
+that key, nothing is written. The kernel releases the lock when its holder ends.
+
+**Limits**:
+
+* The system cannot check that a browser really is on the origin it names. "Own items only" is what contains
+  that: a lying or compromised app gets at most what it saved itself, and each time the user sees the origin and
+  agrees.
+* The page's own process gets the password once the browser fills it in.
+* The password passes through kernel memory, as the login password does.
+* A browser with no vault yet can save: the first save creates it.
+* There is no per-app permission: the vendor signature is the gate. `SBX_KEYCHAIN_OTHERS` is not used.
+* The planned purge of removed apps' items (section 6.2) must leave web logins alone: removing a browser must not
+  delete the user's passwords.
 
 ### 6.6 Follow-up: a vault that cannot be opened (planned, not implemented)
 
@@ -512,6 +592,17 @@ masked while it is typed and read-only while it is shown; a key or token is edit
 always edited in the open.
 
 ## 8. Tests
+
+**Web passwords** (section 6.5), QEMU with fresh disks and made-up passwords:
+
+| Case | Result |
+|---|---|
+| `tools/keyapp-web-test.py` on `qemu-virt` and on `qemu-pc`: refused origin, stale press, empty vault, save, update, fill, http beside https, cancel, lock, an item added in KeyApp's window beside a saved one, the same program outside its package | all passed |
+| `cargo test` in `rust/keyvault` (own logins only; reload takes over another writer's save) | 22 passed, 1 ignored |
+| `make -C tests/host ../../build-hosttests/keyapp_rules_test` (the origin and text rules) | 39 passed |
+
+Not tested: a real PC; two saves at the same moment in QEMU (the lock and the re-read are only covered by the
+reload test); log out and a password change while a question is open.
 
 **The current tree** (this branch on `main` 514d262, SenFS as the default file system), QEMU `virt`, fresh
 disks; passwords and secrets made up.

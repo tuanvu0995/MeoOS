@@ -285,6 +285,42 @@ impl<'a> Reader<'a> {
     }
 }
 
+fn open_body(master: &Secret, file: &[u8], body: &[u8]) -> Result<Secret, Error> {
+    let nonce: [u8; NONCE_LEN] = body[..NONCE_LEN].try_into().unwrap();
+    let mac: [u8; MAC_LEN] = body[NONCE_LEN..NONCE_LEN + MAC_LEN].try_into().unwrap();
+    mono::open(master.as_bytes(), &nonce, &mac, &body_ad(file), &body[SEAL_OVERHEAD..]).ok_or(Error::Corrupt)
+}
+
+/// The items and the next item id of a decrypted body.
+fn parse_items(plain: &[u8]) -> Result<(Vec<Item>, u64), Error> {
+    let mut r = Reader { b: plain, pos: 0 };
+    let count = r.u32()? as usize;
+    let next_id = r.u64()?;
+    if count > MAX_ITEMS {
+        return Err(Error::Corrupt);
+    }
+    let mut items = Vec::with_capacity(count);
+    for _ in 0..count {
+        let id = r.u64()?;
+        let kind = Kind::from_u8(r.u8()?).ok_or(Error::Corrupt)?;
+        let created = r.u64()?;
+        let modified = r.u64()?;
+        let owner = r.string()?;
+        let title = r.string()?;
+        let account = r.string()?;
+        let url = r.string()?;
+        let secret = r.sealed()?;
+        let note = r.sealed()?;
+        if id == 0 || id >= next_id {
+            return Err(Error::Corrupt);
+        }
+        items.push(Item { id, kind, created, modified, owner, title, account, url, secret, note });
+    }
+    if r.b[r.pos..].iter().any(|&b| b != 0) {
+        return Err(Error::Corrupt);
+    }    Ok((items, next_id))
+}
+
 impl Vault {
     /// A new, empty vault that opens with `password`.
     pub fn create(password: &[u8], params: KdfParams, rng: Rng) -> Result<Vault, Error> {
@@ -347,36 +383,30 @@ impl Vault {
             }
         }
         let master = master.ok_or(Error::WrongPassword)?;
-        let nonce: [u8; NONCE_LEN] = body[..NONCE_LEN].try_into().unwrap();
-        let mac: [u8; MAC_LEN] = body[NONCE_LEN..NONCE_LEN + MAC_LEN].try_into().unwrap();
-        let plain = mono::open(master.as_bytes(), &nonce, &mac, &body_ad(file), &body[SEAL_OVERHEAD..]).ok_or(Error::Corrupt)?;
-        let mut r = Reader { b: plain.as_bytes(), pos: 0 };
-        let count = r.u32()? as usize;
-        let next_id = r.u64()?;
-        if count > MAX_ITEMS {
-            return Err(Error::Corrupt);
-        }
-        let mut items = Vec::with_capacity(count);
-        for _ in 0..count {
-            let id = r.u64()?;
-            let kind = Kind::from_u8(r.u8()?).ok_or(Error::Corrupt)?;
-            let created = r.u64()?;
-            let modified = r.u64()?;
-            let owner = r.string()?;
-            let title = r.string()?;
-            let account = r.string()?;
-            let url = r.string()?;
-            let secret = r.sealed()?;
-            let note = r.sealed()?;
-            if id == 0 || id >= next_id {
-                return Err(Error::Corrupt);
-            }
-            items.push(Item { id, kind, created, modified, owner, title, account, url, secret, note });
-        }
-        if r.b[r.pos..].iter().any(|&b| b != 0) {
-            return Err(Error::Corrupt);
-        }
+        let plain = open_body(&master, file, body)?;
+        let (items, next_id) = parse_items(plain.as_bytes())?;
         Ok(Vault { vault_id, generation, slots, master, items, next_id })
+    }
+
+    /// Take over what `file`, the same vault written since, holds: another program of the same user has saved
+    /// it. The key already held opens it, so no password is asked. `WrongPassword` when the file is another
+    /// vault or its password was changed: the caller drops this one and asks again. Nothing changes on error.
+    pub fn reload(&mut self, file: &[u8]) -> Result<(), Error> {
+        let (vault_id, generation, slots, body_at) = Self::parse_header(file)?;
+        let same_password = self.slots.len() == slots.len() && self.slots.iter().zip(&slots).all(|(a, b)| a.raw == b.raw);
+        if vault_id != self.vault_id || !same_password {
+            return Err(Error::WrongPassword);
+        }
+        let body = &file[body_at..];
+        if body.len() != SEAL_OVERHEAD + le32(&body[NONCE_LEN + MAC_LEN..]) as usize {
+            return Err(Error::Format);
+        }
+        let plain = open_body(&self.master, file, body)?;
+        let (items, next_id) = parse_items(plain.as_bytes())?;
+        self.items = items;
+        self.next_id = next_id;
+        self.generation = generation;
+        Ok(())
     }
 
     /// The complete file image for the current content. Uses a fresh nonce; the generation goes up by one.
@@ -526,19 +556,28 @@ impl Vault {
         self.open_field(id, FIELD_NOTE, &it.note)
     }
 
-    // ---- for the planned app API (docs/keyapp-design.md, section 6) ----
+    // ---- web logins of apps (docs/keyapp-design.md, "Web passwords") ----
+    // `owner` must come from the kernel, never from the app.
 
-    /// The item an app stored under (service, account). `owner` must come from the kernel, never from the app.
-    pub fn find(&self, owner: &str, service: &str, account: &str) -> Option<&Item> {
-        self.items.iter().find(|i| i.owner == owner && i.title == service && i.account == account)
+    /// The logins `owner` saved for `origin`, and only those: never a user's item or another app's.
+    pub fn logins<'a>(&'a self, owner: &'a str, origin: &'a str) -> impl Iterator<Item = &'a Item> {
+        self.items.iter().filter(move |i| !owner.is_empty() && i.kind == Kind::Login && i.owner == owner && i.url == origin)
     }
 
-    /// Store or replace an app's secret for (service, account).
-    pub fn put_app_secret(&mut self, owner: &str, service: &str, account: &str, secret: &[u8], now: u64, rng: Rng) -> Result<u64, Error> {
-        let d = ItemData { kind: Kind::Key, owner, title: service, account, url: "", secret, note: &[] };
-        match self.find(owner, service, account).map(|i| i.id) {
-            Some(id) => self.update(id, &d, now, rng).map(|_| id),
-            None => self.add(&d, now, rng),
+    /// Store the login `owner` has for (origin, account), replacing the password of an existing one.
+    pub fn put_login(&mut self, owner: &str, origin: &str, account: &str, secret: &[u8], now: u64, rng: Rng) -> Result<u64, Error> {
+        if owner.is_empty() {
+            return Err(Error::NotFound);
+        }
+        let found = self.logins(owner, origin).find(|i| i.account == account).map(|i| (i.id, i.title.clone()));
+        let title = origin.split_once("://").map_or(origin, |(_, host)| host);
+        match found {
+            Some((id, title)) => {
+                let note = self.note(id)?;
+                let d = ItemData { kind: Kind::Login, owner, title: &title, account, url: origin, secret, note: note.as_bytes() };
+                self.update(id, &d, now, rng).map(|_| id)
+            }
+            None => self.add(&ItemData { kind: Kind::Login, owner, title, account, url: origin, secret, note: &[] }, now, rng),
         }
     }
 
