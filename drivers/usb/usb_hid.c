@@ -111,6 +111,7 @@ static const struct driver_device devices[] = {
 static bool usb_hid_match(const struct usb_iface *i)
 {
     const struct driver_device have = { .bus = DEVICE_BUS_USB, .class = i->class, .subclass = i->subclass, .protocol = i->protocol };
+    if (i->bt_proxy) return false;
     if (i->class == 3 && apple_wellspring9(i->vendor, i->product)) return true;    /* every HID interface of it */
     return device_matches(&devices[0], &have) || device_matches(&devices[1], &have);
 }

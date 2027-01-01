@@ -96,7 +96,10 @@ int main(void)
     struct usb_iface other = iface;
     CHECK(cls->match(&iface));
     other.class = 0xFF;
-    CHECK(cls->match(&other) && !cls->attach(&dev, &other));    /* vendor class: Broadcom and Apple only */
+    other.vendor = 0x1234;
+    CHECK(!cls->match(&other));                                     /* vendor class: Broadcom and Apple only */
+    other.vendor = 0x0a5c;
+    CHECK(cls->match(&other));
     other = iface;
     other.nep = 1;                                                  /* e.g. the voice interface */
     CHECK(!cls->attach(&dev, &other));
@@ -106,10 +109,18 @@ int main(void)
     struct usb_dev apple = { .vendor = 0x05ac, .product = 0x828f };
     other = iface;
     other.class = 0xFF;
+    other.vendor = 0x05ac;
+    CHECK(cls->match(&other));
     void *card = cls->attach(&apple, &other);
     CHECK(card && added && added->vendor == 0x05ac && added->product == 0x828f && added->vendor_data);
     if (card) cls->detach(card);
     CHECK(!added && buffers == 0);
+
+    SECTION("a MacBook's controller (05ac:8290): HCI in the standard class, beside its HID proxy");
+    CHECK(usb_is_bt_hci(0xE0, 1, 1, 0x05ac) && usb_is_bt_hci(0xE0, 1, 1, 0x8087));
+    CHECK(usb_is_bt_hci(0xFF, 1, 1, 0x05ac) && !usb_is_bt_hci(0xFF, 1, 1, 0x8087));
+    CHECK(!usb_is_bt_hci(3, 1, 1, 0x05ac) && !usb_is_bt_hci(3, 1, 2, 0x05ac));     /* its keyboard and mouse */
+    CHECK(!usb_is_bt_hci(0xE0, 1, 2, 0x05ac));                      /* not a Bluetooth one (UWB) */
 
     void *priv = cls->attach(&dev, &iface);
     CHECK(priv && added && !listening() && added->vendor == 0x1234);
