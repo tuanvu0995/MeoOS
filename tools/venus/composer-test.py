@@ -105,6 +105,11 @@ def composes(vm, what):
     check("composing" in s and n > 0 and failed == 0, "%s: %s" % (what, s), vm.sh("cat /var/log/composer.log") + vm.sh("dmesg | tail -15"))
 
 
+def phase(vm, want, what):
+    said = vm.sh("cat /proc/gpudesktop")
+    check(re.search(r"^phase %s\r?$" % want, said, re.M), "%s: phase %s" % (what, want), said)
+
+
 def composer_row(vm):
     lines = vm.sh("cat /proc/procs").splitlines()
     head = next(l.split() for l in lines if "RSS_KB" in l)
@@ -153,10 +158,12 @@ def main():
         time.sleep(7)
         log = vm.sh("dmesg | grep gpu-desktop")
         check("not installed" in log and "none" in status(vm), "without the package: the CPU desktop, and why", log)
+        phase(vm, "package", "without the package")
         pkg(vm, "install /data/in/third.c3pkg", False, "a meo-vulkan signed by a third party is refused")
         pkg(vm, "install /data/in/otherkey.c3pkg", False, "a meo-vulkan signed by an unknown key is refused")
         pkg(vm, "install /data/in/good.c3pkg", what="the package is installed")
         composes(vm, "the service picks it up")
+        phase(vm, "on", "while it composes")
         row = composer_row(vm)
         check(row and row["UID"] == "90", "it runs as uid 90 under the library's id", str(row))
 
@@ -206,6 +213,8 @@ def main():
             pkg(vm, "remove meo-vulkan", what="the package is removed")
         time.sleep(7)
         check("none" in status(vm) and not composer_row(vm), "removed: the CPU desktop, and no composer", status(vm))
+        phase(vm, "package", "removed")
+        check("@@1@@" in vm.sh("test -e /data/system/gpu-desktop.mark; echo @@$?@@"), "removed: no mark is left")
         pkg(vm, "install /data/in/good.c3pkg", what="installed again")
         composes(vm, "and composing again")
         vm.sh("sync")                       # the mark is still there: the power goes before the start has proved itself
@@ -217,6 +226,7 @@ def main():
         time.sleep(8)
         log = vm.sh("dmesg | grep gpu-desktop")
         check("did not get through" in log and "none" in status(vm), "after a cut start nothing is tried", log)
+        phase(vm, "blocked", "after a cut start")
         vm.sh("rm /data/system/gpu-desktop.mark")
         composes(vm, "without the mark it composes")
         time.sleep(65)
@@ -232,6 +242,7 @@ def main():
         vm.sh("settings set ui.gpu_desktop 0")
         time.sleep(3)
         check("none" in status(vm) and not composer_row(vm), "turned off: the CPU desktop", status(vm))
+        phase(vm, "off", "turned off")
     finally:
         vm.quit()
     print("\n%d of %d checks passed" % (sum(results), len(results)))

@@ -8,6 +8,7 @@
 #include "irqstat.h"
 #include "schedstat.h"
 #include "driver.h"
+#include "gpu_desktop.h"
 #include "pagecache.h"
 #ifdef CONFIG_AUDIO
 #include "audio.h"
@@ -158,6 +159,7 @@ static const struct { const char *name; int (*gen)(char *b, int max); int size; 
     { "audio", audio_proc, 224 + 20 * 100 },    /* a few lines, then at most 100 bytes for each of the 20 streams */
 #endif
     { "clock", gen_clock }, { "cpuinfo", gen_cpuinfo, MAX_CPUS * CPUINFO_PER_CORE }, { "cpus", gen_cpus, 16 + MAX_CPUS * CPUS_PER_CORE },
+    { "gpudesktop", gpudesktop_proc },
     { "hardware", hardware_proc, HARDWARE_PROC_SIZE },
     { "interrupts", irqstat_proc_interrupts, IRQSTAT_PROC_SIZE },
     { "meminfo", gen_meminfo },
@@ -191,12 +193,12 @@ int proc_find(const char *name)
     return -1;
 }
 
-/* The devices of a machine, and the drivers added for them, help to recognise it: not for the code of a package,
- * nor for one that gave up rights */
+/* The devices of a machine, the drivers added for them and what its GPU can do help to recognise it: not for the code
+ * of a package, nor for one that gave up rights */
 bool proc_may_open(int i)
 {
     const struct proc *p = (const struct proc *)current_task->proc;
-    bool closed = entries[i].gen == hardware_proc;
+    bool closed = entries[i].gen == hardware_proc || entries[i].gen == gpudesktop_proc;
 #ifdef CONFIG_MODULES
     closed |= entries[i].gen == modules_proc;
 #endif
