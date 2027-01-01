@@ -42,7 +42,7 @@ cp tools/githooks/pre-push "$(git rev-parse --git-path hooks)/pre-push"
 | `.github/workflows/full.yml` | a tag `v*`, or by hand (Actions, "full", "Run workflow") | `tools/test-round.py --pc` (amd64) and `tools/test-round.py --all` (ARM64) ([testing.md](testing.md#a-test-round)) |
 
 A new push to a pull request cancels the run of the previous one. When a run fails, its logs are kept for seven
-days as an artifact of the run.
+days as an artifact of the run; a full run also prints the end of each failed log in the job's own log.
 
 Not in the pull request run: `tools/proc-test.py` (one of its cases measures time and fails under emulation),
 `tools/pc-boot-test.py`, and `make -C tests/host` (some of its programs do not build on Linux yet).

@@ -5,7 +5,9 @@
 set -eu
 [ $# -gt 0 ] || { echo "usage: tools/ci/setup.sh amd64 [arm64]" >&2; exit 2; }
 rust=${RUSTUP_TOOLCHAIN:-stable}
-packages="openssh-client ovmf"
+# ipxe-qemu: the network cards' ROMs, without which QEMU does not start a machine that has one; ffmpeg: the media
+# of tests/cases/41_previews.py
+packages="openssh-client ovmf ipxe-qemu ffmpeg"
 targets=""
 toolchains=""
 for arch in "$@"; do
