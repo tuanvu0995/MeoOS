@@ -12,6 +12,8 @@
 #define C3OS_VERSION "0.0.0"            /* a file built on its own, outside the OS build */
 #endif
 
+extern const char os_build[];            /* build number, YYYYMMDDHHMM UTC (lib/build_number.c) */
+
 /* ---- lib ---- */
 void  *memset(void *d, int c, size_t n);
 void  *memcpy(void *d, const void *s, size_t n);

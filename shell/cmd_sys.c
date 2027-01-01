@@ -181,11 +181,11 @@ static int cmd_poweroff(struct tty *t, int argc, char **argv)
 static int cmd_uname(struct tty *t, int argc, char **argv)
 {
     const char *f = argc > 1 ? argv[1] : "-s";
-    if (!strcmp(f, "-a")) tprintf(t, "MeoOS meoos %s #1 %s %s %s %s\n", C3OS_VERSION, __DATE__, __TIME__, ARCH_NAME, platform_name);
+    if (!strcmp(f, "-a")) tprintf(t, "MeoOS meoos %s #%s %s %s\n", C3OS_VERSION, os_build, ARCH_NAME, platform_name);
     else if (!strcmp(f, "-s")) tputs(t, "MeoOS\n");
     else if (!strcmp(f, "-n")) tputs(t, "meoos\n");
     else if (!strcmp(f, "-r")) tputs(t, C3OS_VERSION "\n");
-    else if (!strcmp(f, "-v")) tputs(t, "#1 " __DATE__ " " __TIME__ "\n");
+    else if (!strcmp(f, "-v")) tprintf(t, "#%s\n", os_build);
     else if (!strcmp(f, "-m")) tputs(t, ARCH_NAME "\n");
     else return USAGE;
     return 0;

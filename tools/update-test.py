@@ -207,7 +207,10 @@ def main():
     tiny = write("tiny.upd", good[:1000])
     # correctly signed, but the payload is not a system at all: verifies, then hangs when started
     garbage = write("garbage.upd", c3update.build_image(seed, os.urandom(300000), c3version.number("0.4.0"), "garbage-0.4.0"))
-    files = [("good", v2), ("badsig", badsig), ("corrupt", corrupt), ("hdrmod", hdrmod), ("truncated", trunc),
+    # the running 0.2.0 again, as if built earlier and later: only the build number in the name differs
+    earlier = write("earlier.upd", c3update.build_image(seed, payload2, c3version.number(V2), "meoos-%s+200001010000" % V2))
+    later = write("later.upd", c3update.build_image(seed, payload2, c3version.number(V2), "meoos-%s+999912312359" % V2))
+    files = [("earlier", earlier), ("later", later), ("good", v2), ("badsig", badsig), ("corrupt", corrupt), ("hdrmod", hdrmod), ("truncated", trunc),
              ("tiny", tiny), ("bootfail", v3bad), ("fakeconsole", v3fake), ("garbage", garbage), ("old", v1)]
 
     disk = os.path.join(OUT, "disk.img")
@@ -339,6 +342,16 @@ def main():
     case("g", "older version is rejected (also with --allow-downgrade, which needs a dev build)",
          rc != 0 and "downgrade refused" in out and rc2 != 0 and "UPDATE_DEV" in out2 and "pending -" in st,
          lines(out + out2, "update:") + lines(st, "boot state:"))
+
+    # (g2) one version, two builds: the build number orders them
+    rc, out = q.cmd("update apply /var/upd/earlier.upd")
+    _, chk = q.cmd("update check")
+    case("g2", "same version: an earlier build is refused as older, a later build is listed as newer",
+         rc != 0 and "downgrade refused" in out
+         and re.search(r"earlier\.upd: [^\n]*, older", chk) is not None
+         and re.search(r"later\.upd: [^\n]*, newer", chk) is not None
+         and re.search(r"good\.upd: [^\n]*, running", chk) is not None,
+         lines(out, "update:") + lines(chk, "running:", "earlier.upd", "later.upd", "good.upd"))
 
     # (d) an update that verifies but cannot boot: kernel fault during boot, every time
     q.pos = len(q.buf)

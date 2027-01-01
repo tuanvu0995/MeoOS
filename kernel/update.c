@@ -645,16 +645,17 @@ static int apply(const char *path, bool allow_downgrade, uint32_t slow_ms, const
     apply_version = h.version;
     if (approved && memcmp(hdr, approved, AB_IMG_HDR)) { fail(path, "the file changed after it was approved"); goto out; }
     if (vs.size != AB_IMG_HDR + h.payload_size) { fail(path, "truncated image (file size does not match the signed header)"); goto out; }
-    if (h.version < boot.version) {
+    if (ab_image_order(h.version, h.name, boot.version, boot.name) < 0) {
 #ifdef UPDATE_DEV
         if (!allow_downgrade)
 #endif
         {
-            if (apply_console) printf("update: image version %s is older than the running version %s\n", VTEXT(h.version), VTEXT(boot.version));
+            if (apply_console) printf("update: image version %s (%s) is older than the running version %s (%s)\n",
+                                      VTEXT(h.version), h.name, VTEXT(boot.version), boot.name);
             fail(path, allow_downgrade ? "downgrade refused: --allow-downgrade needs a build with UPDATE_DEV=1" : "downgrade refused (older than the running version)");
             goto out;
         }
-        kprintf("[update] DEV: downgrade to version %s allowed by --allow-downgrade\n", VTEXT(h.version));
+        kprintf("[update] DEV: downgrade to version %s (%s) allowed by --allow-downgrade\n", VTEXT(h.version), h.name);
     }
 
     /* 2. payload hash of the file */
@@ -953,6 +954,8 @@ static int check(char path[VPATH_MAX], bool quiet)
     struct vdirent de;
     struct ab_image h;
     uint32_t best = boot.version;
+    char best_name[sizeof(h.name)];
+    strlcpy(best_name, boot.name, sizeof(best_name));
     path[0] = 0;
     if (!ab_disk || !from_loader()) { printf("update: this system does not run from an A/B slot\n"); return -1; }
     uint8_t *hdr = kmalloc(AB_IMG_HDR);
@@ -969,9 +972,14 @@ static int check(char path[VPATH_MAX], bool quiet)
         }
         memcpy(&h, hdr, sizeof(h));
         h.name[sizeof(h.name) - 1] = 0;
+        int order = ab_image_order(h.version, h.name, boot.version, boot.name);
         if (!quiet) printf("%s: version %s (%s), %s\n", file, VTEXT(h.version), h.name,
-                           h.version > boot.version ? "newer" : h.version == boot.version ? "running" : "older");
-        if (h.version > best) { best = h.version; strlcpy(path, file, VPATH_MAX); }
+                           order > 0 ? "newer" : order < 0 ? "older" : "running");
+        if (ab_image_order(h.version, h.name, best, best_name) > 0) {
+            best = h.version;
+            strlcpy(best_name, h.name, sizeof(best_name));
+            strlcpy(path, file, VPATH_MAX);
+        }
     }
     if (dir >= 0) vfs_close(dir);
     kfree(hdr);

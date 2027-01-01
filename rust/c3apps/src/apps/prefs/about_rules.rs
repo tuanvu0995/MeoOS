@@ -78,16 +78,12 @@ pub fn version(f: &Facts) -> Option<String> {
     })
 }
 
-/// The version number and the compile date ("27 Dec 2026") in the text of /proc/version,
-/// "MeoOS version 0.4.0 (gcc ...) #1 Dec 27 2026 10:00:00".
+/// The version number and the build number in the text of /proc/version,
+/// "MeoOS version 0.4.0 (gcc ...) #202612271000".
 pub fn parse_version(text: &str) -> (Option<String>, Option<String>) {
     let version = text.split_whitespace().nth(2).map(String::from);
-    let date = text.rsplit_once("#1 ").and_then(|(_, stamp)| {
-        let mut words = stamp.split_whitespace();
-        let (month, day, year) = (words.next()?, words.next()?, words.next()?);
-        Some(format!("{} {} {}", day, month, year))
-    });
-    (version, date)
+    let build = text.rsplit_once(" #").map(|(_, n)| String::from(n.trim())).filter(|n| !n.is_empty());
+    (version, build)
 }
 
 /// "14 min", "2 h 14 min"
