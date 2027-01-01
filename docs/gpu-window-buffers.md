@@ -6,7 +6,8 @@ composer's own picture is scanned out where it is, too. Without a composer, or w
 the kernel copies out of the same buffer.
 
 **State.** Built: the window interface, both ways of drawing, the composer, the flip and the Vulkan window layer.
-Checked in QEMU with a fake GPU driver and on a host ([Tests](#tests)). **Not run yet:** on a GPU, real or Venus;
+Checked in QEMU with a fake GPU driver, on a host, and with Venus on a Mac ([Tests](#tests)), where the host needs a
+patched virglrenderer ([virtio-gpu.md](virtio-gpu.md#buffers-shared-by-programs)). **Not run yet:** on a real GPU;
 no display driver in the tree has the flip (`flip_pages()`, [display-interface.md](display-interface.md)).
 
 ```mermaid
@@ -85,7 +86,8 @@ They do nothing: the window layer of `meo-vulkan` gives the images of a `FIFO` s
 - `tools/gpu-window-test.py <build>`: a fake driver with dma-buf and fences (`tests/kmod/fakegpu/share.c`), a program
   (`user/tests/gpuwintest.c`) and a composer on the CPU (`user/tests/composetest.c`). Looks at pixels of the screen for
   each step: kernel draws, composer draws, composer draws and the screen flips. Also that the lock screen hides the
-  picture, that no buffer is left at the end, and that a late fence keeps the frame before.
+  picture, that no buffer is left at the end, that a late fence keeps the frame before, and that the composer does
+  not gather mappings while a window of the CPU swaps its two buffers.
 - `tools/venus/wsi-host-test.sh`: the Vulkan window layer on a Linux host with lavapipe, the test playing the display
   server; with shared and with copied images.
-- `wsitest shared` ([vulkan-package.md](vulkan-package.md#checked-and-measured)): the layer on MeoOS. Not run yet.
+- `wsitest shared` ([vulkan-package.md](vulkan-package.md#checked-and-measured)): the layer on MeoOS, with Venus.
