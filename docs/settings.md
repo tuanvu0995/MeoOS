@@ -24,6 +24,7 @@ counter that changes on every change, so apps and the display server notice at o
 | `session.autostart` | up to 8 app names, comma separated | apps of the system image started after signing in on the screen, by name only: no arguments, no paths, no shell (default empty: nothing). Other entries are skipped; see [login-lock.md](login-lock.md) |
 | `session.last_user` | name | written at sign-in; the login screen preselects this account |
 | `time.zone` | a zone name (`Europe/Berlin`), or `+HH:MM`, `-HH:MM`, `UTC` | writes `/etc/timezone` and reloads it (all time displays follow) |
+| `time.auto` | bool, on | "Set time automatically": `timesync` sets the clock from the time server; switching it on asks at once ([time.md](time.md#set-time-automatically)) |
 | `time.city` | a city of the zone table, or empty | only remembers which city of the zone was chosen in System Settings |
 | `sound.output.volume`, `sound.output.mute`, `sound.output.balance`, `sound.input.volume`, `sound.alert.volume`, `sound.input.device`, `sound.output.device`, `sound.output.hdmi` | 0-100, bool, -50..50, 0-100, 0-100, `auto` or `test`, `auto`, `speakers`, `headphones` or `monitor`, bool | only in a build with `AUDIO=1`: [audio-design.md](audio-design.md#settings). The output volume is 30 while none has been saved; the last one set is kept over a restart |
 | `desktop.icon_size` | 0-2, default 0 | size of the desktop's icons: small, normal, large ([desktop.md](desktop.md)) |
@@ -71,7 +72,7 @@ and strings of up to 255 bytes; the file buffers are sized for all of them at th
 ## System Settings app (`prefs`, also in the MeoOS menu)
 
 A sidebar with a search field that narrows the list, and one page beside it (docs/design-system.md, "System
-Settings"). Everything applies at once; only setting the clock and installing an update wait for their button.
+Settings"). Everything applies at once; only setting the clock, the time server and installing an update wait for their button.
 `prefs <page>` opens a page: the start of its name is enough.
 When the window is lower than they are, the list of pages scrolls under the search field and the page scrolls
 on its own, from the sidebar to the window's right edge; each page keeps its own position. A page's buttons
@@ -87,7 +88,7 @@ stay at the bottom of the window while there is room, and follow the content whe
 | Network | one read-only panel per interface: status, addresses, DNS, hardware address |
 | Firewall | the switch, the rules and the open ports: see [firewall.md](firewall.md#system-settings); Apply asks an administrator |
 | Notifications | Do Not Disturb, a switch per app that has posted (the table scrolls) |
-| Date & Time | date and time with a button that sets the clock, time zone (chosen by city, [below](#choosing-the-time-zone)), 24-hour time |
+| Date & Time | Set time automatically, time server, date and time (fields while automatic is off), time zone (chosen by city, [below](#choosing-the-time-zone)), 24-hour time; buttons Sync now and Apply ([time.md](time.md#set-time-automatically)) |
 | Privacy | which installed app may use what: see [sandbox-design.md](sandbox-design.md); "Background" is the permission for background tasks |
 | Services | **Background tasks** of installed apps: state, a switch per task, its last end and its log; **System services**: state and whether each starts at boot ([services.md](services.md#background-tasks-of-apps)) |
 | Users | add and remove accounts, change a password, account type, full name, picture, automatic login |

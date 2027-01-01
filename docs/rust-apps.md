@@ -36,7 +36,7 @@ by `user/lib` on top of system calls, with the kernel's names and prototypes.
 | `gfx.rs` | `Surface` with shapes, text and clipping; colour helpers | `gfx.h` ([gui.md](gui.md)) |
 | `net.rs` | `interfaces()`, `resolve`, `TcpStream`, `UdpSocket`, `NetError` | `netinfo.h`, lwIP sockets ([network.md](network.md)) |
 | `ssh.rs` | `Session` (key exchange, login, one session channel), `Secret`, key and known_hosts helpers; client side only | the SSH library `lib/ssh/`, `include/ssh.h` ([ssh-client-design.md](ssh-client-design.md)) |
-| `settings.rs` | typed get/set, `version()`, accent colour, time and account helpers used by System Settings, the time zone table (`time_zone_table`, open to every program) | `settings.h` ([settings.md](settings.md)) |
+| `settings.rs` | typed get/set, `version()`, accent colour, time and account helpers used by System Settings (the time synchronisation among them: `time_sync`, `sync_time`, `set_time_server`), the time zone table (`time_zone_table`, open to every program) | `settings.h` ([settings.md](settings.md)) |
 | `notify.rs` | `notify(title, body)` | `notify.h` ([notifications.md](notifications.md)) |
 | `share.rs`, `qr.rs` | folders shared on the local network and the sharing server's sockets ([sharing.md](sharing.md)); a QR code of a short text | `share.h` |
 | `random.rs` | `fill`, `bytes` from the kernel generator; fail when it is not seeded | `kernel.h` |

@@ -1,8 +1,10 @@
-//! Date & Time: set the clock, choose the time zone and the form of the clock in the top bar.
+//! Date & Time: the clock set by a time server or by hand, the time zone and the form of the clock in the top
+//! bar.
 //! The zone is chosen by a city (`crate::zonepick`, the data; `Ui::picker_dialog`, the list).
 use crate::tz::Table;
 use crate::zonepick;
-use meokit::settings;
+use meokit::fs;
+use meokit::settings::{self, TimeSync};
 use meokit::ui::{PickEvent, PickRow, PickTexts, Ui};
 use meokit::ui_extra::ButtonKind;
 use alloc::format;
@@ -11,12 +13,15 @@ use alloc::vec::Vec;
 
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/// The two fields. They follow the clock until the user types in one of them.
+/// The fields. Date and time follow the clock until the user types in one of them; the server is the one of
+/// /etc/ntp.conf until the user types another.
 pub struct State {
     date: String,
     time: String,
     edited: bool,
-    /// Why the clock was not set, empty if nothing failed.
+    server: Option<String>,
+    server_edited: bool,
+    /// What was not taken, empty if nothing failed.
     error: &'static str,
     /// The system's zone table, read when the page is first shown (empty: it could not be had).
     zones: Option<Vec<u8>>,
@@ -31,12 +36,23 @@ struct Picker {
 
 impl State {
     pub fn new() -> State {
-        State { date: String::new(), time: String::new(), edited: false, error: "", zones: None, picker: None }
+        State {
+            date: String::new(),
+            time: String::new(),
+            edited: false,
+            server: None,
+            server_edited: false,
+            error: "",
+            zones: None,
+            picker: None,
+        }
     }
 
     /// The page is left: what was typed and not set is dropped.
     pub fn leave(&mut self) {
         self.edited = false;
+        self.server = None;
+        self.server_edited = false;
         self.error = "";
         self.picker = None;
         self.zones = None; // 54 KB that only this page needs
@@ -56,6 +72,20 @@ fn split_clock(text: &str) -> Option<(String, String)> {
 
 const BAD_DATE: &str = "Invalid date";
 const BAD_TIME: &str = "Invalid time";
+const BAD_SERVER: &str = "Invalid server";
+const NOT_SYNCED: &str = "Time not synced";
+const DEFAULT_SERVER: &str = "pool.ntp.org";
+
+/// The server of /etc/ntp.conf, read as `timesync` reads it (net/ntp.c).
+fn configured_server() -> String {
+    let text = fs::read_to_string("/etc/ntp.conf").unwrap_or_default();
+    text.lines()
+        .map(str::trim_start)
+        .map(|l| l.strip_prefix("server ").or_else(|| l.strip_prefix("server\t")).unwrap_or(l).trim_start())
+        .find_map(|l| l.split(|c: char| c.is_whitespace() || c == '#').next().filter(|w| !w.is_empty()))
+        .map(String::from)
+        .unwrap_or_else(|| String::from(DEFAULT_SERVER))
+}
 
 /// "YYYY-MM-DD" of a day that exists, in the years the clock takes.
 fn valid_date(text: &str) -> bool {
@@ -98,19 +128,44 @@ pub fn page(ui: &mut Ui, st: &mut State) {
         Some(t) => zonepick::row_label(t, &zone, &city, now),
         None => zone.clone(),
     };
+    let mut auto = settings::get_bool("time.auto", true);
+    let sync = if auto { settings::time_sync() } else { TimeSync::Idle };
+    let server = st.server.get_or_insert_with(configured_server);
     let mut open = false;
-    ui.section("Clock", Ui::group_height(3), |ui| {
-        for (label, bad, text) in [("Date", BAD_DATE, &mut st.date), ("Time", BAD_TIME, &mut st.time)] {
-            ui.label_row(label, |ui| {
-                if st.error == bad {
-                    ui.mark_error();
-                }
-                if ui.text_input(text).0 {
-                    st.edited = true;
-                    st.error = "";
-                    ui.request_frame();
-                }
-            });
+    // the switch, the server, the zone and either the date and time or a field for each
+    ui.section("Clock", Ui::group_height(if auto { 4 } else { 5 }), |ui| {
+        if ui.toggle("Set time automatically", &mut auto) {
+            settings::set_bool("time.auto", auto);
+            st.edited = false;
+            st.error = "";
+            ui.request_frame();
+        }
+        ui.label_row("Time server", |ui| {
+            if st.error == BAD_SERVER {
+                ui.mark_error();
+            }
+            if ui.text_input(server).0 {
+                st.server_edited = true;
+                st.error = "";
+                ui.request_frame();
+            }
+        });
+        if auto {
+            let now = if st.date.is_empty() { String::from("Not set") } else { format!("{} {}", st.date, st.time) };
+            ui.value_row("Date and time", &now);
+        } else {
+            for (label, bad, text) in [("Date", BAD_DATE, &mut st.date), ("Time", BAD_TIME, &mut st.time)] {
+                ui.label_row(label, |ui| {
+                    if st.error == bad {
+                        ui.mark_error();
+                    }
+                    if ui.text_input(text).0 {
+                        st.edited = true;
+                        st.error = "";
+                        ui.request_frame();
+                    }
+                });
+            }
         }
         open = ui.value_button_row("Time zone", &shown, "Change...", table.is_some());
     });
@@ -120,19 +175,13 @@ pub fn page(ui: &mut Ui, st: &mut State) {
             settings::set_bool("menubar.clock24", h24);
         }
     });
-    if ui.footer_row(st.error, &[("Set date and time", ButtonKind::Primary, true)]) == Some(0) {
-        st.error = if !valid_date(&st.date) {
-            BAD_DATE
-        } else if !valid_time(&st.time) {
-            BAD_TIME
-        } else if !settings::set_time_local(&format!("{} {}", st.date, st.time)) {
-            "Time not set"
-        } else {
-            st.edited = false;
-            ""
-        };
-        ui.request_frame();
-    }
+    let error = match st.error {
+        "" if sync == TimeSync::Failed => NOT_SYNCED,
+        e => e,
+    };
+    let can_sync = auto && sync != TimeSync::Running;
+    let can_apply = st.server_edited || !auto;
+    let pressed = ui.footer_row(error, &[("Sync now", ButtonKind::Normal, can_sync), ("Apply", ButtonKind::Primary, can_apply)]);
     if let Some(t) = &table {
         if open {
             let at = zonepick::position(&zonepick::rows(t, "", now), zonepick::current(t, &zone, &city));
@@ -140,6 +189,42 @@ pub fn page(ui: &mut Ui, st: &mut State) {
             ui.request_frame();
         }
         zone_dialog(ui, st.picker.as_mut(), t, now).then(|| st.picker = None);
+    }
+    // last: `table` borrows the state until here
+    match pressed {
+        Some(0) => {
+            st.error = "";
+            settings::sync_time();
+            ui.request_frame();
+        }
+        Some(1) => {
+            st.error = apply(st, auto);
+            ui.request_frame();
+        }
+        _ => {}
+    }
+}
+
+/// Take the server that was typed, then the date and time if they are set by hand. What was not taken, or "".
+fn apply(st: &mut State, auto: bool) -> &'static str {
+    if st.server_edited {
+        if !settings::set_time_server(st.server.as_deref().unwrap_or_default().trim()) {
+            return BAD_SERVER;
+        }
+        st.server_edited = false;
+        st.server = None; // read again: an empty field became the default
+    }
+    if auto {
+        ""
+    } else if !valid_date(&st.date) {
+        BAD_DATE
+    } else if !valid_time(&st.time) {
+        BAD_TIME
+    } else if !settings::set_time_local(&format!("{} {}", st.date, st.time)) {
+        "Time not set"
+    } else {
+        st.edited = false;
+        ""
     }
 }
 
