@@ -52,6 +52,22 @@ Not in the pull request run: `tools/proc-test.py` (one of its cases measures tim
 **Security.** Pull requests come from strangers. The workflows have a read-only token and no secrets, never use
 `pull_request_target`, and pin every action to a commit.
 
+## Cache
+
+A push to `main` that changes more than documentation runs `make check` and builds the test image, without booting
+it, and saves a cache. Pull requests restore the newest one and never save, so that one pull request cannot change
+what another starts from.
+
+| Saved | What it saves the next run |
+|---|---|
+| ccache | compiling C files that did not change |
+| `~/.cargo/registry` and `build-check/check-rust` | fetching and checking dependencies |
+| the programs of `main` (`build-apps/`) | building any program: a pull request that changes nothing they are made of builds the kernel alone, with `APPS_FROM=` ([build.md](build.md#kernel-changes)), which refuses them otherwise |
+
+Measured on four cores: `make check` 60 s without the cache and 31 s with it; the test image of a change to the
+kernel alone 117 s and 21 s. A change to a program or a library for programs still builds all programs. The key of
+the cache holds the Rust version and the scripts of `tools/ci/`, so a change to either starts afresh.
+
 ## The build machine
 
 `tools/ci/setup.sh` prepares an Ubuntu x86-64 machine: QEMU, the Rust targets, the `senfs` submodule and the
