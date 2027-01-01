@@ -599,8 +599,9 @@ int xhci_configure(struct usb_dev *d, const struct usb_ep_info *eps, unsigned n)
         c[3] = (uint32_t)(e->ring.phys >> 32);
         c[4] = i->type == USB_EP_INTR ? mps | ((mps * (burst + 1)) << 16) : 3072;   /* average TRB length, max ESIT payload */
         add |= 1u << dci;
-        if (dci > top) top = dci;
     }
+    for (unsigned dci = 2; dci < 32; dci++)                           /* the last context in use, also of earlier calls */
+        if (d->ep[dci]) top = dci;
     ictx(d, 0)[0] = 0;
     ictx(d, 0)[1] = add;
     ictx(d, 1)[0] = (ictx(d, 1)[0] & ~(31u << 27)) | (top << 27);

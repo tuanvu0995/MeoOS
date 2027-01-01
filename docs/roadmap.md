@@ -28,8 +28,8 @@ Done when:
 - [ ] **It restarts.** The code is there ([pc-boot.md](pc-boot.md#power-off-and-restart)); not tried on the PC.
 - [x] **It shuts down.** Tried on the PC.
 - [ ] **It sleeps.** There is no suspend.
-- [ ] **It plays sound without gaps.** A driver for Intel HDA is in the tree, tested in QEMU; this code has not run
-      on real hardware ([audio-design.md](audio-design.md#intel-hda-drivershdac)). A development build that did play
+- [ ] **It plays sound without gaps.** A driver for Intel HDA is in the tree, tested in QEMU and on a MacBook Pro's
+      speakers; this code has not run on the PC ([audio-design.md](audio-design.md#intel-hda-drivershdac)). A development build that did play
       on the PC left a few very short gaps in long playback.
 - [ ] **It survives a week of daily use without a crash.** Not tried.
 

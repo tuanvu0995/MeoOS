@@ -11,7 +11,8 @@ int hda_out_plan(const struct hda_codec *c, struct hda_out *o)
         if (hda_find_path(c, roles[i], &o->out[o->n].path)) continue;
         o->out[o->n++].role = roles[i];
     }
-    if (!o->n && !hda_find_path(c, HDA_ROLE_SPEAKER, &o->out[0].path)) o->out[o->n++].role = HDA_ROLE_SPEAKER;
+    bool line_out = o->n && o->out[0].role == HDA_ROLE_LINE_OUT;
+    if (!line_out && !hda_find_path(c, HDA_ROLE_SPEAKER, &o->out[o->n].path)) o->out[o->n++].role = HDA_ROLE_SPEAKER;
     return o->n ? 0 : HDA_E_NO_PATH;
 }
 
@@ -53,6 +54,32 @@ static void set_amps(const struct hda_codec *c, const struct hda_path *p, bool m
     }
 }
 
+/* ---- Cirrus Logic CS4208 (MacBook Air 6, MacBook Pro 11 and 12, Mac mini 7) ----
+ * The speakers' amplifier is outside the codec and is switched on by the codec's GPIO 0; the vendor widget takes
+ * two processing coefficients at start. The values are those Linux uses (sound/pci/hda/patch_cirrus.c:
+ * cs4208_coef_init_verbs, cs4208_fixup_gpio0, cs_init, cs_automute), restated here. */
+#define CS4208              0x10134208u
+#define CS4208_VENDOR_NID   0x24
+#define CS4208_GPIO_SPEAKER 0x01
+
+static void cs4208_setup(const struct hda_codec *c, struct sink *s)
+{
+    send(s, CS4208_VENDOR_NID, HDA_VERB_SET_PROC_STATE, 1);
+    send(s, CS4208_VENDOR_NID, HDA_VERB_SET_COEF_INDEX, 0x33);
+    send(s, CS4208_VENDOR_NID, HDA_VERB_SET_PROC_COEF, 0x0001);
+    send(s, CS4208_VENDOR_NID, HDA_VERB_SET_COEF_INDEX, 0x34);
+    send(s, CS4208_VENDOR_NID, HDA_VERB_SET_PROC_COEF, 0x1C01);
+    send(s, c->afg, HDA_VERB_SET_GPIO_MASK, CS4208_GPIO_SPEAKER);
+    send(s, c->afg, HDA_VERB_SET_GPIO_DIR, CS4208_GPIO_SPEAKER);
+    send(s, c->afg, HDA_VERB_SET_GPIO_DATA, 0);         /* the amplifier stays off until the speaker plays */
+}
+
+/* The speakers' amplifier on while the speaker pin drives, off otherwise */
+static void speaker_amp(const struct hda_codec *c, bool on, struct sink *s)
+{
+    if (c->vendor == CS4208) send(s, c->afg, HDA_VERB_SET_GPIO_DATA, on ? CS4208_GPIO_SPEAKER : 0);
+}
+
 static unsigned pin_on(const struct hda_widget *pin, enum hda_role role)
 {
     bool phones = role == HDA_ROLE_HEADPHONE && (pin->pin_caps & HDA_PINCAP_HEADPHONE);
@@ -91,6 +118,7 @@ int hda_out_setup(const struct hda_codec *c, const struct hda_out *o, unsigned t
 {
     struct sink s = { cmd, ctx, 0 };
     send(&s, c->afg, HDA_VERB_SET_POWER, 0);
+    if (c->vendor == CS4208) cs4208_setup(c, &s);
     for (unsigned i = 0; i < o->n; i++) setup_path(c, o->out[i].role, &o->out[i].path, tag, &s);
     return s.err;
 }
@@ -98,10 +126,13 @@ int hda_out_setup(const struct hda_codec *c, const struct hda_out *o, unsigned t
 int hda_out_route(const struct hda_codec *c, const struct hda_out *o, unsigned mask, hda_cmd_fn cmd, void *ctx)
 {
     struct sink s = { cmd, ctx, 0 };
+    bool speaker = false;
     for (unsigned i = 0; i < o->n; i++) {
         const struct hda_widget *pin = hda_widget(c, o->out[i].path.nid[0]);
         if (pin) send(&s, pin->nid, HDA_VERB_SET_PIN_CTL, mask >> i & 1 ? pin_on(pin, o->out[i].role) : 0);
+        speaker |= o->out[i].role == HDA_ROLE_SPEAKER && (mask >> i & 1);
     }
+    speaker_amp(c, speaker, &s);
     return s.err;
 }
 
@@ -122,9 +153,10 @@ int hda_out_mute(const struct hda_codec *c, const struct hda_out *o, bool mute, 
     return s.err;
 }
 
-int hda_out_off(const struct hda_out *o, hda_cmd_fn cmd, void *ctx)
+int hda_out_off(const struct hda_codec *c, const struct hda_out *o, hda_cmd_fn cmd, void *ctx)
 {
     struct sink s = { cmd, ctx, 0 };
+    speaker_amp(c, false, &s);
     for (unsigned i = 0; i < o->n; i++) {
         const struct hda_path *p = &o->out[i].path;
         send(&s, p->nid[0], HDA_VERB_SET_PIN_CTL, 0);

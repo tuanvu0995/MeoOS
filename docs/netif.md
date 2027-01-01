@@ -7,7 +7,8 @@ counters and the status that `ifconfig` and System Settings > Network show.
 
 Header: [`include/netdev.h`](../include/netdev.h) (drivers), [`include/netinfo.h`](../include/netinfo.h) (apps).
 Implementation: `net/netdev.c`. Reference driver: `drivers/vnet.c`; a PCI one with polling: `drivers/e1000e.c`
-([e1000e.md](e1000e.md)).
+([e1000e.md](e1000e.md)); a USB one that registers from its own task: `drivers/usb/usb_cdc_ecm.c`
+([usb.md](usb.md#usb-ethernet-cdc-ecm)).
 
 ## Frames
 

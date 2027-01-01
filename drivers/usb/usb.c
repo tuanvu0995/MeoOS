@@ -9,6 +9,7 @@
 
 #define MAX_PORTS   64          /* root hub ports looked at per controller */
 #define CFG_MAX     512         /* bytes of a configuration descriptor that are read */
+#define CFG_TRIES   4           /* configurations of a device that are looked at */
 
 static struct rmutex lock = RMUTEX_INIT;      /* an rmutex: a task that is killed or faults while it holds it cannot block USB for ever */
 static sem_t wake;
@@ -120,6 +121,18 @@ static unsigned parse_config(struct usb_dev *d, const uint8_t *b, unsigned total
     return n;
 }
 
+int usb_set_interface(struct usb_dev *d, uint8_t ifnum, uint8_t alt, const struct usb_ep_info *eps, unsigned n)
+{
+    unsigned k = 0;
+    while (k < d->nspare && d->spare[k].num != ifnum) k++;
+    if (k == d->nspare) return USB_ERR;
+    int r = xhci_configure(d, eps, n);                  /* the endpoints first, then the request (xHCI 4.6.6) */
+    if (r == USB_OK) r = usb_control(d, 0x01, 11, alt, ifnum, NULL, 0);
+    if (r < 0) return r;
+    d->spare[k] = d->spare[--d->nspare];
+    return USB_OK;
+}
+
 static void seen(struct usb_dev *d, const struct usb_iface *i, const char *driver)
 {
     if (d->nseen == sizeof(d->seen) / sizeof(d->seen[0])) return;
@@ -163,18 +176,32 @@ static struct usb_dev *enumerate(unsigned h, struct usb_dev *hub, unsigned port)
     d->vendor = (uint16_t)(b[8] | b[9] << 8);
     d->product = (uint16_t)(b[10] | b[11] << 8);
     unsigned dclass = b[4];
-    step = "configuration descriptor";
-    if ((r = usb_control(d, 0x80, 6, USB_DT_CONFIG << 8, 0, b, 9)) < 9) goto fail;
-    total = (unsigned)(b[2] | b[3] << 8);
-    if (total > CFG_MAX) total = CFG_MAX;
-    int got = r = usb_control(d, 0x80, 6, USB_DT_CONFIG << 8, 0, b, (uint16_t)total);
-    if (got < 9) goto fail;
-    unsigned cfg = b[5];
     bool is_hub = dclass == 9;
+    /* The first configuration in which a driver wants an interface (a Realtek USB Ethernet adapter offers the
+     * standard CDC Ethernet interfaces only in its second one). The spare interfaces are then those of that
+     * configuration; with none, those of every configuration read, for a driver that comes later. */
+    unsigned ncfg = is_hub || !b[17] ? 1 : b[17] < CFG_TRIES ? b[17] : CFG_TRIES;
+    unsigned cfg = 0;
+    int got = 0;
+    for (unsigned c = 0; c < ncfg && !nif; c++) {
+        step = "configuration descriptor";
+        if ((r = usb_control(d, 0x80, 6, (uint16_t)(USB_DT_CONFIG << 8 | c), 0, b, 9)) < 9) { if (c) break; goto fail; }
+        total = (unsigned)(b[2] | b[3] << 8);
+        if (total > CFG_MAX) total = CFG_MAX;
+        got = r = usb_control(d, 0x80, 6, (uint16_t)(USB_DT_CONFIG << 8 | c), 0, b, (uint16_t)total);
+        if (got < 9) { if (c) break; goto fail; }
+        cfg = b[5];
+        if (is_hub) break;
+        nif = parse_config(d, b, (unsigned)got, ifs, cls);
+        if (nif && c) {                                 /* again, without the spares of the ones before */
+            d->nspare = 0;
+            nif = parse_config(d, b, (unsigned)got, ifs, cls);
+        }
+    }
+    for (unsigned i = 0; i < nif; i++) { ifs[i].cfg = b; ifs[i].cfg_len = (uint16_t)got; }
     struct usb_ep_info eps[USB_MAX_IFACE * USB_MAX_EP];
     unsigned neps = 0;
-    if (!is_hub) nif = parse_config(d, b, (unsigned)got, ifs, cls);
-    else                                                /* a hub's only endpoint: status change, interrupt IN */
+    if (is_hub)                                         /* a hub's only endpoint: status change, interrupt IN */
         for (unsigned o = 0; o + 7 <= (unsigned)got && b[o] >= 2 && !neps; o += b[o])
             if (b[o + 1] == USB_DT_ENDPOINT && (b[o + 2] & 0x80) && (b[o + 3] & 3) == USB_EP_INTR) {
                 eps[neps++] = (struct usb_ep_info){ .addr = b[o + 2], .type = USB_EP_INTR, .mps = (uint16_t)(b[o + 4] | b[o + 5] << 8), .interval = b[o + 6] };

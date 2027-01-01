@@ -1,39 +1,37 @@
-/* The clock of the cores (docs/pc-boot.md, "Processor clock"). A PC started by this firmware runs at its base
- * clock until the system asks for more; with hardware-managed performance states (HWP) the request is one
- * register per core, and the processor then picks the clock itself and lowers it when idle or hot.
+/* The PC's side of the processor power front (include/cpupower.h, docs/cpu-power.md): its backends, in order of
+ * preference, the CPUID helpers they share, and the clock each core is measured to run at. The front picks one
+ * backend of each kind and sets up only that one: Intel HWP (cpuclock_hwp.c) or Enhanced SpeedStep
+ * (cpuclock_eist.c) for the clock, MWAIT (cpuidle_mwait.c) for deep idle, RAPL (rapl.c) for the energy.
  *
- * What is written, and nothing else: IA32_PM_ENABLE bit 0, once, and IA32_HWP_REQUEST; on a processor that
- * reports HWP (CPUID leaf 6) and whose turbo the firmware has not switched off. No voltage, ratio limit, power
- * limit or overclocking register is touched. Everything else here only reads. */
+ * No voltage, ratio limit, power limit or overclocking register is touched; what each backend writes is listed
+ * in its file. Everything here only reads. */
 #include "kernel.h"
 #include "arch.h"
 #include "soc.h"
-#include "hwp.h"
+#include "cpuclock.h"
 
 #define MSR_MPERF               0x0e7   /* counts at the TSC's rate while the core is not halted */
 #define MSR_APERF               0x0e8   /* and this one at the rate the core really runs */
 #define MSR_THERM_STATUS        0x19c
-#define MSR_MISC_ENABLE         0x1a0
-#define MISC_TURBO_DISABLE      (1ull << 38)
-#define MSR_PM_ENABLE           0x770   /* bit 0: HWP on; stays set until the processor is reset */
-#define MSR_HWP_CAPABILITIES    0x771
-#define MSR_HWP_REQUEST         0x774
 
-#define CPUID6_EAX_HWP          (1u << 7)
-#define CPUID6_EAX_EPP          (1u << 10)
-#define CPUID6_EAX_TURBO        (1u << 1)
 #define CPUID6_ECX_APERF        (1u << 0)
 #define CPUID1_EDX_THERMAL      (1u << 22)
 
 #define SAMPLE_US               5000
 #define ALL_SAMPLE_US           30000
 
-static bool cpu_leaf6(uint32_t r[4])
+bool cpu_leaf6(uint32_t r[4])
 {
     cpuid(0, 0, r);
     if (r[0] < 6) return false;
     cpuid(6, 0, r);
     return true;
+}
+
+uint32_t cpu_leaf6_eax(void)
+{
+    uint32_t r[4];
+    return cpu_leaf6(r) ? r[0] : 0;
 }
 
 /* The clock of this core in MHz over 'us' of busy waiting; 0: it cannot be measured (no APERF and MPERF) */
@@ -48,28 +46,33 @@ static unsigned measure(uint32_t us)
     return m ? (unsigned)(a * platform_cpu_mhz() / m) : 0;
 }
 
-/* Ask for the whole range of clocks. Run by each core for itself, at boot and again by a kernel that another
- * kernel started, where HWP is already on. */
-void cpu_clock_init(unsigned core)
+/* Only an Intel family 6 processor has MSR_PLATFORM_INFO and the other registers read here */
+bool intel_family6(void)
 {
     uint32_t r[4];
+    cpuid(0, 0, r);
+    if (r[1] != 0x756e6547 || r[3] != 0x49656e69 || r[2] != 0x6c65746e) return false;     /* "GenuineIntel" */
+    cpuid(1, 0, r);
+    return (r[0] >> 8 & 0xf) == 6;
+}
+
+static const struct cpu_perf_ops *const perf[] = { &intel_hwp, &intel_eist, NULL };
+static const struct cpu_idle_ops *const idle[] = { &intel_mwait, NULL };
+static const struct cpu_energy_ops *const energy[] = { &intel_rapl, NULL };
+static const struct cpu_power_backends backends = { perf, idle, energy };
+
+const struct cpu_power_backends *platform_cpu_power(void) { return &backends; }
+
+/* Run by each core for itself, at boot and again by a kernel that another kernel started, where HWP is already
+ * on: the front sets up the clock, then the core's clock is measured. */
+void cpu_clock_init(unsigned core)
+{
+    cpu_power_start(core);
+    uint32_t r[4], id[4];
     if (!cpu_leaf6(r)) return;                  /* QEMU's emulation reports none of this */
-    uint32_t features = r[0];
-    bool turbo = features & CPUID6_EAX_TURBO;
-    if (!(features & CPUID6_EAX_HWP)) {
-        kprintf("[cpu] core %u: no hardware performance states, the clock stays as the firmware left it\n", core);
-    } else if (rdmsr(MSR_MISC_ENABLE) & MISC_TURBO_DISABLE) {
-        kprintf("[cpu] core %u: the firmware has turbo switched off, the clock is left alone\n", core);
-    } else {
-        if (!(rdmsr(MSR_PM_ENABLE) & 1)) wrmsr(MSR_PM_ENABLE, 1);
-        uint64_t caps = rdmsr(MSR_HWP_CAPABILITIES), request = hwp_request(caps, features & CPUID6_EAX_EPP);
-        if (request) wrmsr(MSR_HWP_REQUEST, request);
-        kprintf("[cpu] core %u: capabilities 0x%llx, requested 0x%llx\n", core, (unsigned long long)caps,
-                (unsigned long long)request);
-    }
-    unsigned mhz = measure(SAMPLE_US);
-    uint32_t id[4];
+    bool turbo = r[0] & CPUID6_EAX_TURBO;
     cpuid(1, 0, id);
+    unsigned mhz = measure(SAMPLE_US);
     if (mhz)
         kprintf("[cpu] core %u runs at %u MHz with the others idle (TSC %u MHz), turbo %s, thermal status 0x%x\n",
                 core, mhz, platform_cpu_mhz(), turbo ? "available" : "not available",

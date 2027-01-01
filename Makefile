@@ -162,6 +162,8 @@ TP_SRCS := $(FS_SRCS) \
 # from drivers/bus/ that this platform uses.
 SRCS := $(filter-out $(filter-out $(FS_DRV),$(FS_DRIVERS)),$(wildcard kernel/*.c proc/*.c fs/*.c shell/*.c lib/*.c lib/ssh/*.c lib/bt/*.c lib/wifi/*.c lib/*.S net/*.c apps/*.c gui/*.c drivers/*.c drivers/usb/*.c)) \
         $(wildcard arch/$(ARCH)/*.c arch/$(ARCH)/*.S soc/$(SOC)/*.c) $(SOC_SRCS)
+# PCI Wi-Fi chips of PCs and Macs (drivers/wifi/): amd64 only
+SRCS += $(if $(filter x86_64,$(ARCH)),$(wildcard drivers/wifi/*.c))
 
 # SSHD=0 leaves the SSH server (and the server side of scp) out of the image: a release image has no SSH
 # server unless the user installs one (docs/ssh-server-package.md). The default keeps it, for development
@@ -189,16 +191,24 @@ MODULES ?= $(if $(filter x86_64,$(ARCH)),1)
 # MODULES_ALSO: more drivers as modules. tools/module-qemu-test.py and tools/usb-test.py take a build with
 # MODULES_ALSO=usb_hid, to test a USB class driver as a module with a device QEMU has.
 MODULES_ALSO ?=
-MODULE_DRIVERS := vnet e1000e vinput usb_bt usb_mt7601u $(MODULES_ALSO)
+MODULE_DRIVERS := vnet e1000e vinput usb_bt usb_mt7601u usb_cdc_ecm bwfm $(MODULES_ALSO)
 KMOD_PATH_usb_hid := drivers/usb
 KMOD_PATH_usb_bt  := drivers/usb
 KMOD_PATH_usb_mt7601u := drivers/usb
+KMOD_PATH_usb_cdc_ecm := drivers/usb
+KMOD_PATH_bwfm := drivers/wifi
 ifeq ($(AUDIO),1)
 MODULE_DRIVERS += vsnd hda
 endif
 ifneq ($(INTEL_GPU_SRCS),)
 MODULE_DRIVERS += intel_gpu
 KMOD_LIST_intel_gpu := $(INTEL_GPU_SRCS)
+endif
+ifeq ($(MODULES),1)
+ifneq ($(INTEL_GEN8_SRCS),)
+MODULE_DRIVERS += intel_gen8
+KMOD_LIST_intel_gen8 := $(INTEL_GEN8_SRCS)
+endif
 endif
 ifeq ($(MODULES),1)
 ifneq ($(ARCH),x86_64)

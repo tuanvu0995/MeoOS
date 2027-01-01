@@ -104,11 +104,12 @@ static bool wait_reg(const struct ggtt_io *io, uint32_t reg, uint32_t mask, uint
     }
 }
 
-bool ggtt_forcewake(const struct ggtt_io *io, uint32_t req, uint32_t ack, bool on)
+static bool forcewake(const struct ggtt_io *io, uint32_t req, uint32_t ack, bool on, bool fallback)
 {
     uint32_t want = on ? EL_FW_KERNEL : 0;
     io->wr(io->ctx, req, on ? MASKED_ON(EL_FW_KERNEL) : MASKED_OFF(EL_FW_KERNEL));
     if (wait_reg(io, ack, EL_FW_KERNEL, want)) return true;
+    if (!fallback) return false;
     /* a lost acknowledge: toggle the fallback bit and look again (i915, fw_domain_wait_ack_with_fallback) */
     for (uint32_t pass = 1; pass < 10; pass++) {
         wait_reg(io, ack, EL_FW_FALLBACK, 0);
@@ -120,6 +121,16 @@ bool ggtt_forcewake(const struct ggtt_io *io, uint32_t req, uint32_t ack, bool o
         if (v != 0xffffffffu && (v & EL_FW_KERNEL) == want) return true;
     }
     return false;
+}
+
+bool ggtt_forcewake(const struct ggtt_io *io, uint32_t req, uint32_t ack, bool on)
+{
+    return forcewake(io, req, ack, on, true);
+}
+
+bool ggtt_forcewake_as(const struct ggtt_io *io, const struct ggtt_layout *l, uint32_t req, uint32_t ack, bool on)
+{
+    return forcewake(io, req, ack, on, l->fw_fallback);
 }
 
 bool ggtt_engine_unused(const struct ggtt_io *io, uint32_t base)
@@ -136,33 +147,29 @@ static bool held(const struct ggtt_io *io, uint32_t ack)
     return v == 0xffffffffu || (v & (EL_FW_KERNEL | EL_FW_FALLBACK));
 }
 
-/* A video engine nobody has set up, and its pointers. Forcewake of its domain is taken for the look and given back.
- * False: it is in use, or cannot be looked at. */
-static bool video_engine(const struct ggtt_io *io, uint32_t req, uint32_t ack, uint32_t base, uint32_t at[3])
+/* The pointers of one engine. One that must be idle is looked at with its own forcewake domain, if it has one, taken
+ * for the look and given back. False: it is in use, or cannot be looked at. */
+static bool engine_look(const struct ggtt_io *io, const struct ggtt_layout *l, const struct ggtt_engine *en, uint32_t at[3])
 {
-    if (held(io, ack)) return false;
-    bool ok = ggtt_forcewake(io, req, ack, true);
+    bool own = en->fw_req != 0;
+    if (own && held(io, en->fw_ack)) return false;
+    bool ok = !own || ggtt_forcewake_as(io, l, en->fw_req, en->fw_ack, true);
     if (ok) {
-        ok = ggtt_engine_unused(io, base);
-        uint32_t ccid = io->rd(io->ctx, base + EL_CCID);
-        at[0] = io->rd(io->ctx, base + EL_HWS_PGA);
-        at[1] = io->rd(io->ctx, base + EL_START);
+        if (en->must_be_idle) ok = ggtt_engine_unused(io, en->base);
+        uint32_t ccid = io->rd(io->ctx, en->base + EL_CCID);
+        at[0] = io->rd(io->ctx, en->base + EL_HWS_PGA);
+        at[1] = io->rd(io->ctx, en->base + EL_START);
         at[2] = ccid & 1 ? ccid : 0;
     }
-    return ggtt_forcewake(io, req, ack, false) && ok;
+    if (own) ok = ggtt_forcewake_as(io, l, en->fw_req, en->fw_ack, false) && ok;
+    return ok;
 }
 
-bool ggtt_pointers_read(const struct ggtt_io *io, struct ggtt_pointers *p)
+bool ggtt_pointers_read(const struct ggtt_io *io, const struct ggtt_layout *l, struct ggtt_pointers *p)
 {
     memset(p, 0, sizeof(*p));
-    for (int i = 0; i < 2; i++) {
-        uint32_t base = i ? EL_BCS_BASE : EL_RCS_BASE, ccid = io->rd(io->ctx, base + EL_CCID);
-        p->at[3 * i] = io->rd(io->ctx, base + EL_HWS_PGA);
-        p->at[3 * i + 1] = io->rd(io->ctx, base + EL_START);
-        p->at[3 * i + 2] = ccid & 1 ? ccid : 0;
-    }
-    if (!video_engine(io, EL_FW_REQ_VDBOX, EL_FW_ACK_VDBOX, EL_VCS_BASE, &p->at[6]) ||
-        !video_engine(io, EL_FW_REQ_VEBOX, EL_FW_ACK_VEBOX, EL_VECS_BASE, &p->at[9])) return false;
+    for (unsigned i = 0; i < l->engines; i++)
+        if (!engine_look(io, l, &l->engine[i], &p->at[3 * i])) return false;
     for (int n = 0; n < GGTT_FENCES; n++) {
         uint32_t lo = io->rd(io->ctx, EL_FENCE_LO(n));
         if (!(lo & 1)) continue;
@@ -172,15 +179,18 @@ bool ggtt_pointers_read(const struct ggtt_io *io, struct ggtt_pointers *p)
     return true;
 }
 
-bool ggtt_pointers_look(const struct ggtt_io *io, struct ggtt_pointers *p)
+bool ggtt_pointers_look(const struct ggtt_io *io, const struct ggtt_layout *l, struct ggtt_pointers *p)
 {
-    if (!io->time_us || !io->delay_us || held(io, EL_FW_ACK_GT) || held(io, EL_FW_ACK_RENDER)) return false;
-    bool gt = ggtt_forcewake(io, EL_FW_REQ_GT, EL_FW_ACK_GT, true);
-    bool render = gt && ggtt_forcewake(io, EL_FW_REQ_RENDER, EL_FW_ACK_RENDER, true);
-    bool ok = render && ggtt_pointers_read(io, p);
+    unsigned domains = l->fw_req[1] ? 2 : 1;
+    if (!io->time_us || !io->delay_us) return false;
+    for (unsigned d = 0; d < domains; d++)
+        if (held(io, l->fw_ack[d])) return false;
+    bool first = ggtt_forcewake_as(io, l, l->fw_req[0], l->fw_ack[0], true);
+    bool second = first && (domains < 2 || ggtt_forcewake_as(io, l, l->fw_req[1], l->fw_ack[1], true));
+    bool ok = second && ggtt_pointers_read(io, l, p);
     /* what was asked for is given back, also when it did not wake */
-    if (gt) ok &= ggtt_forcewake(io, EL_FW_REQ_RENDER, EL_FW_ACK_RENDER, false);
-    ok &= ggtt_forcewake(io, EL_FW_REQ_GT, EL_FW_ACK_GT, false);
+    if (first && domains == 2) ok &= ggtt_forcewake_as(io, l, l->fw_req[1], l->fw_ack[1], false);
+    ok &= ggtt_forcewake_as(io, l, l->fw_req[0], l->fw_ack[0], false);
     return ok;
 }
 
