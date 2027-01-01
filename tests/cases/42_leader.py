@@ -127,10 +127,12 @@ def test_leader_on_alt(vm):
 def test_leader_settings_page(vm):
     w = vm.launch('prefs keyboard', 'System Settings')
     check(vm.wait_text('Leader key', w), "the row")
-    check(vm.has_text('+Shift+D', w), "the table of shortcuts")
     vm.click_text('Alt', w)
     wait_for(lambda: vm.out('settings get keyboard.leader_alt').strip().endswith('1'), 5, what="the choice saved")
     vm.click_text('Cmd / Win', w)
     wait_for(lambda: vm.out('settings get keyboard.leader_alt').strip().endswith('0'), 5, what="the default again")
     vm.screendump('keyboard-page')
+    vm.click_text('Shortcuts', w)
+    vm.click_text('Windows', w)
+    check(vm.wait_text('+Shift+D', w), "the table of shortcuts")
     vm.close_window(w)

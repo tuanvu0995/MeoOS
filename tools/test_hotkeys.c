@@ -1,5 +1,6 @@
 /* Host test for the system-wide shortcuts (gui/hotkeys.c). */
 #include <stdio.h>
+#include <string.h>
 #include "hotkeys.h"
 #include "keymap.h"
 
@@ -47,6 +48,23 @@ int main(void)
     CHECK(hotkey_match(15, ca, false, false) == HOTKEY_SWITCH && hotkey_match(15, ca | KM_SHIFT, false, false) == HOTKEY_SWITCH_BACK);
     CHECK(hotkey_match(15, 0, false, false) == HOTKEY_NONE && hotkey_match(15, KM_ALT, false, false) == HOTKEY_NONE);
     CHECK(hotkey_match(15, KM_CTRL, true, false) == HOTKEY_NONE && hotkey_match(15, 0, true, true) == HOTKEY_IGNORED);
+    /* the user's own keys */
+    char text[16];
+    hotkey_label(HOTKEY_MAXIMIZE, text, sizeof(text));
+    CHECK(!strcmp(text, "Leader+Ctrl+Up"));
+    hotkey_config("close=0:45;minimize=0:0;search=2:37;nonsense=0:1;quit=9:3;lock=0:38x");
+    CHECK(hotkey_match(45, 0, true, false) == HOTKEY_CLOSE && hotkey_match(17, 0, true, false) == HOTKEY_NONE);
+    CHECK(hotkey_match(50, 0, true, false) == HOTKEY_NONE && hotkey_match(0, 0, true, false) == HOTKEY_NONE);
+    CHECK(hotkey_match(37, KM_CTRL, true, false) == HOTKEY_SEARCH && hotkey_match(57, 0, true, false) == HOTKEY_NONE);
+    CHECK(hotkey_match(57, ca, false, false) == HOTKEY_SEARCH);                       /* the Ctrl+Alt form stays */
+    CHECK(hotkey_match(16, 0, true, false) == HOTKEY_QUIT && hotkey_match(38, 0, true, false) == HOTKEY_LOCK);  /* bad entries */
+    CHECK(hotkey_match(45, 0, true, true) == HOTKEY_IGNORED);
+    hotkey_label(HOTKEY_CLOSE, text, sizeof(text));
+    CHECK(!strcmp(text, "Leader+X"));
+    hotkey_label(HOTKEY_MINIMIZE, text, sizeof(text));
+    CHECK(!text[0]);
+    hotkey_config("");
+    CHECK(hotkey_match(17, 0, true, false) == HOTKEY_CLOSE && hotkey_match(50, 0, true, false) == HOTKEY_MINIMIZE);
     printf("hotkeys: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

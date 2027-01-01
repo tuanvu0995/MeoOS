@@ -21,7 +21,7 @@ the rules for changing them. Writing an app is covered by [ui-guide.md](ui-guide
 | `gui/evqueue.c`, `gui/instances.c`, `gui/inputmethod.c`, `gui/pointer.c` | the event queue of a window; one instance per app ([apps.md](apps.md#one-instance)); input methods ([text-input.md](text-input.md)); pointer settings ([pointer.md](pointer.md)) |
 | `gui/session.c`, `gui/setup.c`, `gui/admin.c` | login, lock and first-start screens and the administrator dialog, all drawn by the display server ([login-lock.md](login-lock.md)) |
 | `gui/splash.c` | boot, shutdown and panic screens, on the same display ([boot-screen.md](boot-screen.md)) |
-| `gui/hotkeys.c`, `include/hotkeys.h` | the table of system shortcuts, asked by `key_event()`; host test |
+| `gui/hotkeys.c`, `include/hotkeys.h` | the table of system shortcuts, asked by `key_event()`; the user can give most of them other keys (`keyboard.shortcuts`), and System Settings asks for them with `WIN_TEXT_SHORTCUT` ([text-input.md](text-input.md#other-keys-for-a-shortcut)); key repeat and the Caps Lock key follow `keyboard.*`; host test |
 | `gui/winswitch.c`, `gui/switcher.c` | the [window switcher](window-switcher.md): when it opens and what keys do; the panel |
 | `gui/discovered.h` | the apps in app folders, from a table made at build time; `discovered_find(id)` looks one up ([app-layout.md](app-layout.md)) |
 | `include/uitheme.h` | the colours and metrics shared by the display server and the Rust toolkit |

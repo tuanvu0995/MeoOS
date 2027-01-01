@@ -34,7 +34,7 @@ $CC -Wall -Wextra -Igui tools/test_dock.c gui/dock.c -o "$out/dock"
 python3 tools/genappicons.py --plain "$out/appicons_host.c"
 $CC -Wall -Wextra -Itests/host/stub -Iinclude -Igui tools/test_switcher.c gui/switcher.c gui/gfx.c gui/gfx_fontdata.c gui/atlas_data.c lib/lzunpack.c lib/appicon.c "$out/appicons_host.c" -o "$out/switcher"
 "$out/switcher"
-$CC -Wall -Wextra -Iinclude tools/test_hotkeys.c gui/hotkeys.c -o "$out/hotkeys"
+$CC -Wall -Wextra -Iinclude tools/test_hotkeys.c gui/hotkeys.c drivers/keymap.c -o "$out/hotkeys"
 "$out/hotkeys"
 $CC -Wall -Wextra -Iinclude tools/test_pointer.c gui/pointer.c -o "$out/pointer"
 $CC -Wall -Wextra -Igui tools/test_cursor.c gui/cursor_anim.c -o "$out/cursor"
@@ -88,6 +88,8 @@ $CC -Wall -Wextra -Iinclude tools/test_trackpad.c gui/trackpad.c -o "$out/trackp
 "$out/display_rules" --quiet
 "$RUSTC" --edition 2021 --test -A dead_code tools/test_mouse_rules.rs -o "$out/mouse_rules"
 "$out/mouse_rules" --quiet
+"$RUSTC" --edition 2021 --test -A dead_code tools/test_shortcut_rules.rs -o "$out/shortcut_rules"
+"$out/shortcut_rules" --quiet
 "$RUSTC" --edition 2021 --test -A dead_code tools/test_meokit_fs.rs -o "$out/meokit_fs"
 "$out/meokit_fs" --quiet --test-threads=1
 "$RUSTC" --edition 2021 --test -A dead_code tools/test_layout.rs -o "$out/layout"
