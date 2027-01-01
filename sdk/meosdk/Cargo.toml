@@ -2,7 +2,7 @@
 name = "meosdk"
 version = "0.1.0"
 edition = "2021"
-license = "AGPL-3.0-or-later"
+license = "Apache-2.0"
 description = "The MeoOS App SDK: the stable API for apps that are built outside the OS tree (see docs/sdk.md)"
 
 [lib]

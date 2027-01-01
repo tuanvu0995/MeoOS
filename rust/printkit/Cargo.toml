@@ -3,7 +3,7 @@
 name = "printkit"
 version = "0.1.0"
 edition = "2021"
-license = "AGPL-3.0-only"
+license = "Apache-2.0"
 description = "The system Print dialog: page layout, preview and PDF writing with optional AES-256 protection (no_std)"
 
 [features]

@@ -3,7 +3,7 @@ name = "awk"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.82"
-license = "AGPL-3.0-or-later"
+license = "Apache-2.0"
 description = "The awk language as a program; no_std + alloc, host-testable"
 
 [features]

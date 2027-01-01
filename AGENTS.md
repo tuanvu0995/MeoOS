@@ -21,8 +21,9 @@ Default branch: `main`.
 1. **English only** in the repository: code, comments, docs, commit messages, text in the interface.
 2. **No personal data** in files: no personal names, e-mail addresses, private IP addresses or home-directory
    paths. Examples use `<your-computer>`, `127.0.0.1` or QEMU's `10.0.2.x`.
-3. **Licences.** Everything here is under the GNU AGPL version 3 or later, except SenFS (LGPL-2.1-or-later) and
-   third-party code, which keeps its own notices. Add no MIT mark or licence file of our own. The files that the
+3. **Licences.** Everything here is under the Apache License 2.0, except SenFS (LGPL-2.1-or-later) and
+   third-party code, which keeps its own notices. Copy no code from GPL, LGPL or AGPL
+   projects into it. Add no MIT mark or licence file of our own. The files that the
    App SDK also publishes are listed in [docs/licensing.md](docs/licensing.md): a new header that apps include is
    added to that list in the same commit, and they never depend on a file outside it. Do not add licence headers
    yet.

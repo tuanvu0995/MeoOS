@@ -545,7 +545,7 @@ notices and records the source path and the Linux version in [NOTICE.md](../NOTI
 Finding: no small operating system has a native Rocket Lake display driver today; the closest are Tiger
 Lake drivers (same engine, different ids, PLLs and ports).
 
-The system, `drivers/` included, is under the GNU AGPL version 3 or later ([licensing.md](licensing.md)); MIT parts
+The system, `drivers/` included, is under the Apache License 2.0 ([licensing.md](licensing.md)); MIT parts
 may be included in it with their notices, and `NOTICE.md` lists them.
 
 ## 5. What a PC platform must provide

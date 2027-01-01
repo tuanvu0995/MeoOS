@@ -263,10 +263,10 @@ Start with [docs/README.md](docs/README.md), the index of every document.
 
 Copyright (C) 2026 Pixalab Team.
 
-MeoOS is free software under the **GNU Affero General Public License, version 3 or any later version**
-([LICENSE](LICENSE)). In short: **this repository is AGPL, the [App SDK](https://github.com/tuanvu0995/meoos-sdk) for
-your own apps is MIT, and [SenFS](https://github.com/tuanvu0995/senfs) is LGPL-2.1-or-later** (the `senfs/`
-submodule, [senfs/LICENSE](https://github.com/tuanvu0995/senfs/blob/main/LICENSE)). Build your apps from the SDK
+MeoOS is free software under the **Apache License, Version 2.0** ([LICENSE](LICENSE)). In short: **this repository
+is Apache-2.0, the [App SDK](https://github.com/tuanvu0995/meoos-sdk) for your own apps is MIT, and
+[SenFS](https://github.com/tuanvu0995/senfs) is LGPL-2.1-or-later** (the `senfs/` submodule,
+[senfs/LICENSE](https://github.com/tuanvu0995/senfs/blob/main/LICENSE)). Build your apps from the SDK
 repository, and their licence is your choice. [docs/licensing.md](docs/licensing.md) says which file is under which.
 **The logo and the name MeoOS are not under these licences**: a changed version uses its own
 ([NOTICE.md](NOTICE.md#the-meoos-name-and-logo)). Third-party code keeps its own licences: [NOTICE.md](NOTICE.md),

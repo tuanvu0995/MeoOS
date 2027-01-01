@@ -3,7 +3,7 @@
 A to-do list: a toolbar with a text field and buttons, a switch, a list, a status bar and a confirmation dialog. Made with the MeoOS App SDK (`meoapp new --template widgets`).
 
 This folder is your project: change anything, and publish it under the licence you choose (no licence file is
-included). The template code it started from is part of the MeoOS repository and under the GNU AGPL there; for an
+included). The template code it started from is part of the MeoOS repository and under the Apache License 2.0 there; for an
 app under a licence of your own choice, make it with the SDK from <https://github.com/tuanvu0995/meoos-sdk>.
 
 ## Run it

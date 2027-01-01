@@ -90,8 +90,8 @@ let names = book.lookup(&["ada@example.org"]); // [Some("Ada Lovelace")] or [Non
 
 ## Licence
 
-The crate is under the GNU AGPL, version 3 or later, like the rest of the system ([licensing.md](licensing.md)).
-It is not part of the App SDK, so a program that links it is bound by the AGPL.
+The crate is under the Apache License 2.0, like the rest of the system ([licensing.md](licensing.md)).
+It is not part of the App SDK, so it is not offered under the MIT licence.
 
 ## Tests
 

@@ -30,7 +30,7 @@ sdk/templates/        minimal, widgets, files: complete small apps, also the exa
 sdk/selftest.py       test of the SDK itself: runs every template in QEMU
 ```
 
-**Licence.** The copy of the SDK in this repository (`sdk/`) is under the GNU AGPL like the rest of MeoOS and is
+**Licence.** The copy of the SDK in this repository (`sdk/`) is under the Apache License 2.0 like the rest of MeoOS and is
 for working on MeoOS. **For an app of your own, take the SDK from <https://github.com/tuanvu0995/meoos-sdk>**: there it is under the
 MIT licence, and the project `meoapp new` creates is yours, under the licence you choose
 ([licensing.md](licensing.md#files-the-app-sdk-also-publishes)).

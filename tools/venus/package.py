@@ -66,7 +66,7 @@ libVkLayer_meoos_wsi.so
     The window-system layer of MeoOS (tools/venus/wsi.c), MIT: MIT.txt. It is built with the Vulkan headers
     (Apache-2.0 OR MIT).
 libdrm.so.2
-    A replacement written for MeoOS (tools/venus/libdrm.c), GNU AGPL version 3 or later: AGPL-3.0.txt. It is built
+    A replacement written for MeoOS (tools/venus/libdrm.c), Apache License 2.0: Apache-2.0.txt. It is built
     with the headers of libdrm (MIT).
 
 Files of this build (SHA-256):
@@ -168,7 +168,6 @@ def library_files(tree, cross, stage):
     os.makedirs(licences)
     for name in os.listdir(os.path.join(HERE, "licenses")):
         shutil.copyfile(os.path.join(HERE, "licenses", name), os.path.join(licences, name))
-    shutil.copyfile(os.path.join(ROOT, "LICENSE"), os.path.join(licences, "AGPL-3.0.txt"))
     shutil.copyfile(os.path.join(ROOT, "senfs/LICENSE"), os.path.join(licences, "LGPL-2.1.txt"))
     names = sorted(os.listdir(lib))
     write(os.path.join(licences, "NOTICE.txt"), NOTICE % {"glibc": GLIBC} +

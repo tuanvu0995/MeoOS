@@ -60,7 +60,7 @@ Any AI agent implementing a stage from this document **must** obey all rules bel
      Linux `sound/pci/hda/patch_cirrus.c` is GPL-2.0-or-later: none of its code is copied either, only the CS4208's
      register values are restated in `drivers/hda_out.c` ([NOTICE.md](../NOTICE.md)).
    - **Broadcom `BCM43602` (`bwfm`):** write from **OpenBSD `sys/dev/pci/if_bwfm_pci.c`, `sys/dev/ic/bwfm.c`,
-     `bwfmreg.h`, `bwfmvar.h`** (**ISC licence**, compatible with AGPL-3.0-or-later). Record the ISC copyright and file
+     `bwfmreg.h`, `bwfmvar.h`** (**ISC licence**, compatible with Apache-2.0). Record the ISC copyright and file
      names in `NOTICE.md` and `docs/third-party-notes.md` in the same commit.
    - **Intel Gen8 GPU (`intel_gpu`):** write from Intel's public **Broadwell Programmer's Reference Manuals (2014–2015)**
      (`[BDW]`) and MIT-licensed files of Mesa (`src/intel/vulkan_hasvk`) or MIT-header files of Linux i915

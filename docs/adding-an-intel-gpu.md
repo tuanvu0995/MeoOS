@@ -189,7 +189,7 @@ included): it holds old contents of RAM. Send what `ggtt_check` prints.
   commit. **Nothing from GPL-only files**, Linux `sound/` included.
 - No firmware blobs (DMC, GuC, HuC). A chip that cannot work without one needs a discussion first.
 - Mesa is MIT.
-- MeoOS is AGPL-3.0-or-later. Some files are also published under MIT by the App SDK, among them
+- MeoOS is Apache-2.0. Some files are also published under MIT by the App SDK, among them
   `include/gpu_abi.h` and `tools/anv/libdrm.c` ([licensing.md](licensing.md)). Add no licence headers of your
   own; the contribution terms are in [CONTRIBUTING.md](../CONTRIBUTING.md#licence).
 

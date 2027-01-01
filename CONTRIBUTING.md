@@ -71,7 +71,7 @@ can be taken:
 The project is published as open source, so check before you add a new file format, codec, protocol, library,
 font, icon, picture, data table, copied code or product name:
 
-- **Licence:** what it is, and whether it fits AGPL-3.0-or-later, also MIT for code that the App SDK publishes and
+- **Licence:** what it is, and whether it fits Apache-2.0 (GPL, LGPL and AGPL code does not), also MIT for code that the App SDK publishes and
   LGPL-2.1-or-later for code in `senfs/` ([docs/licensing.md](docs/licensing.md)).
 - **Patents:** any known patents that cover it.
 - **Trademarks:** whether a name or mark belongs to someone else.
@@ -177,7 +177,7 @@ a branch in progress? Expect questions and requests for a smaller change. Silenc
 
 Copyright (C) 2026 Pixalab Team.
 
-MeoOS is under the GNU AGPL version 3 or later ([LICENSE](LICENSE)). What apps link or copy is also published, by
+MeoOS is under the Apache License, Version 2.0 ([LICENSE](LICENSE)). What apps link or copy is also published, by
 the copyright holder, under the MIT licence in the [App SDK](https://github.com/tuanvu0995/meoos-sdk). The SenFS
 library in `senfs/` is under the GNU LGPL, version 2.1 or later ([senfs/LICENSE](https://github.com/tuanvu0995/senfs/blob/main/LICENSE)). It is a git
 submodule: send a change to its files to <https://github.com/tuanvu0995/senfs>.
@@ -191,7 +191,7 @@ submodule: send a change to its files to <https://github.com/tuanvu0995/senfs>.
   docs/licensing.md gives for its folder.
 - If it changes or adds a file that docs/licensing.md lists under "Files the App SDK also publishes", you license
   that contribution to everyone under the MIT licence as well (SPDX `MIT`), so that it can move to the SDK and
-  no user of the SDK is bound by the AGPL through it.
+  every user of the SDK can take it under that licence.
 - You also give Pixalab Team and the maintainer, [@tuanvu0995](https://github.com/tuanvu0995), a perpetual,
   worldwide, non-exclusive, royalty-free and irrevocable right to use, change and distribute it, and to license it to
   others under other terms, including commercial ones. This lets the project change its licence later without

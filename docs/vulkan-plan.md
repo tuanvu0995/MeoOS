@@ -269,10 +269,10 @@ Zink for OpenGL as on Intel.
 - **Performance of NVK.** On Linux with nouveau, Mesa 26.2 came "extremely close" to the proprietary driver
   in one older game, but "for most games there still is a significant difference"; a later test measured
   Cyberpunk 2077 18% slower on Mesa 26.3-devel `[P]` (search excerpts; the articles could not be read).
-- **Licence fit.** The system is under the GNU AGPL version 3 or later ([licensing.md](licensing.md)). MIT code (the
-  RM, Mesa) can be included in it. One UVM file is GPLv2-or-later, also compatible with AGPLv3. AGPLv3 is
-  OSI-approved, so the firmware clause holds `[P]` (compatibility stated from the FSF licence list, not
-  re-read).
+- **Licence fit.** The system is under the Apache License 2.0 ([licensing.md](licensing.md)). MIT code (the
+  RM, Mesa) can be included in it with its notices. A GPL-only UVM file cannot be copied into it; one that is
+  GPLv2-or-later cannot either. Apache-2.0 is OSI-approved, so the firmware clause holds `[P]` (stated from the
+  licence list, not re-read).
 
 ### Why the operating system need not cost performance
 

@@ -2,7 +2,7 @@
 name = "video-decoder"
 version = "0.1.0"
 edition = "2021"
-license = "AGPL-3.0-or-later"
+license = "Apache-2.0"
 description = "The decoder of the codec add-on: runs the user's copy of FFmpeg for the Video app (docs/video.md)"
 
 # A static library: user/user.mk compiles src/ff.c beside it and links both against stubs of glibc and FFmpeg.

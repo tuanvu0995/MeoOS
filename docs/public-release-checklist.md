@@ -23,7 +23,7 @@ file is in [licensing.md](licensing.md).
 - [ ] **Linux build instructions.** Untested; the README says so.
 - [ ] **The names MeoOS and Lara** have not been checked in any trademark register. Get a legal review, and
       choose others if they do not pass.
-- [ ] **The logo term.** The logo is kept out of the licences, with an additional permission under AGPL section 7
+- [ ] **The logo term.** The logo is kept out of the licences, with its own terms
       ([NOTICE.md](../NOTICE.md#the-meoos-name-and-logo)). A lawyer should check the wording.
 - [ ] **Art sources.** They have not all been compared with the committed files. Compare them, and redraw
       anything whose origin cannot be shown.
@@ -43,24 +43,19 @@ file is in [licensing.md](licensing.md).
 ### What each released image needs
 
 No images are released now. Before the first one, each image needs all of the following. None of it is automated
-yet. The section numbers are those of the AGPL text in [LICENSE](../LICENSE).
+yet. The section numbers are those of the Apache License in [LICENSE](../LICENSE), or of the
+LGPL 2.1 in `senfs/LICENSE` where it says so.
 
 - [ ] **A manifest for that image:** every package in it with its version and licence, and the build flags that
       decide which media decoders are in it. Project rule; it is also how the licence texts above are checked.
-- [ ] **The exact source commit**, with the build scripts and the `senfs` commit it pins. The Corresponding Source
-      includes "scripts to control those activities" (section 1). An image offered for download needs "equivalent
-      access" to that source "in the same way through the same place" (section 6d; the source may be on another
-      server if clear directions stand next to the image).
-- [ ] **`LICENSE` and `NOTICE.md` inside the image**, not only beside it. Recipients must get a copy of the licence
-      and the notices stay intact (sections 4 and 6). The third-party texts are the separate item above.
+- [ ] **The exact source commit**, with the build scripts and the `senfs` commit it pins, offered next to the image.
+      The LGPL asks it for SenFS ([licensing.md](licensing.md#senfs-in-a-built-system); LGPL section 6).
+- [ ] **`LICENSE` and `NOTICE.md` inside the image**, not only beside it (Apache section 4a and 4d), with the LGPL
+      text. The third-party texts are the separate item above.
 - [ ] **`SHA256SUMS` and a signature** of it next to the download. Project rule, not a licence condition.
 - [ ] **A clean test without H.264 and H.265:** a build from a fresh clone passes `tools/release-check.py`, and it
       is confirmed that no H.264 or H.265 decoder is in the image. Project decision
       ([licensing.md](licensing.md#decisions)).
-- [ ] **AGPL section 13 for the network services** (the SSH server and `httpd`, and any added later). The duty falls
-      on whoever modifies the system: a modified version that users reach over a network must "prominently offer"
-      them its Corresponding Source. Decide where a modified MeoOS makes that offer; there is no such place in the
-      services today.
 
 ## Before new features in these areas
 
@@ -74,7 +69,7 @@ yet. The section numbers are those of the AGPL text in [LICENSE](../LICENSE).
 
 ## Done
 
-- [x] The system's licence is AGPL version 3 or later.
+- [x] The system's licence is the Apache License 2.0.
 - [x] No AAC decoder, neither built nor as source; no H.264 decoder.
 - [x] The app name TextEdit, also the name of another vendor's editor, is now Editor.
 - [x] The logo, the arrow pointer and the window button colours in the sources are MeoOS's own drawings.

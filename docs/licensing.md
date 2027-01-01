@@ -4,18 +4,19 @@ Which licence covers which file. This is a plain description; the licence texts 
 
 ## In short
 
-- **The system is under the GNU Affero General Public License, version 3 or, at your option, any later version**
-  (`AGPL-3.0-or-later`; the text of version 3 is in [LICENSE](../LICENSE)). This page is where that choice is made:
-  other files repeat it.
+- **The system is under the Apache License, Version 2.0** (`Apache-2.0`; the text is in [LICENSE](../LICENSE)). This
+  page is where that choice is made: other files repeat it. Versions published before the change of 2027-01-01 were
+  under the GNU AGPL, version 3 or later, and stay available under it.
 - **Everything the project wrote in this repository is under that licence**, the app library, the toolkit and the
   headers apps include among them.
 - **The one place where those are offered under the MIT licence is the App SDK repository**,
   <https://github.com/tuanvu0995/meoos-sdk>. Build apps of your own from it: an app built from the copies in this
-  repository is bound by the AGPL.
+  repository is under the Apache License, not the MIT licence.
 - **SenFS, the file system library in `senfs/`, is under the GNU Lesser General Public License, version 2.1 or
   later** (`LGPL-2.1-or-later`) as a whole (text in `senfs/LICENSE`). It has its own repository,
   <https://github.com/tuanvu0995/senfs>, and is a git submodule here. It is a standalone library, not something
-  linked into apps; the kernel driver that connects it to the system is under the AGPL.
+  linked into apps; the kernel driver that connects it to the system is under the Apache License.
+  What that asks of whoever passes on a built system is under [SenFS in a built system](#senfs-in-a-built-system).
 - **With the SDK, app authors choose the licence of their own apps**, open or closed, free or sold.
 - **Third-party code keeps its own licence** ([NOTICE.md](../NOTICE.md),
   [third-party-notes.md](third-party-notes.md)).
@@ -29,13 +30,13 @@ Source files carry no licence headers yet; this
 page is the authority until one-line SPDX identifiers are added in one announced commit (**Planned**).
 
 Only the source is published. What a released image would need in addition (manifest, source commit, licence texts,
-checksums, the AGPL section 13 offer) is listed in
+checksums) is listed in
 [public-release-checklist.md](public-release-checklist.md#what-each-released-image-needs).
 
 ## Path table
 
 Every tracked file falls under one of three licences: SenFS (LGPL), third-party (its own), and everything else
-(AGPL).
+(Apache-2.0).
 
 ### GNU LGPL version 2.1 or later: SenFS
 
@@ -43,12 +44,24 @@ Every tracked file falls under one of three licences: SenFS (LGPL), third-party 
 |---|---|
 | `senfs/` | SenFS: library, tool, tests, format documents (`senfs/LICENSE`) |
 
-The library is built into the kernel. Section 3 of the LGPL 2.1 allows that: its code may be used under the GNU
-GPL, version 2 or any later version, and GPL version 3 can be combined with AGPL version 3. Whoever distributes
-the `senfs` tool or another program built from the library has to meet the LGPL's terms, among them offering the
-library's source.
+### SenFS in a built system
 
-### GNU AGPL version 3 or later: the system
+The library is built into the kernel, so a system image is a program that contains an LGPL library. The source in
+this repository stays Apache-2.0. Whoever passes on an image has to meet section 6 of the LGPL 2.1 for SenFS:
+
+- say that the image uses SenFS and that SenFS is under the LGPL, and include the text of the LGPL;
+- give the source of exactly the SenFS that was built in, and what is needed to change it and build the image again:
+  the complete source of the system, or its object files (section 6a), offered from the same place as the image
+  (section 6d) or by a written offer (section 6b);
+- put no term on the image that forbids changing it for the recipient's own use, or reverse engineering it to debug
+  such changes.
+
+With the public source of MeoOS and an unchanged SenFS this means offering both next to the image. It matters most
+for a closed product built from MeoOS: it may keep its own changes to MeoOS closed, but it must still let its users
+rebuild it with a changed SenFS. Whoever distributes the `senfs` tool or another program built from the library has
+the same duties. (An engineering reading, not legal advice.)
+
+### Apache License 2.0: the system
 
 Everything that is neither in `senfs/` nor third-party.
 
@@ -65,8 +78,8 @@ Runtime Library Exception) and Rust's `core`, `alloc` and `compiler_builtins` (M
 ## Files the App SDK also publishes
 
 The App SDK repository, <https://github.com/tuanvu0995/meoos-sdk>, carries what an app outside the system links or
-copies, under the MIT licence. In this repository the same files are under the AGPL like everything else. The
-copyright holder publishes them twice; which licence you have depends on where you took the file from.
+copies, under the MIT licence. In this repository the same files are under the Apache License like everything
+else. The copyright holder publishes them twice; which licence you have depends on where you took the file from.
 
 MeoOS does not build from the SDK as a submodule yet (**Planned**), so the copies here and there are maintained
 side by side and can differ. Until the switch:
@@ -77,7 +90,7 @@ side by side and can differ. Until the switch:
 - **These files depend only on each other** and on third-party code that allows it. A header that apps include is
   added to the table in the same commit.
 - **Not in the SDK yet:** `lib/ssh/`, `user/ssh/`, `user/libssh.mk` and the Vulkan test programs in `tools/venus/`
-  (`vktest.c`, `tri.*`, `composer.*`, `shaders.h`). They are under the AGPL only until the SDK has them.
+  (`vktest.c`, `tri.*`, `composer.*`, `shaders.h`). They are under the Apache License only until the SDK has them.
 
 | Path | What it is |
 |---|---|
@@ -103,10 +116,9 @@ parts apps use are split off (**Planned**, [code-audit.md](code-audit.md)).
 
 ## The MeoOS name and logo
 
-The logo artwork is copyright Pixalab Team and is **not** licensed under the AGPL or any other licence of the
-project. It may be
+The logo artwork is copyright Pixalab Team and is **not** licensed under the Apache License or any other licence
+of the project. It may be
 shipped unchanged in an unmodified MeoOS and used to refer to MeoOS; a changed version uses its own name and
-logo. An additional permission under AGPL section 7 allows MeoOS to be conveyed combined with the unchanged
 logo. The terms, the list of files that contain the logo and how a fork replaces it are in
 [NOTICE.md](../NOTICE.md#the-meoos-name-and-logo).
 
@@ -137,7 +149,7 @@ package format. Using these interfaces does not make an app a part of the system
 
 ## Decisions
 
-Approved by the project owner on 2026-12-25 (the licence version and the art rule on 2026-12-26). They hold for every
+Approved by the project owner on 2026-12-25 (the art rule on 2026-12-26, the Apache License on 2027-01-01). They hold for every
 build: the public build is identical to the owner's own build. The open work is in
 [public-release-checklist.md](public-release-checklist.md).
 
@@ -147,7 +159,7 @@ build: the public build is identical to the owner's own build. The open work is 
   for whoever sues over them) and AV1 (dav1d). MeoOS ships no H.264, H.265 or AAC decoder: with the optional
   [codec download](codecs.md), the user's computer downloads Debian's FFmpeg. Patent laws give no open-source
   exemption, and no lawyer has reviewed this.
-- **AGPL version** is 3 or later.
+- **The system is under Apache-2.0** (2027-01-01; before that AGPL version 3 or later).
 - **One licence in this repository** (2026-12-26): no file the project wrote is under the MIT licence here. Only the
   SDK repository offers what apps link or copy under it.
 - **Name and logo** are kept out of the licences (chosen by the project on 2026-12-26; open to change).

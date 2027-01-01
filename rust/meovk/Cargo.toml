@@ -2,7 +2,7 @@
 name = "meovk"
 version = "0.1.0"
 edition = "2021"
-license = "AGPL-3.0-or-later"
+license = "Apache-2.0"
 description = "Vulkan for meokit apps of MeoOS: ash on the loader of the package meo-vulkan, and a window (docs/vulkan-package.md)"
 
 [lib]

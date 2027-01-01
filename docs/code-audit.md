@@ -29,7 +29,7 @@ ESP32 version. Nothing here has been changed in the code; each item is a proposa
 | 12 | Layering: `gui/` includes `soc.h`, the shell reaches into a driver | medium | GUI, `packages`, drivers |
 | 13 | Stale paths and words in comments and notices | low | each area, one sweep |
 | 14 | Docs written for the ESP32 version: four **done**; two smaller leftovers | low | docs |
-| 15 | ~~Licence statements contradict the open decision~~ **done**: GNU AGPL version 3 or later | | |
+| 15 | ~~Licence statements contradict the open decision~~ **done**: Apache License 2.0 | | |
 | 17 | Oversized files | low | GUI, shell, toolkit, `ssh` |
 | 18 | Block device interface has the shape of NOR flash and 32-bit addresses | medium | storage |
 | 19 | Fixed tables and limits spread over files | low | kernel, `processes` |
@@ -153,7 +153,7 @@ The declarations in `include/c3os.h` and `drivers/hw_stubs.c` were removed; no c
 
 ### 15. Licence statements: done
 
-Decided: the system is under the GNU AGPL version 3 or later, SenFS is LGPL-2.1-or-later, and only the App SDK
+Decided: the system is under the Apache License 2.0, SenFS is LGPL-2.1-or-later, and only the App SDK
 repository offers what apps link or copy under the MIT licence ([licensing.md](licensing.md)). Left over, as
 proposals that need coordination:
 
@@ -165,7 +165,7 @@ proposals that need coordination:
   follows from the path. Owner: `layout-renames`.
 - **SPDX identifiers**: one line per first-party file, in one announced commit, then a build check that every
   file has one and that no file the SDK publishes includes one that it does not. Owner: every branch (announce first).
-- **Licence fields**: some system crates have no `license` field; those that have one say `AGPL-3.0-or-later`.
+- **Licence fields**: some system crates have no `license` field; those that have one say `Apache-2.0`.
 
 ### 17. Oversized files
 

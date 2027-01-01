@@ -434,14 +434,13 @@ fn welcome(ui: &mut Ui, state: &mut State) {
     ui.request_frame();
 }
 
-/// The licence, in words a person reads; the full text is the GNU AGPL version 3.
-const LICENSE: [&str; 7] = [
-    "MeoOS is free software: you can redistribute it and modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, version 3 of the License or (at your option) any later version.",
-    "MeoOS is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.",
-    "If you run a modified version of MeoOS that people use over a network, you must offer them its source code.",
+/// The licence, in words a person reads; the full text is the Apache License, Version 2.0.
+const LICENSE: [&str; 6] = [
+    "MeoOS is free software under the Apache License, Version 2.0. You may use, change and share it, also in closed or commercial products, as long as you keep the license and the notices that come with it.",
+    "Unless required by law or agreed to in writing, MeoOS is provided \"AS IS\", without warranties or conditions of any kind. See the license for the details.",
     "SenFS is under the GNU Lesser General Public License, version 2.1 or later. Code from other projects keeps its own notices, which come with the source code.",
     "MeoOS is a hobby system. Installing it erases the disk you choose. Nobody is liable for data lost on it or for any other damage.",
-    "The full text of the license: https://www.gnu.org/licenses/agpl-3.0.html",
+    "The full text of the license: https://www.apache.org/licenses/LICENSE-2.0",
     "Click Agree to accept these terms and continue.",
 ];
 
@@ -472,7 +471,7 @@ fn license(ui: &mut Ui, state: &mut State) {
             }
         });
     });
-    footnote(ui, "GNU AGPL, version 3 or later");
+    footnote(ui, "Apache License, Version 2.0");
     match footer(ui, &[("Go Back", Kind::Normal, true), ("Agree", Kind::Primary, true)]) {
         Some(0) => state.page = Page::Welcome,
         None if escape(ui) => state.page = Page::Welcome,
