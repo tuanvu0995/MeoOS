@@ -188,14 +188,19 @@ bool xhci_events(struct xhci *x)
     bool rearm = x->rearm;
     if (rearm) x->rearm = false;
     for (bool took = false; ; ) {
-        struct trb ev = x->evt[x->evt_deq];
-        if ((ev.ctrl & TRB_CYCLE) != x->evt_cycle) {
+        /* The controller may be writing this entry right now: the cycle bit says whether it is new, and only
+         * what is read after it belongs to that event. Copied in one go, the length can be the old entry's. */
+        const volatile struct trb *next = &x->evt[x->evt_deq];
+        uint32_t ctrl = next->ctrl;
+        if ((ctrl & TRB_CYCLE) != x->evt_cycle) {
             if (!took && !rearm) break;
             wr64(x->rt, ERDP, (x->evt_phys + x->evt_deq * sizeof(struct trb)) | 8);     /* 8: clear "handler busy" */
             __sync_synchronize();
             took = rearm = false;               /* and look once more: what came in between */
             continue;
         }
+        __sync_synchronize();
+        struct trb ev = { next->param, next->status, ctrl };
         if (++x->evt_deq == EVT_TRBS) { x->evt_deq = 0; x->evt_cycle ^= 1; }
         moved = took = true;
         switch ((ev.ctrl >> 10) & 63) {

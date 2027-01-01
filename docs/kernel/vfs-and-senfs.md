@@ -166,6 +166,10 @@ of free space asks for it (`senfs_tx_reserve`). All of them run `commit` in `sen
 two calls. `vfs_shutdown` has the driver unmount the root first. Why, and what a slow drive can still hold up:
 [disks-design.md](../disks-design.md#43-mounting-more-than-one-volume).
 
+A further volume may also be a FAT32 one: `volume.fat` is set instead of `volume.fs`, every change ends in `VE_ROFS`,
+and reads go to `lib/fatread.c` ([filesystem.md](../filesystem.md#fat32-volumes)). Its files have no number for the
+page cache (`fsd_file_id` answers 0).
+
 ```mermaid
 sequenceDiagram
     participant C as commit (senfs/src/tx.c)

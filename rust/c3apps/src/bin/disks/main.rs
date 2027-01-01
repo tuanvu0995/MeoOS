@@ -153,7 +153,7 @@ fn failure(error: i32) -> &'static str {
         -13 => "Not approved",
         -16 => "It is in use",
         -19 => "The disk is gone",
-        -22 => "There is no SenFS volume there, or the name cannot be used",
+        -22 => "There is no SenFS or FAT32 volume there, or the name cannot be used",
         -116 => "The disk changed; look again",
         _ => "It failed",
     }
@@ -174,7 +174,7 @@ fn checkable(disk: &Disk, part: Option<&Part>) -> Option<String> {
     if disk.system {
         Some(String::from("/"))
     } else {
-        part.and_then(|p| p.mounted.clone())
+        part.filter(|p| p.fs != "FAT").and_then(|p| p.mounted.clone())   // a FAT volume has nothing to check
     }
 }
 

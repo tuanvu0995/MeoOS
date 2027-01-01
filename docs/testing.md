@@ -256,6 +256,8 @@ need a hook are then skipped.
 Other areas have their own tools, which the
 suite does not call yet: `tools/update-test.py` (A/B updates), `tools/net-test.py` (network, needs Internet
 access and fixed ports), `tools/sandbox-qemu-test.sh`. A test round runs them ([A test round](#a-test-round)).
+`tools/usb-fat-test.py <MODULES build>` (a FAT32 stick and a driver installed from it,
+[filesystem.md](filesystem.md#fat32-volumes)) is run by hand when that code changes.
 
 ## The test hooks
 

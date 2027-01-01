@@ -9,6 +9,7 @@
 #include "proc.h"
 #ifdef CONFIG_SENFS
 #include "senfs.h"
+#include "../fs/fatvol.h"
 #endif
 
 #define MOUNTS VFS_VOLUMES_MAX
@@ -123,7 +124,7 @@ static uint64_t sb_size(void *ctx)
 static void *lib_alloc(void *ctx, size_t n) { (void)ctx; return kmalloc_owner(n, OWNER_KERNEL); }
 static void lib_free(void *ctx, void *p) { (void)ctx; kfree(p); }
 
-/* The label of the SenFS volume on this view into out (32 bytes); -EINVAL: there is none */
+/* The label of the SenFS or FAT32 volume on this view into out (32 bytes); -EINVAL: there is neither */
 static int label_of(struct blockdev *dev, char *out)
 {
     if (!dev->sector_size || 4096u % dev->sector_size) return -22;
@@ -131,7 +132,11 @@ static int label_of(struct blockdev *dev, char *out)
     struct senfs_mem m = { .alloc = lib_alloc, .free = lib_free };
     struct senfs_probe_info p;
     if (senfs_probe(&b, &m, &p)) return -5;
-    if (p.kind != SENFS_PROBE_SENFS) return -22;
+    if (p.kind != SENFS_PROBE_SENFS) {
+        int r = fatvol_label(dev, out);         /* 12 bytes; -22: not FAT32 either */
+        if (!r) dev->flags |= BLK_READONLY;     /* FAT32 is only read: say so to whoever lists the volume */
+        return r;
+    }
     strlcpy(out, p.label, 32);
     return 0;
 }

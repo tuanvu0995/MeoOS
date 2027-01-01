@@ -1,7 +1,7 @@
 # Filesystem and storage
 
 How files work today: the block device, the VFS, SenFS or littlefs, and the virtual directories. Code:
-`fs/vfs.c`, `fs/senfs_drv.c`, `fs/lfs_drv.c`, `fs/proc.c`, `fs/devfile.c`, `include/vfs.h`, `drivers/vblk.c`.
+`fs/vfs.c`, `fs/senfs_drv.c`, `fs/fatvol.c` and `lib/fatread.c` (FAT32), `fs/lfs_drv.c`, `fs/proc.c`, `fs/devfile.c`, `include/vfs.h`, `drivers/vblk.c`.
 The Rust side is `rust/meokit/src/fs.rs`. How a call gets from a process to the disk, and which lock is held:
 [kernel/vfs-and-senfs.md](kernel/vfs-and-senfs.md).
 
@@ -164,8 +164,8 @@ does so today.
 | Setting times | `vfs_utimens` (by path, a link's own times) and `vfs_futimens` (by a descriptor opened for writing) set atime and mtime to the nanosecond, to "now" or not at all. "Now" for both: the owner, root or whoever may write; any other time: the owner or root. SenFS keeps them; littlefs keeps no times and answers `VE_NOTSUP`. Programs: `utimensat`; x86-64 also `utime` and `utimes` |
 | Sizes | file sizes and positions are 64-bit; one read or write moves at most 2 GB |
 | Seek | a position past the end is allowed; writing there leaves zeros in the gap |
-| Not there | creating symbolic links (those on a disk written by a host are followed, [links-design.md](links-design.md)), shared memory mapping of files (private mappings are there: [kernel/memory-and-exec.md](kernel/memory-and-exec.md#mapped-files-and-the-page-cache)), mounting anything but SenFS volumes of other disks |
-| Other disks | with SenFS, up to three further volumes under `/volumes`, mounted on request by the Disks app: `vfs_mount_volume`, `vfs_unmount_volume`; a rename between volumes is `VE_XDEV`. [disks-design.md](disks-design.md#43-mounting-more-than-one-volume) |
+| Not there | creating symbolic links (those on a disk written by a host are followed, [links-design.md](links-design.md)), shared memory mapping of files (private mappings are there: [kernel/memory-and-exec.md](kernel/memory-and-exec.md#mapped-files-and-the-page-cache)), mounting anything but SenFS and FAT32 volumes of other disks; writing FAT32 |
+| Other disks | with SenFS, up to three further volumes (SenFS, or [FAT32](#fat32-volumes) read-only) under `/volumes`, mounted on request by Disks or Files: `vfs_mount_volume`, `vfs_unmount_volume`; a rename between volumes is `VE_XDEV`. [disks-design.md](disks-design.md#43-mounting-more-than-one-volume) |
 
 ## Paths and names
 
@@ -337,6 +337,37 @@ writes (half of one request) or a host that loses flushed data. Killing QEMU alo
 the host keeps everything QEMU wrote.
 
 The SenFS library has its own host tests in `senfs/tests/`.
+
+## FAT32 volumes
+
+A FAT32 volume of another disk, a USB stick above all, is mounted under `/volumes` like a SenFS one: a click on its
+row in Files, or Mount in Disks. It is the way to bring a file, such as a
+[driver](missing-drivers.md#installing-from-a-usb-stick), to a computer with no network.
+
+```mermaid
+flowchart LR
+    F["Files or Disks: mount"] --> M["disk_mount.c"]
+    M --> D["senfs_drv.c: fsd_volume_mount()<br/>no SenFS there: try FAT32"]
+    D --> V["fs/fatvol.c<br/>the volume and its buffers"]
+    V --> R["lib/fatread.c<br/>boot sector, table, folders, names"]
+    R --> B["view of the partition<br/>(struct blockdev)"]
+```
+
+| Topic | Behaviour |
+|---|---|
+| Writing | none: every change fails with `EROFS`, for root too, and the volume is listed as read-only |
+| Owners and modes | everything is root's; files are 0444, folders 0555, so nothing runs from a stick |
+| Names | long names as UTF-8, up to 255 bytes; ASCII letters match in either case. A name with `/` or a control character is not listed. Bytes above ASCII in an 8.3 name without a long one show as `_` |
+| Times | the entry's modification time, taken as UTC although FAT keeps the local time of whoever wrote it |
+| Label | of the root folder's label entry, else of the boot sector; `USB` if there is none |
+| Free space | what the volume's information sector says; nothing free if it says nothing |
+| Mapped files, page cache | none: reads go to the disk each time |
+| Not read | FAT12, FAT16 and exFAT, sectors that are not the drive's size |
+
+The driver keeps 36 KiB for a mounted volume: one sector of the table and a 32 KiB buffer, through which every read
+goes. A volume is what a stranger wrote: every number of it is checked, a chain of clusters is followed no further
+than the file's size or a folder's 65536 entries, and `tests/host/fatread_test.c` reads thousands of damaged volumes
+with the sanitizers on. `tools/usb-fat-test.py` reads a stick in QEMU and checks that not one byte of it changed.
 
 ## Locks and watches
 

@@ -224,10 +224,22 @@ for MeoOS's: its name and its signers cannot be the vendor's.
 - Every text from the list is printable ASCII with a fixed length limit.
 - No new key of the vendor. A release key is handled by its owner only.
 
+## Installing from a USB stick
+
+1. On another computer, copy the driver (`<name>.kmod`, signed by MeoOS and built for this system's module
+   interface) to a FAT32 stick.
+2. Plug it in and click its row in Files. It appears as `/volumes/<label>`
+   ([filesystem.md](filesystem.md#fat32-volumes)).
+3. In Terminal, as root (`su`): `module install "/volumes/<label>/<name>.kmod"`.
+4. Restart.
+
+The kernel checks the file as it checks a downloaded one: a file that is not signed with the key of the system, or
+was built for another kernel, is refused.
+
 ## Limits
 
 - **No network, no download.** For a missing network driver the page can only say "Cannot check". The way out is
-  `module install <file>` as root with a file from a USB stick.
+  [installing from a USB stick](#installing-from-a-usb-stick), which Software does not offer yet.
 - **A system update can change the interface.** An installed driver built for the old one is then not loaded. The
   image's own module is used if there is one; otherwise the device counts as one without a driver, and Software offers
   the version for the new interface. If that is the network card, it cannot be downloaded: see the point above.
@@ -257,6 +269,8 @@ for MeoOS's: its name and its signers cannot be the vendor's.
   loaded driver; refused are a list with another key, an older list and a changed file. Then an added repository: its
   driver is offered, installed and loaded, and not used once the repository is removed; a module with another signer is
   refused.
+- QEMU: `tools/usb-fat-test.py`: a FAT32 stick is mounted from Files, read and refused every change; a driver with
+  another signer on it is refused, the signed one is installed and has its device after the restart.
 - QEMU: `tools/graphics-package-test.py`: the graphics package, with a stand-in GPU driver and a package whose composer
   fails: offered, refused lists and files, the password, Starting, Did not start, Remove, the crash mark, the setting off.
 - Not tested: the graphics package on a real GPU ([pc-gpu-test.md](pc-gpu-test.md#installing-the-graphics-package)); a consent for another file or used twice, a download over https, a real card on a real PC.
