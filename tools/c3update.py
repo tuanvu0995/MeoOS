@@ -73,6 +73,8 @@ def load_seed(path):
 def build_image(seed, payload, version, name, soc="qemu-virt"):
     target, load = TARGETS[soc]
     pub = c3sign.public_key(seed)
+    if len(name.encode()) > 31:
+        die("the image name is longer than 31 bytes: " + name)    # a cut name would lose the build number
     head = struct.pack(HDR_FMT, IMG_MAGIC, 1, HDR_SIZE, version, 0, len(payload), load, load,
                        target, name.encode()[:31], hashlib.sha256(payload).digest(),
                        hashlib.sha256(pub).digest()[:8])

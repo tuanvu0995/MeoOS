@@ -20,7 +20,7 @@
 
 static int gen_version(char *b, int max)
 {
-    return ksnprintf(b, max, "MeoOS version %s (gcc %s) #1 %s %s\n", C3OS_VERSION, __VERSION__, __DATE__, __TIME__);
+    return ksnprintf(b, max, "MeoOS version %s (gcc %s) #%s\n", C3OS_VERSION, __VERSION__, os_build);
 }
 
 static int gen_clock(char *b, int max)

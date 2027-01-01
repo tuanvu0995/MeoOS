@@ -150,6 +150,14 @@ uint32_t ab_crc32(const void *data, size_t n);
  * X.Y.Z were numbered with. Writes to out and returns it. See docs/updates.md, "Version numbers". */
 #define AB_VERSION_TEXT 16
 const char *ab_version_text(uint32_t version, char out[AB_VERSION_TEXT]);
+
+/* The build number in an image name, "meoos-0.1.0+202701010735": the digits after the last '+'.
+ * 0 when there are none, as in images built before build numbers. */
+uint64_t ab_build_number(const char *name);
+
+/* Which of two images is newer: by version, and for one version by build number. <0, 0 or >0.
+ * Both names are NUL terminated. */
+int ab_image_order(uint32_t a, const char *a_name, uint32_t b, const char *b_name);
 extern const uint8_t ab_pubkey[32];         /* the key baked into this build (generated header) */
 /* An image is accepted if ab_pubkey or a spare key signed it (AB_SPARE_PUBKEYS in the generated header, none
  * unless a build sets them): room to change keys on installed disks, whose loader is never rewritten. */

@@ -155,7 +155,7 @@ and writes nothing when it does not fit one (`--slot-mb`, 64 unless given), and 
 | 28 | `load_addr` | where the loader puts the payload |
 | 32 | `entry` | |
 | 36 | `target[16]` | hardware name, `qemu-virt-arm64`; images for other hardware are refused |
-| 52 | `name[32]` | readable version, e.g. `meoos-0.1.0` |
+| 52 | `name[32]` | readable version and build number, e.g. `meoos-0.1.0+202701010735` |
 | 84 | `payload_sha256[32]` | |
 | 116 | `key_id[8]` | first bytes of SHA-256(public key), for diagnostics |
 | 124 | `signature[64]` | Ed25519 |
@@ -175,6 +175,25 @@ the boot screen) and the version of the update image.
 The image header, the boot state, `struct update_info` and `/var/update.last` hold it in one 32-bit field as
 `major << 20 | minor << 10 | patch`, so comparing the numbers compares the versions: 1.0.10 is newer than
 1.0.9. 0 means "no version", so 0.0.0 is not allowed.
+
+### Build numbers
+
+The version is the **release** number: it changes only when the project owner tags and releases. Every build
+also has a **build number**, the UTC date and time as `YYYYMMDDHHMM`, so that test builds of one version can be
+told apart. It needs no setting; `BUILD_NUMBER=<digits>` fixes it, for example to rebuild a given image.
+A `make` that rebuilds nothing keeps the number of the last build.
+
+It shows after `#` in `/proc/version` and `uname -a`, in the boot message and in Settings > About ("Build"). An
+update image carries it in its signed name, `meoos-0.1.0+202701010735`, so the header format is unchanged.
+
+Images are ordered by version first, then by build number. A later build of the same version is therefore
+offered by `update check`, and an earlier one is refused as a downgrade. An image without a build number (made
+before build numbers, or given another `--name`) counts as build 0.
+
+`tools/update-test.py` checks this order (case g2).
+
+If both copies of the boot state are lost, the loader still compares versions only: of two slots with the same
+version it takes slot A.
 
 **Older images** were numbered 1, 2, 3 and so on. Those numbers order below 0.1.0 (which is 1024), so such a
 system takes an `X.Y.Z` update like any newer one, and an old image is refused as a downgrade afterwards. A
