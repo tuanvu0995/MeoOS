@@ -48,11 +48,19 @@ classDiagram
     }
     Notice --> Hardware : same table in the kernel
     Notice --> Software : opens
-    Software --> Pkgrepo : starts
-    Pkgrepo --> Hardware : reads
-    Pkgrepo --> Modules : reads
-    Pkgrepo --> List : checks and parses
-    Pkgrepo --> Install : module file
+    class Gpudesktop["/proc/gpudesktop"] {
+        where the GPU desktop stands
+    }
+    class Packages["repo.list + .sig"] {
+        the package meo-vulkan
+    }
+    Software --> Pkgcore : starts
+    Pkgcore --> Hardware : reads
+    Pkgcore --> Modules : reads
+    Pkgcore --> List : checks and parses
+    Pkgcore --> Install : module file
+    Pkgcore --> Gpudesktop : reads
+    Pkgcore --> Packages : checks and parses
     Install --> Loader : /data/system/drivers
 ```
 
@@ -97,6 +105,55 @@ kernel's rules (exact ids before class). **No hardware data is sent.** The serve
 downloaded, and so can guess the device; the page about privacy will say so.
 
 Restart goes the way Settings restarts after an update: open apps are asked to close first.
+
+## The graphics package
+
+An Intel GPU has its driver in the system image, but the GPU desktop also needs the package `meo-vulkan`, which is not
+in it ([gpu-compositor.md](gpu-compositor.md#at-boot), [vulkan-package.md](vulkan-package.md)). The tab has one row for
+that: a single button installs it, and the desktop moves to the GPU by itself, without a restart. The row is called
+"Intel graphics" ("Graphics card" for another maker's), and its ID is the card's.
+
+What the row shows follows `/proc/gpudesktop`
+([gpu-compositor.md](gpu-compositor.md#where-it-stands-procgpudesktop)):
+
+| Where the GPU desktop stands | State | Button | Status bar |
+|---|---|---|---|
+| no package or an older one, and the repository offers it | Driver available | Install | |
+| download or install under way | Driver available | Install, disabled | Installing Intel graphics... |
+| installed and being tried (5 to 75 s; the CPU desktop stays usable) | Starting | | |
+| on | no row | | Every device has a driver |
+| did not start | Did not start | Remove | Graphics did not start. The desktop works without it. |
+| the GPU was lost | Restart to finish | Restart | |
+| no package, and the list cannot be had | Cannot check | Try again | the reason |
+| the list is good and has no package, or the build has no repository | no row | | |
+| `ui.gpu_desktop` is off, or no GPU driver has the screen | no row | | |
+
+- One question only: "Install Intel graphics?" with an administrator's password (action `pkg-install`). Esc installs
+  nothing.
+- The row never says "Not supported yet". A second graphics card without a driver keeps its own row.
+- While a row says Starting, the tab looks again every 2 s, without asking a server.
+- Only MeoOS's own repository can offer the package, never an added one.
+- Remove removes the package. The service then removes its crash mark, so that installing it again is a new try.
+
+The package is offered by an ordinary package list ([repositories.md](repositories.md)), `repo.list`, beside
+`drivers.list` at the `DRIVER_REPO` address, signed with the key of `DRIVER_REPO_PUBKEY`. The package itself is signed
+with the vendor's key of the image, and its file is named `<id>.c3pkg`. For a repository in a folder:
+
+    /data/drivers/          root, 0755; the files 0644
+        repo.list, repo.list.sig
+        drivers.list, drivers.list.sig
+        meo-vulkan.c3pkg
+
+```sh
+tools/c3repo.py build <folder> --key <key> --name MeoOS --owner MeoOS --serial 1
+tools/c3repo.py drivers <folder> --key <key> --serial 1
+```
+
+The system accepts a list of either kind only if it is not older than the newest one it has seen; the serial of the
+package list is kept in the setting `drivers.packages`.
+
+From a terminal, `pkg driver` has the lines `graphics` and `starting`, and `pkg driver install meo-vulkan` and
+`pkg driver remove meo-vulkan` do the same as the buttons.
 
 ## The list of drivers
 
@@ -187,7 +244,7 @@ for MeoOS's: its name and its signers cannot be the vendor's.
 | `kernel/module.c`, `proc/sys_driver.c`, `fs/proc.c` | install and remove with a consent; `/proc/modules` |
 | `gui/admin.c` | the questions `driver-install` and `driver-remove` |
 | `lib/driver_list.c`, `user/lib/drivers.c` | the list's parser; the calls, the address and the key for programs |
-| `rust/pkgcore/src/drivers.rs`, `reader.rs` | list, matching, download |
+| `rust/pkgcore/src/drivers.rs`, `reader.rs` | list, matching, download; the graphics package |
 | `rust/software/src/drivers.rs` | the tab |
 | `rust/software/src/cli.rs` | `pkg driver [list \| install \| remove]`: one row per line, fields by tabs |
 | `tools/c3repo.py`, `tools/c3pkg/c3pkg.mk` | writes and signs `drivers.list`; the build settings |
@@ -200,4 +257,6 @@ for MeoOS's: its name and its signers cannot be the vendor's.
   loaded driver; refused are a list with another key, an older list and a changed file. Then an added repository: its
   driver is offered, installed and loaded, and not used once the repository is removed; a module with another signer is
   refused.
-- Not tested: a consent for another file or used twice, a download over https, a real card on a real PC.
+- QEMU: `tools/graphics-package-test.py`: the graphics package, with a stand-in GPU driver and a package whose composer
+  fails: offered, refused lists and files, the password, Starting, Did not start, Remove, the crash mark, the setting off.
+- Not tested: the graphics package on a real GPU ([pc-gpu-test.md](pc-gpu-test.md#installing-the-graphics-package)); a consent for another file or used twice, a download over https, a real card on a real PC.

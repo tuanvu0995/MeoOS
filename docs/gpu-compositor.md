@@ -222,27 +222,77 @@ frame taken and not answered. A composer that closes, exits with status 0 with n
 
 The service `gpudesktop` (`kernel/gpudesktop.c`, rules in `include/gpu_desktop.h`, tested by
 `tests/host/gpu_desktop_test.c`) starts the GPU desktop after the display server, when the setting `ui.gpu_desktop`
-is on (off by default). **The start from the package has not been run on real hardware.**
+is on (the default). **On real hardware this start has had only short trials on one PC**: with 0.1.3 the compute check failed (see "The
+right to submit" above).
 
 1. It does nothing without the Intel driver on the screen. With a GPU driver it first waits until the display server
    is ready: that opens the driver's screen, which takes seconds, and init does not wait for it
    (`tools/gpudesktop-order-test.py`).
 2. Without a composer to start (the package is not installed, too old, or not the vendor's) it says why once in
    the log, leaves the CPU desktop, and looks again every 5 s: an installed package is picked up without a restart.
-3. It writes `/data/system/gpu-desktop.mark` to the disk before it touches the GPU. A mark found at boot means the
-   last start did not get through (a hang, a power cut while starting): nothing is tried until the mark is removed.
+3. It writes `/data/system/gpu-desktop.mark` to the disk before it touches the GPU, with a second line
+   `meo-vulkan <version code>` for the package it is about to start. A mark found at boot means the last start did
+   not get through (a hang, a power cut while starting): nothing is tried until the mark is removed. Two rules remove
+   or pass over it:
+   - **Another version.** A mark that names another version than the installed one does not count: an update of the
+     package is tried. A mark without the line (0.1.5 and earlier, or a composer from the disk) always counts.
+   - **No package.** Without the package there is nothing to hold back, and the service removes the mark.
+     Removing the package and installing it again is a new try. A system update alone does not clear the mark.
 4. Page flips are turned on, with a look at the vertical blanks and the lost flips while the desktop redraws itself;
    then `composer selftest`. Without working flips there is no GPU desktop: the picture would tear. No picture of a
    test is shown.
 5. The composer runs; its first good frame replaces the CPU picture. After 60 s of good frames the mark is removed.
 6. A composer that ends or does not draw for 10 s is tried once more after 30 s. After a second failure nothing is
-   tried until a package is installed or removed. A lost GPU is never retried. Every failure leaves the CPU desktop
-   and, unless the 60 s were reached, the mark.
+   tried until a package is installed or removed, and then only as far as the mark allows (step 3). A lost GPU is
+   never retried. Every failure leaves the CPU desktop and, unless the 60 s were reached, the mark.
 7. When a package is installed or removed, the installer ends the programs of `meo-vulkan` first
    (`kernel/pkg.c`); the service then makes the same checks again and starts the new composer. Turning the setting
    off ends the composer and the flips.
 
 The composer's messages are in `/var/log/composer.log`.
+
+#### Where it stands: `/proc/gpudesktop`
+
+The service says where it is, so that Software's Drivers tab ([missing-drivers.md](missing-drivers.md)) can offer
+the package and say what became of it. No program that is an app's code or a helper, or restricted, can open it.
+
+```
+phase package
+needs meo-vulkan 1049600 2097152
+why the package meo-vulkan is not installed
+```
+
+`needs` is always there: the package, the lowest version code accepted and the first one not accepted
+(`include/compose_gate.h`). `why` is there when there is a reason, the same text as in the log. Readers ignore lines
+they do not know.
+
+| `phase` | When |
+|---|---|
+| `none` | until the screen is known, and for good when no GPU driver has it |
+| `off` | `ui.gpu_desktop` is 0 |
+| `package` | the package is not installed, or older than 1.1.0 |
+| `starting` | from the first access to the GPU until the composer draws, and during the one retry |
+| `on` | the composer draws |
+| `blocked` | the start failed, the mark of an earlier start counts, or the installed package cannot be used |
+| `lost` | the GPU is lost until a restart |
+
+```mermaid
+stateDiagram-v2
+    [*] --> none
+    none --> off: setting off
+    none --> package: no usable package
+    none --> blocked: mark counts, or package unusable
+    none --> starting: package there
+    package --> starting: installed
+    blocked --> package: package removed (mark removed)
+    blocked --> starting: new version installed
+    starting --> on: composer draws
+    starting --> blocked: a check or the composer fails
+    on --> starting: one retry, or a package changed
+    on --> off: setting off
+    starting --> lost: GPU lost
+    on --> lost: GPU lost
+```
 
 **Between the check and the start** packages are held: nothing is installed or removed until the new process is
 there, so that an installer finds it and ends it before it changes a file.

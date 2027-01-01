@@ -2,9 +2,9 @@
  * server. Nothing of it runs unless the setting ui.gpu_desktop is on and the Intel driver has the screen. The CPU
  * desktop is what is shown whenever anything here does not go as it should. The composer is the one of the vendor's
  * package meo-vulkan, and this service alone gives a process the composer's role. While the setting is on and the
- * package is not there, it waits for it.
+ * package is not there, it waits for it. Where it stands is /proc/gpudesktop.
  *
- * NOT RUN ON REAL HARDWARE. */
+ * So far only short trials on one real PC (docs/gpu-compositor.md). */
 #include "kernel.h"
 #include "c3os.h"
 #include "c3os_syscall.h"
@@ -37,7 +37,29 @@
 struct composer_file {
     const char *path;
     struct proc_start start;
+    uint32_t vcode;             /* of the package; 0: a composer from the disk */
 };
+
+/* What /proc/gpudesktop says. Written by the service alone, read by any program at any time; the reasons are string
+ * literals, which stay. */
+static enum gd_phase phase = GD_PHASE_NONE;
+static const char *reason;
+
+static void set_phase(enum gd_phase p, const char *why)
+{
+    __atomic_store_n(&reason, why, __ATOMIC_RELAXED);
+    __atomic_store_n(&phase, p, __ATOMIC_RELEASE);
+}
+
+int gpudesktop_proc(char *b, int max)
+{
+    enum gd_phase p = __atomic_load_n(&phase, __ATOMIC_ACQUIRE);
+    const char *why = __atomic_load_n(&reason, __ATOMIC_RELAXED);
+    int n = ksnprintf(b, (size_t)max, "phase %s\nneeds " COMPOSER_PKG " %u %u\n", gd_phase_word(p),
+                      (unsigned)COMPOSER_MIN_VCODE, (unsigned)COMPOSER_END_VCODE);
+    if (why && n < max) n += ksnprintf(b + n, (size_t)(max - n), "why %s\n", why);
+    return n;
+}
 
 /* The package's Vulkan driver description: Mesa's Venus on ARM64, ANV on amd64 */
 #ifdef __aarch64__
@@ -58,26 +80,30 @@ static const struct proc_start package_start = {
     .composer = true,
 };
 
-/* The composer that may be started now: NULL and *out, or why there is none */
-static const char *find_composer(struct composer_file *out)
+/* The composer that may be started now: NULL and *out, or why there is none. Then *p is what is known of the package,
+ * and *missing says that there is no package of the name at all. */
+static const char *find_composer(struct composer_file *out, struct gd_package *p, bool *missing)
 {
+    *p = (struct gd_package){ 0 };
+    *missing = false;
 #ifdef DISK_COMPOSER
     struct vstat st;
     if (!vfs_stat(DISK_COMPOSER, &st)) {
-        *out = (struct composer_file){ DISK_COMPOSER, { .stdio = { NULL, COMPOSER_LOG, COMPOSER_LOG }, .uid = -1, .gid = -1 } };
+        *out = (struct composer_file){ DISK_COMPOSER, { .stdio = { NULL, COMPOSER_LOG, COMPOSER_LOG }, .uid = -1, .gid = -1 }, 0 };
         return NULL;
     }
 #endif
     struct pkg_info info;
-    struct gd_package p = { 0 };
-    p.installed = pkg_info(COMPOSER_PKG, &info) == PKG_OK;
-    if (p.installed) {
-        p.vendor = pkg_signer_is_vendor(COMPOSER_PKG);
-        p.vcode = info.vcode;
-        p.roots_file = proc_file_is_roots(COMPOSER_PATH);
+    int found = pkg_info(COMPOSER_PKG, &info);
+    p->installed = found == PKG_OK;
+    *missing = found == PKG_E_NOTFOUND;
+    if (p->installed) {
+        p->vendor = pkg_signer_is_vendor(COMPOSER_PKG);
+        p->vcode = info.vcode;
+        p->roots_file = proc_file_is_roots(COMPOSER_PATH);
     }
-    const char *no = gd_package_refusal(&p);
-    if (!no) *out = (struct composer_file){ COMPOSER_PATH, package_start };
+    const char *no = gd_package_refusal(p);
+    if (!no) *out = (struct composer_file){ COMPOSER_PATH, package_start, p->vcode };
     return no;
 }
 
@@ -108,15 +134,35 @@ static bool flips(bool set, bool on, uint32_t *frames, uint32_t *lost)
 }
 
 /* The mark is on the disk before the first access to the GPU, or there is no access */
-static bool mark_write(void)
+static bool mark_write(uint32_t vcode)
 {
-    static const char text[] = "the GPU desktop was being started\n";
+    char text[80];
+    int n = ksnprintf(text, sizeof(text), "the GPU desktop was being started\n");
+    if (vcode) n += ksnprintf(text + n, sizeof(text) - (size_t)n, COMPOSER_PKG " %u\n", (unsigned)vcode);
     (void)vfs_mkdir(MARK_DIR);
     int fd = vfs_create(MARK, VO_WRITE | VO_CREAT | VO_TRUNC, 0600);
     if (fd < 0) return false;
-    bool ok = vfs_write(fd, text, sizeof(text) - 1) == (int)sizeof(text) - 1 && !vfs_fsync(fd);
+    bool ok = vfs_write(fd, text, (uint32_t)n) == n && !vfs_fsync(fd);
     ok = !vfs_close(fd) && ok;
     return !vfs_sync() && ok;       /* the folder's entry too */
+}
+
+/* Is there a mark that holds back this version of the composer? One that cannot be read does. */
+static bool mark_counts(uint32_t vcode)
+{
+    struct vstat st;
+    int fd = vfs_open(MARK, VO_READ);
+    if (fd < 0) return !vfs_stat(MARK, &st);
+    char text[80];
+    int n = vfs_read(fd, text, sizeof(text) - 1);
+    (void)vfs_close(fd);
+    text[n > 0 ? n : 0] = 0;
+    return gd_mark_counts(text, vcode);
+}
+
+static void remove_mark(void)
+{
+    if (!vfs_remove(MARK)) (void)vfs_sync();
 }
 
 /* The desktop draws all of the screen again and again: with flips on every one of those is a flip of its real
@@ -145,7 +191,9 @@ static int composer_spawn(const struct composer_file *c, const char *arg, uint32
     pkg_hold();
     int pid = -C3_EAGAIN;
     struct composer_file now;
-    if (pkg_generation() == generation && !find_composer(&now) && now.start.composer)
+    struct gd_package p;
+    bool missing;
+    if (pkg_generation() == generation && !find_composer(&now, &p, &missing) && now.start.composer)
         pid = proc_spawn(path, arg ? 2 : 1, argv, &c->start, NULL, serial);
     for (int ms = 0; pid >= 0 && ms < LOAD_MS && task_alive(pid, *serial); ms += 10) {
         uint32_t found;
@@ -185,27 +233,32 @@ enum served {
     SERVED_LOST,            /* the GPU: nothing until a restart */
 };
 
-/* Keep the composer running. 'generation': pkg_generation() when its file was checked. */
-static enum served serve(const struct composer_file *c, uint32_t generation)
+/* Keep the composer running. 'generation': pkg_generation() when its file was checked. *why: why it failed. */
+static enum served serve(const struct composer_file *c, uint32_t generation, const char **why)
 {
     struct gd_state state = { 0 };
     uint32_t serial = 0;
     int pid = composer_spawn(c, NULL, generation, &serial);
-    if (pid < 0) { kprintf("[gpu-desktop] the composer does not start (%d)\n", pid); return SERVED_FAILED; }
+    if (pid < 0) {
+        kprintf("[gpu-desktop] the composer does not start (%d)\n", pid);
+        *why = "the composer does not start";
+        return SERVED_FAILED;
+    }
     gd_started(&state, (uint32_t)millis());
     for (;;) {
         task_sleep(1000);
         enum served planned = !wanted() ? SERVED_OFF : pkg_generation() != generation ? SERVED_CHANGED : SERVED_FAILED;
         if (planned != SERVED_FAILED) {             /* what runs may no longer be what was checked */
             end_composer(pid, serial);
-            if (!vfs_remove(MARK)) (void)vfs_sync();        /* ended on purpose */
+            remove_mark();                                  /* ended on purpose */
             return planned;
         }
-        bool alive = task_alive(pid, serial);
-        enum gd_action a = gd_step(&state, (uint32_t)millis(), alive, composer_ready(), igd_guard_kexec_refused());
+        bool alive = task_alive(pid, serial), drawing = composer_ready();
+        if (alive && drawing) set_phase(GD_PHASE_ON, NULL);
+        enum gd_action a = gd_step(&state, (uint32_t)millis(), alive, drawing, igd_guard_kexec_refused());
         if (a == GD_WAIT) continue;
         if (a == GD_CLEAR_MARK) {
-            if (!vfs_remove(MARK)) (void)vfs_sync();
+            remove_mark();
             kprintf("[gpu-desktop] on\n");
             continue;
         }
@@ -214,32 +267,44 @@ static enum served serve(const struct composer_file *c, uint32_t generation)
             kprintf("[gpu-desktop] the GPU is lost: the CPU draws until a restart\n");
             return SERVED_LOST;
         }
+        *why = "the composer does not draw";
         if (a != GD_RETRY) return SERVED_FAILED;
+        set_phase(GD_PHASE_STARTING, NULL);
         kprintf("[gpu-desktop] the composer does not draw: one more try in %u s\n", GD_RETRY_MS / 1000);
         task_sleep(GD_RETRY_MS);
         if (igd_guard_kexec_refused()) return SERVED_LOST;
         /* a package that is being installed ends the composer before the generation moves */
-        if (pkg_generation() != generation) { if (!vfs_remove(MARK)) (void)vfs_sync(); return SERVED_CHANGED; }
+        if (pkg_generation() != generation) { remove_mark(); return SERVED_CHANGED; }
         composer_forget_failures();
         pid = composer_spawn(c, NULL, generation, &serial);
-        if (pid < 0) return pkg_generation() != generation ? SERVED_CHANGED : SERVED_FAILED;
+        if (pid < 0) {
+            *why = "the composer does not start";
+            return pkg_generation() != generation ? SERVED_CHANGED : SERVED_FAILED;
+        }
         gd_started(&state, (uint32_t)millis());
     }
 }
 
-/* Flips on, the compute check, then the composer for as long as it may run */
-static enum served run(const struct composer_file *c, uint32_t generation)
+/* Flips on, the compute check, then the composer for as long as it may run. *why: why it failed. */
+static enum served run(const struct composer_file *c, uint32_t generation, const char **why)
 {
-    if (!mark_write()) { kprintf("[gpu-desktop] not started: the mark cannot be written\n"); return SERVED_FAILED; }
+    set_phase(GD_PHASE_STARTING, NULL);
+    if (!mark_write(c->vcode)) {
+        kprintf("[gpu-desktop] not started: the mark cannot be written\n");
+        *why = "the mark cannot be written";
+        return SERVED_FAILED;
+    }
     log_for_composer(c);
     enum served how = SERVED_FAILED;
     if (!flips(true, true, NULL, NULL) || !vblanks_ok()) {
         kprintf("[gpu-desktop] not started: the page flips do not work\n");
+        *why = "the page flips do not work";
     } else if (!selftest_ok(c, generation)) {
         kprintf("[gpu-desktop] not started: the compute check failed\n");
+        *why = "the compute check failed";
     } else {
         composer_forget_failures();
-        how = serve(c, generation);
+        how = serve(c, generation, why);
     }
     if (how != SERVED_LOST && !igd_guard_kexec_refused()) (void)flips(true, false, NULL, NULL);
     return how;
@@ -261,7 +326,7 @@ APP_DEFINE(gpudesktop, "", "start the GPU desktop (a service; setting ui.gpu_des
     (void)argc;
     (void)argv;
     if (gpu_registered()) wait_for_display_server();        /* drivers register before the services start */
-    if (!wanted()) return 0;
+    if (!wanted()) { set_phase(GD_PHASE_OFF, NULL); return 0; }
     if (!flips(false, false, NULL, NULL)) { kprintf("[gpu-desktop] not started: no Intel GPU was taken\n"); return 0; }
     const char *said = NULL;
     uint32_t failed_at = 0;
@@ -269,22 +334,30 @@ APP_DEFINE(gpudesktop, "", "start the GPU desktop (a service; setting ui.gpu_des
     while (wanted()) {
         uint32_t generation = pkg_generation();
         struct composer_file c;
-        struct vstat st;
+        struct gd_package p;
+        bool missing;
         /* after a failure nothing is tried until another package is there */
         if (failed && generation == failed_at) { task_sleep(GD_WAIT_MS); continue; }
-        const char *no = find_composer(&c);
-        no = gd_refusal(true, true, no, !vfs_stat(MARK, &st));
+        const char *no = find_composer(&c, &p, &missing);
+        /* without the package there is nothing the mark could hold back: a new install is tried */
+        if (missing) remove_mark();
+        enum gd_phase at = no ? gd_package_phase(&p) : GD_PHASE_BLOCKED;
+        no = gd_refusal(true, true, no, !no && mark_counts(c.vcode));
         if (no) {
+            set_phase(at, no);
             if (no != said) kprintf("[gpu-desktop] not started: %s\n", no);
             said = no;
             task_sleep(GD_WAIT_MS);
             continue;
         }
         said = NULL;
-        enum served how = run(&c, generation);
-        if (how == SERVED_LOST) return 1;
+        const char *why = NULL;
+        enum served how = run(&c, generation, &why);
+        if (how == SERVED_LOST) { set_phase(GD_PHASE_LOST, "the GPU is lost"); return 1; }
+        if (how == SERVED_FAILED) set_phase(GD_PHASE_BLOCKED, why);
         failed = how == SERVED_FAILED;
         failed_at = generation;
     }
+    set_phase(GD_PHASE_OFF, NULL);
     return 0;
 }

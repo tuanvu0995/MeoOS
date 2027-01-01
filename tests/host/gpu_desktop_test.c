@@ -29,6 +29,37 @@ int main(void)
     p.vcode = COMPOSER_END_VCODE - 1;
     CHECK(gd_package_refusal(&p) == NULL);
 
+    const char *const words[] = { "none", "off", "package", "starting", "on", "blocked", "lost" };
+    for (int i = GD_PHASE_NONE; i <= GD_PHASE_LOST; i++) CHECK(!strcmp(gd_phase_word((enum gd_phase)i), words[i]));
+    /* what an install or an update cures, and what it does not */
+    p = good;
+    p.installed = false;
+    CHECK(gd_package_phase(&p) == GD_PHASE_PACKAGE);
+    p = good;
+    p.vcode = 1u << 20;                     /* 1.0.0 */
+    CHECK(gd_package_phase(&p) == GD_PHASE_PACKAGE);
+    p.vendor = false;                       /* another key's, old or not */
+    CHECK(gd_package_phase(&p) == GD_PHASE_BLOCKED);
+    p = good;
+    p.vcode = COMPOSER_END_VCODE;
+    CHECK(gd_package_phase(&p) == GD_PHASE_BLOCKED);
+    p = good;
+    p.vendor = false;
+    CHECK(gd_package_phase(&p) == GD_PHASE_BLOCKED);
+    p = good;
+    p.roots_file = false;                   /* a composer that others may change */
+    CHECK(gd_package_phase(&p) == GD_PHASE_BLOCKED);
+
+    const uint32_t v = COMPOSER_MIN_VCODE + 1;                  /* 1.1.1 */
+    CHECK(gd_mark_counts("", v));
+    CHECK(gd_mark_counts("the GPU desktop was being started\n", v));       /* 0.1.5 and earlier */
+    CHECK(gd_mark_counts("the GPU desktop was being started\nmeo-vulkan 1049601\n", v));
+    CHECK(!gd_mark_counts("the GPU desktop was being started\nmeo-vulkan 1049600\n", v));
+    CHECK(gd_mark_counts("the GPU desktop was being started\nmeo-vulkan 10496x0\n", v));
+    CHECK(gd_mark_counts("the GPU desktop was being started\nmeo-vulkan 1049600", v));   /* cut off */
+    CHECK(gd_mark_counts("the GPU desktop was being started\nmeo-vulkan 99999999999999999999\n", v));
+    CHECK(gd_mark_counts("the GPU desktop was being started\nmeo-vulkan \n", v));
+
     struct gd_state s = { 0 };
     gd_started(&s, 1000);
     CHECK(gd_step(&s, 2000, true, true, false) == GD_WAIT);

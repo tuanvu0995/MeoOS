@@ -541,7 +541,7 @@ programs run by their path from anywhere else are told of all, as before. No per
 | `/proc/services` | the system's and the users' services, and its own app's background tasks ([services.md](services.md)); this one also holds for a program run by its path |
 | `/proc/reset` | the reason of the last reset, without the crash record and the notes, which name programs |
 | `/proc/audio` | the device and gain lines, and its own recorders and streams |
-| `/proc/hardware`, `/proc/modules` | nothing: opening it fails with -EACCES, also for a restricted process. The list of devices helps to recognise a machine |
+| `/proc/hardware`, `/proc/modules`, `/proc/gpudesktop` | nothing: opening it fails with -EACCES, also for a restricted process. The list of devices and what the GPU can do help to recognise a machine |
 
 The other files (`clock`, `cpuinfo`, `cpus`, `meminfo`, `mounts`, `syslog`, `uptime`, `version`, `watchdog`)
 name no program and are the same for everybody; `cpus` and `meminfo` are totals of the whole machine. Calls
