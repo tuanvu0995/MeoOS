@@ -7,8 +7,9 @@ controls (`gui/wifi.c`), the System Settings page (`prefs/wifi.rs`) and remember
 MT7601U (`drivers/usb/usb_mt7601u*.c`, host-MAC), receives nothing yet. The Intel GPU driver (`drivers/intel/`,
 [adding-an-intel-gpu.md](adding-an-intel-gpu.md)) drives one Gen12 chip (`8086:4C8B`, Rocket Lake UHD 730) only; the
 HDA driver (`drivers/hda.c`) lists two PCI IDs (`8086:43C8`, `8086:293E`); and there is no Apple SPI input driver.
-Every stage below (`M0`, `W2`–`W3`, `G1`–`G5`, `P1`–`P3`) is **Planned**; `W1` and `W4` were planned before the Wi-Fi
-service landed and are **done** in `main` (see their sections).
+Every stage below (`M0`, `W2`–`W3`, `G1`–`G5`, `P1`–`P3`) is **Planned**, except item 3 of `M0` (the USB Ethernet
+driver), which is **done** in `main`; `W1` and `W4` were planned before the Wi-Fi service landed and are **done** in
+`main` (see their sections).
 
 **Purpose.** Self-contained engineering specification for AI agents (and contributors) to bring MeoOS up natively on
 an **Apple MacBook Pro 13-inch, Early 2015 (`MacBookPro12,1`)**, covering boot verification, Wi-Fi (`BCM43602`
@@ -115,7 +116,9 @@ flowchart TD
    - `[pci]` lists `8086:162B` (`00:02.0`), `14E4:43BA` (`03:00.0`), `8086:9CB1` (`00:14.0`), `8086:9CA0` (`00:1B.0`),
      `8086:9CE6` (`00:15.4` GSPI).
    - `[igd-dump]` completes all read-only steps cleanly.
-3. Build a small **USB CDC-ECM Ethernet class module** (`drivers/usb/usb_cdc_ecm.c`, ~350 lines) so any generic USB
+3. **Done in `main`**: `drivers/usb/usb_cdc_ecm*.c` and `usb_set_interface()`, tested in QEMU with
+   `tools/usb-ecm-test.py`, not yet on a real adapter ([usb.md](usb.md#usb-ethernet-cdc-ecm)). The plan as written:
+   Build a small **USB CDC-ECM Ethernet class module** (`drivers/usb/usb_cdc_ecm.c`, ~350 lines) so any generic USB
    Ethernet adapter that speaks the CDC-ECM class gives `en0` DHCP, `ssh`, and `kexec` on the MacBook (eliminating
    USB-stick swapping during `W2`–`W3` and `G2`–`G5`). Not every adapter does: ASIX AX88179 needs its own driver, and a
    Realtek RTL8153 offers ECM only as its second configuration, which the driver must select. The MacBook has USB-A

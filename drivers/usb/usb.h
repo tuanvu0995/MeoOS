@@ -74,6 +74,7 @@ void usb_log_flush(void);                           /* the same from any task, f
 /* ---- descriptors (USB 2.0 chapter 9) ---- */
 #define USB_DT_DEVICE       1
 #define USB_DT_CONFIG       2
+#define USB_DT_STRING       3
 #define USB_DT_INTERFACE    4
 #define USB_DT_ENDPOINT     5
 #define USB_DT_SS_EP_COMP   0x30
@@ -100,6 +101,9 @@ struct usb_iface {
     uint16_t vendor, product;   /* of the device: for drivers of a vendor's own interface (class ff) */
     uint8_t nep;
     struct usb_ep_info ep[USB_MAX_EP];
+    /* the whole configuration descriptor it is part of, for class-specific descriptors (CDC): only during attach */
+    const uint8_t *cfg;
+    uint16_t cfg_len;
 };
 
 /* ---- transfer results ---- */
@@ -162,6 +166,10 @@ int  usb_bulk(struct usb_dev *d, uint8_t ep_addr, void *data, uint32_t len, uint
 typedef void (*usb_done_fn)(struct usb_dev *d, void *arg, int status, uint32_t bytes);
 int  usb_intr_start(struct usb_dev *d, uint8_t ep_addr, void *data, uint32_t len, usb_done_fn done, void *arg);
 int  usb_clear_halt(struct usb_dev *d, uint8_t ep_addr);       /* CLEAR_FEATURE(ENDPOINT_HALT) */
+/* From attach: take another interface of the device that no driver wanted (a CDC data interface), switch it to
+ * alternate setting 'alt' (SET_INTERFACE) and open the endpoints of that setting, which the caller read from
+ * i->cfg. USB_OK, USB_ERR if the interface is not free, or the error of the command. */
+int  usb_set_interface(struct usb_dev *d, uint8_t ifnum, uint8_t alt, const struct usb_ep_info *eps, unsigned n);
 
 /* Buffers the controller reads and writes directly (DMA). Zeroed. One of up to 64 KB never crosses a 64 KB
  * boundary, so it can be the data of a single transfer block (a control transfer's data stage). */
@@ -185,7 +193,8 @@ void usb_pause(uint32_t ms);                        /* usb_msleep() that lets ot
  * (DRIVER_USB in include/driver.h), and the core calls it with the lock held:
  * match:     does the driver want this interface?
  * attach:    the interface is configured and its endpoints are open. Returns NULL to leave it alone, else
- *            its private data.
+ *            its private data. A device with several configurations runs the first one in which a driver
+ *            wants an interface.
  * detach:    the device is gone: release everything, start no transfer.
  * service:   usb task, after each look at the ports: restart endpoints that failed. May be NULL.
  * listening: usb task: true if the driver waits for reports, which a controller without an interrupt must be
