@@ -124,6 +124,7 @@ static int pin_rank(const struct hda_widget *w, enum hda_role role)
     if (!(w->pin_caps & (role_is_output(role) ? HDA_PINCAP_OUT : HDA_PINCAP_IN))) return -1;
     int rank = (int)(HDA_CFG_ASSOCIATION(w->config) << 4 | HDA_CFG_SEQUENCE(w->config));
     if (role == HDA_ROLE_HEADPHONE && (HDA_CFG_LOCATION(w->config) & 0xF) != 2) rank += 0x100;    /* not at the front */
+    if (role == HDA_ROLE_MIC && HDA_CFG_CONNECTIVITY(w->config) == 0) rank += 0x100;             /* built in first */
     return rank;
 }
 

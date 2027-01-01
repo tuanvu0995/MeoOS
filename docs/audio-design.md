@@ -24,7 +24,8 @@ it exists. Code: `include/audio.h`, `include/snddev.h`, `audio/`, `drivers/vsnd.
 | Voice Recorder app (window, files, sound) | **Planned** |
 | Intel HDA driver, playback through the analog jacks (`drivers/hda*.c`, [Intel HDA](#intel-hda-drivershdac)) | **Tested on the host** and **in QEMU** (amd64, `ich9-intel-hda` with `hda-duplex`). **On real hardware** it has played music through the speakers of a MacBook Pro 13" Early 2015; on the PC only an earlier development build has played (over HDMI too, 2026-12-26), not this code. |
 | HDMI sound: the display codec's side (`drivers/hda_hdmi.c`, [HDMI and DisplayPort](#hdmi-and-displayport)) and the graphics side on Intel Rocket Lake ([graphics side](intel-gpu-design.md#11-hdmi-sound)) | **Heard on the tried PC** through an HDMI monitor. DisplayPort: **Planned** on the graphics side |
-| Intel HDA capture and jack detection, USB audio | **Planned** |
+| Intel HDA recording (built-in microphone, else a microphone jack, else line-in; `drivers/hda_in.c`, `hda_capture.c`) and the `record` command | **Tested on the host** and **in QEMU** (`tools/audio-qemu-test.py --input`). **Not run on real hardware.** |
+| Intel HDA jack detection for inputs, choosing an input, USB audio | **Planned** |
 
 A default build (`make` without `AUDIO=1`) contains none of this (`make SOC=qemu-pc pc-image`, the stick of a real
 PC, is the exception: it sets `AUDIO=1` unless `AUDIO=` is given): `audio/*.c`, `drivers/vsnd.c`, `drivers/hda*.c` and
@@ -673,6 +674,7 @@ Only in a build with `AUDIO=1` (`audio/cmd_audio.c`). Each is an `APP()`: a task
 | `play -t [<hz> [<ms> [<rate> [<channels>]]]]` | a sine sent through an ordinary stream of that rate: for tests of the whole path without a file. 0 Hz is silence: a stream that only keeps the device running |
 | `sndfault on` / `off` | test switch, root only, in `TESTS=1` builds only: behave as if the device took no more samples |
 | `sndfault noirq` | test switch, root only, in `TESTS=1` builds only: ignore the device's interrupts until `sndfault off` |
+| `record <file.wav> [<seconds>]` | record the device's input to a WAV file (default 5 s, at most 60) and print the peak level; root only; shows as recording |
 | `volume [<0-100> \| mute \| unmute]` | show or set `sound.output.volume` / `sound.output.mute` |
 
 `/proc/audio`:
@@ -799,10 +801,12 @@ The device has `streams=2` by default (one output, one input).
 For QEMU amd64 (`ich9-intel-hda` with `hda-duplex`), a real PC (chipset function 8086:43c8; the codec expected
 there is a Realtek ALC897, not confirmed) and the MacBook Pro 13" Early 2015 (8086:9ca0, codec Cirrus Logic CS4208). An HDA sound card is a controller (PCI; it moves verbs and sample
 streams) and one or more codecs (the chips with the jacks). Written from Intel's High Definition Audio
-Specification. **Playback only. On real hardware: the built-in speakers of the MacBook Pro only.**
+Specification. **On real hardware: playback through the built-in speakers of the MacBook Pro only; recording has
+not run on any.**
 
 ```
  audio task ── include/snddev.h ── hda_stream.c ── stream descriptor ── 32 periods in memory (DMA)
+              hda_capture.c ── input stream descriptor ── 32 periods in memory (DMA)
                                         |
  hda.c (probe, log) ── hda_ctl.c (reset; CORB, RIRB) ── link ── codec 0: analog jacks (plays)
                                         |                  └── display codec: HDMI, DP (beside them)
@@ -816,6 +820,9 @@ Specification. **Playback only. On real hardware: the built-in speakers of the M
 | `hda_stream.c` | the output stream, its interrupt (MSI, else INTx) and the `struct snddev` |
 | `hda_codec.c` | reads a codec's widget graph; finds jacks and paths (analog, and digital for display codecs) |
 | `hda_out.c` | chooses the outputs and sends the verbs that set them up |
+| `hda_capture.c` | the input stream: starting, stopping, reading periods |
+| `hda_in.c` | chooses the input and sends the verbs that set it up |
+| `hda_verbs.h` | what `hda_out.c` and `hda_in.c` share: sending verbs, the CS4208's facts |
 | `hda_hdmi.c` | the display codec's verbs for a monitor |
 | `hda_ring.c` | where the hardware is in the cyclic buffer |
 | `hda_policy.c` | which controllers are taken, when DMA may start, the quiet default volume |
@@ -858,6 +865,24 @@ written, and no vendor verbs, GPIO or processing coefficients except on the CS42
 function group becomes an output (`716`/`717` 1, `715` 0). GPIO 0 switches the speakers' amplifier, which is
 outside the codec: on while the speaker pin drives, off otherwise and after a stop. The values are those of Linux
 (`sound/pci/hda/patch_cirrus.c`, `cs4208_coef_init_verbs` and the MacBook `gpio0` fixup), restated.
+
+#### Recording
+
+One input, chosen at start from the codec that plays: the **built-in microphone**, else a microphone jack, else
+line-in (`hda_in_plan()`); a controller with no input stream or a codec with no way from such a pin to an ADC
+leaves the sound device without input. On the MacBook Pro 2015 this is the digital microphone on pin `1c` through
+converter `09` (from the pin configurations the machine reports). Setting up: D0, connection selects, the other
+inputs of a mixer muted, the pin's input driver (with a bias voltage of 80 % or else 50 % for a microphone that
+offers one), every amplifier on the way at 0 dB, the converter at 48 kHz 16-bit stereo on stream tag 2. A pin
+that delivers one channel is copied to both. The input amplifiers of the CS4208's pins `18`, `1b` and `1c` have
+0 dB at step 2, not where their parameters say; its coefficients are sent, its GPIO is not touched (the speakers
+may be playing). The input volume (`sound.input.volume`) is applied in software and only lowers, so a quiet
+microphone stays quiet. The first input stream descriptor is used, with a buffer like playback's; a period is read
+one period after the hardware has passed it, which adds 10 ms. Jacks are not detected: a headset plugged into a
+laptop does not take over from its built-in microphone.
+
+`record <file.wav> [<seconds>]` (root) records and prints the peak level: the first check on a new machine, also
+over SSH. The boot log (`dmesg | grep hda`) lists each ADC with its connections and the path chosen.
 
 #### HDMI and DisplayPort
 
@@ -945,7 +970,7 @@ which this driver does not touch.
 With `--noirq` (interrupts ignored) every run so far lost 42.7 ms in one sound and was otherwise exact, the queue
 never empty; polling alone therefore plays. A real controller reads at 48 kHz and does neither of the two.
 
-**Planned:** the vendor verb of Intel's display codec, DisplayPort sound, capture, jack detection.
+**Planned:** DisplayPort sound, jack detection for inputs, choosing an input.
 
 QEMU:
 
@@ -970,6 +995,7 @@ Nothing here needs loudspeakers or a microphone.
 | Playback in the system (virtio-sound, or Intel HDA for a PC build) | `tools/audio-qemu-test.py [build dir]`: boots QEMU with `-audiodev wav` (no network, no ports, no sound on the host), plays a beep, one resampled stream, two streams at once, a player that is killed and the alert sounds, then measures the WAV file QEMU wrote (format, length, frequency, level against the volume, gaps, the notes of each alert) and reads `/proc/audio` (underruns, streams left open) | **exists**: 130 checks |
 | A device that stops, and none | `tools/audio-stall-test.py <build dir>` (an `AUDIO=1 TESTS=1` build; `-audiodev none`): the switch, the rate by the guest's clock, `dsptest` while stalled, a restart, recovery, a machine without the device, for a PC also a controller without a codec; with `TEST=1` the Music app (an MP3) | **exists** |
 | Recording in the system | part of `tools/audio-qemu-test.py`: `dsptest rec` records the test tone (frames, 440 Hz, level) and the device's input; a sandboxed copy installed as `mic` is refused without the permission, records with it, and loses its stream when the permission is withdrawn while it records; the monitor is refused to it | **exists and passes**; the device's input cannot be tested with QEMU's `wav` backend |
+| Intel HDA recording | `tools/audio-qemu-test.py [PC build] --input` (Linux host, QEMU's `alsa` backend): a 1000 Hz tone fed to the emulated codec is recorded by `dsptest rec` and `record`, also while a sound plays | **exists and passes**; QEMU's codec records from a line-in |
 | The real microphone | by hand on the real PC (a decision of the owner); QEMU's `coreaudio` backend on macOS only plays | **Planned** |
 
 The host tests judge with floating point; the code under test has none.
@@ -993,8 +1019,8 @@ Later: USB audio, DisplayPort audio, volume per app.
 
 ## Open points
 
-- **Not run yet:** the virtio-sound capture queue with data and the real microphone (QEMU's `wav` backend
-  has no input), the first-use permission prompt for an app with a window, reading and writing on one
+- **Not run yet:** the virtio-sound capture queue with data (QEMU's `wav` backend has no input), a real
+  microphone, the first-use permission prompt for an app with a window, reading and writing on one
   descriptor, `play <file.wav>`, balance and input volume inside the
   system, the Rust modules in a program, and anything on amd64.
 - **20 ms of queue against a real-time backend** (see "What the first runs in QEMU showed"). If a loudspeaker

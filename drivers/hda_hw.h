@@ -2,8 +2,8 @@
  * Intel's "High Definition Audio Specification" (chapter 3, registers; chapter 4, programming).
  *
  * hda.c finds the controller and the codecs, hda_ctl.c resets the controller and moves verbs, hda_stream.c
- * plays. hda_codec.c, hda_out.c, hda_hdmi.c and hda_ring.c are
- * the parts without hardware. */
+ * plays and hda_capture.c records. hda_codec.c, hda_out.c, hda_in.c, hda_hdmi.c and hda_ring.c are the parts
+ * without hardware. */
 #pragma once
 #include "kernel.h"
 #include "pci.h"
@@ -11,6 +11,7 @@
 #include "hda_codec.h"
 #include "hda_hdmi.h"
 #include "hda_guard.h"
+#include "hda_in.h"
 #include "hda_out.h"
 #include "hda_ring.h"
 
@@ -72,6 +73,7 @@
 #define HDA_POLL_MS     5
 #define HDA_PERIOD_BYTES (AUDIO_PERIOD_SAMPLES * sizeof(int16_t))
 #define HDA_TAG         1           /* the stream tag of the one output stream */
+#define HDA_IN_TAG      2           /* ... and of the one input stream */
 #define HDA_CODECS      15          /* codec addresses 0 to 14 */
 
 struct hda_bdl { uint64_t addr; uint32_t len, flags; };     /* a buffer descriptor; flags bit 0: interrupt */
@@ -109,6 +111,18 @@ struct hda_dev {
     uint64_t read_us;               /* when the position was read last */
     volatile uint32_t irqs;         /* interrupts of the stream that have come */
     uint32_t fifo_errors;
+    uint32_t int_on;                /* the streams whose interrupt is enabled (INTCTL bits) */
+
+    /* the input stream (hda_capture.c), where the codec that plays has something to record from (hda.c) */
+    bool has_input;
+    struct hda_in in;
+    unsigned in_sd;
+    struct hda_bdl *in_bdl;
+    int16_t *in_buf;
+    uint64_t in_bdl_phys, in_buf_phys;
+    struct hda_ring in_ring;
+    uint64_t in_read_us;
+    uint32_t in_errors;
     bool reported;                  /* the log has said whether interrupts come */
 };
 
@@ -137,5 +151,16 @@ bool hda_ctl_rings(void);
 int  hda_verb(void *ctx, unsigned nid, unsigned verb, unsigned payload, uint32_t *response);
 
 /* hda_stream.c */
+bool hda_stream_reset(unsigned sd);
+/* Wait for the codec's function group to report D0 */
+void hda_wait_awake(void);
+/* Enable or disable one stream's interrupt */
+void hda_stream_irq(unsigned sd, bool on);
+/* hda_capture.c: the input stream. hda_capture_alloc() leaves has_input false where there is no memory for it. */
+void hda_capture_alloc(unsigned dma_flags);
+int  hda_capture_start(void);
+void hda_capture_stop(void);
+/* One recorded period (stereo) into 'period'; 1 if there was one, else 0 */
+int  hda_capture_read(int16_t *period);
 /* Memory for the stream, its interrupt and the registration as the system's sound device. False: not done. */
 bool hda_stream_register(void);

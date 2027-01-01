@@ -81,7 +81,7 @@ lines and the messages of the commands in `shell/cmd_fs.c` and `shell/cmd_text.c
 therefore reach the terminal, not the next stage, unless `2>&1` is given. Commands that still print errors with
 `tprintf()` or `printf()` (apps, and the user, system and network commands) write them to their output.
 
-Sound commands (`beep`, `play`, `volume`) exist only in a build with `AUDIO=1`:
+Sound commands (`beep`, `play`, `record`, `volume`) exist only in a build with `AUDIO=1`:
 [audio-design.md](audio-design.md#commands-and-procaudio).
 
 `brightness [0-100]` shows or sets the screen's brightness where the display driver controls the backlight (the

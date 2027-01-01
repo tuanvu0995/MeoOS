@@ -1,6 +1,6 @@
 #!/bin/sh
 # Host-side unit tests for sound: the mixer core in C (audio/mixer.c, resample.c, tone.c, watch.c), the kernel-free part
-# of the device files (audio/dsp_core.c), the Intel HDA code without hardware (drivers/hda_codec.c, hda_out.c, hda_hdmi.c, hda_ring.c,
+# of the device files (audio/dsp_core.c), the Intel HDA code without hardware (drivers/hda_codec.c, hda_out.c, hda_in.c, hda_hdmi.c, hda_ring.c,
 # hda_policy.c), and in Rust the
 # WAV reader and writer, the sound module for apps and the Voice Recorder's logic (rust/c3apps/src/wav.rs,
 # audio.rs, recorder.rs). Usage: tools/audio-test.sh
@@ -31,7 +31,7 @@ fi
 "$OUT" || exit 1
 
 # the Intel HDA code without hardware (codec paths, output verbs, position arithmetic) against made-up codecs
-"$cc" $FLAGS -Iinclude -fsanitize=address,undefined tests/host/test_hda.c drivers/hda_codec.c drivers/hda_out.c drivers/hda_hdmi.c drivers/hda_guard.c drivers/hda_ring.c drivers/hda_policy.c -o "$OUT" 2>/dev/null || "$cc" $FLAGS tests/host/test_hda.c drivers/hda_codec.c drivers/hda_out.c drivers/hda_hdmi.c drivers/hda_guard.c drivers/hda_ring.c drivers/hda_policy.c -o "$OUT" || exit 2
+"$cc" $FLAGS -Iinclude -fsanitize=address,undefined tests/host/test_hda.c drivers/hda_codec.c drivers/hda_out.c drivers/hda_in.c drivers/hda_hdmi.c drivers/hda_guard.c drivers/hda_ring.c drivers/hda_policy.c -o "$OUT" 2>/dev/null || "$cc" $FLAGS tests/host/test_hda.c drivers/hda_codec.c drivers/hda_out.c drivers/hda_in.c drivers/hda_hdmi.c drivers/hda_guard.c drivers/hda_ring.c drivers/hda_policy.c -o "$OUT" || exit 2
 "$OUT" || exit 1
 
 # which output of the sound device is used

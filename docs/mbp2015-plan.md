@@ -7,7 +7,7 @@
 | CPU clock and deep idle ([cpu-power.md](cpu-power.md)) | — | the system with this code | the clock range, MWAIT wake-ups and power figures are not recorded |
 | Wi-Fi, BCM43602 (`drivers/wifi/bwfm*.c`) | `W2`, `W3` | scan, WPA2-PSK join, DHCP, SSH | long use, reconnect |
 | Display, Gen8 (module `intel_gen8`) | `G2` | `screenflip test 10`: 601 frames at 60.05 Hz, none missed | interrupts, hardware cursor, power off back to Apple's picture |
-| Sound, CS4208 (`drivers/hda*.c`) | `P3` | music through the built-in speakers | headphone jack |
+| Sound, CS4208 (`drivers/hda*.c`) | `P3` | music through the built-in speakers | headphone jack, the built-in microphone (written, tested in QEMU only) |
 
 Built and **not run on it**: the register dump of `G1` (`IGD_DUMP=1`), as far as recorded here, and the USB Ethernet
 driver of `M0` item 3 (QEMU only). `W1` and `W4` were planned before the Wi-Fi service landed and are **done** in
@@ -59,7 +59,7 @@ Any AI agent implementing a stage from this document **must** obey all rules bel
 4. **Licences & firmware blobs ([AGENTS.md](../AGENTS.md) rule 3):**
    - **Never copy GPL-only code** (no Linux `drivers/net/wireless/broadcom/` GPL files).
      Linux `sound/pci/hda/patch_cirrus.c` is GPL-2.0-or-later: none of its code is copied either, only the CS4208's
-     register values are restated in `drivers/hda_out.c` ([NOTICE.md](../NOTICE.md)).
+     register values are restated in `drivers/hda_verbs.h` and `hda_out.c` ([NOTICE.md](../NOTICE.md)).
    - **Broadcom `BCM43602` (`bwfm`):** write from **OpenBSD `sys/dev/pci/if_bwfm_pci.c`, `sys/dev/ic/bwfm.c`,
      `bwfmreg.h`, `bwfmvar.h`** (**ISC licence**, compatible with AGPL-3.0-or-later). Record the ISC copyright and file
      names in `NOTICE.md` and `docs/third-party-notes.md` in the same commit.

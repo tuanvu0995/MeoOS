@@ -57,6 +57,9 @@
 #define HDA_AMP_MUTE            0x80    /* mute, and the gain step in bits 6:0 */
 
 #define HDA_PINCTL_OUT          0x40
+#define HDA_PINCTL_IN           0x20
+#define HDA_PINCTL_VREF50       0x01
+#define HDA_PINCTL_VREF80       0x04
 #define HDA_DIGI_ENABLE         0x01
 #define HDA_DIP_XMIT_BEST       0xC0    /* sent with every frame there is room in */
 #define HDA_PINCTL_HEADPHONE    0x80
@@ -94,6 +97,8 @@ enum hda_type { HDA_DAC = 0, HDA_ADC = 1, HDA_MIXER = 2, HDA_SELECTOR = 3, HDA_P
 #define HDA_PINCAP_OUT          (1u << 4)
 #define HDA_PINCAP_IN           (1u << 5)
 #define HDA_PINCAP_HDMI         (1u << 7)
+#define HDA_PINCAP_VREF50       (1u << 9)   /* can feed a microphone with 50 % ... */
+#define HDA_PINCAP_VREF80       (1u << 12)  /* ... or 80 % of the supply */
 #define HDA_PINCAP_EAPD         (1u << 16)  /* controls an external amplifier's power-down line */
 #define HDA_PINCAP_DP           (1u << 24)  /* DisplayPort */
 #define HDA_PCM_48K             (1u << 6)   /* HDA_PAR_PCM: 48 kHz */
@@ -155,7 +160,7 @@ void hda_path_text(const struct hda_codec *c, const struct hda_path *p, const ch
 int  hda_codec_read(struct hda_codec *c, hda_cmd_fn cmd, void *ctx);
 const struct hda_widget *hda_widget(const struct hda_codec *c, unsigned nid);     /* NULL if not read */
 /* The pin for a role: connected, of that kind, analog, able to drive that direction. Front comes first for
- * a headphone, otherwise the lowest association and sequence (the front pair of a multi-channel output).
+ * a headphone and the built-in one for a microphone, otherwise the lowest association and sequence (the front pair of a multi-channel output).
  * 'nth' (0, 1, ...) walks through the candidates in that order. Returns the nid, or 0 if there is none. */
 unsigned hda_find_pin(const struct hda_codec *c, enum hda_role role, unsigned nth);
 /* The path for a role through analog widgets to a converter that does 48 kHz 16-bit: tries each candidate
