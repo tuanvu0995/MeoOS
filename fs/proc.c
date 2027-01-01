@@ -11,12 +11,12 @@
 #include "gpu_desktop.h"
 #include "pagecache.h"
 #include "cpupower.h"
+#include "firmware.h"
 #ifdef CONFIG_AUDIO
 #include "audio.h"
 #endif
 #ifdef CONFIG_MODULES
 #include "kmod.h"
-#include "firmware.h"
 #endif
 
 static int gen_version(char *b, int max)
