@@ -1,0 +1,7 @@
+#!/bin/sh
+# Runs `make check` before a push (docs/ci.md). Opt in from any checkout:
+#     cp tools/githooks/pre-push "$(git rev-parse --git-path hooks)/pre-push"
+# The hook is shared by all worktrees of the repository. It checks the files of the worktree that pushes.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+[ -f tools/check.mk ] || exit 0     # a branch from before `make check`
+exec make check

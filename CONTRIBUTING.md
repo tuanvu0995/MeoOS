@@ -60,6 +60,8 @@ can be taken:
   asking for a merge. `python3 tools/docmap.py main` warns about changed folders whose page did not change
   ([which page](docs/coding-style.md#which-page-describes-which-source)); it warns only, since a pure refactoring
   needs no new text. `python3 tools/docmap.py --check` checks the table itself against the tree.
+- **Checked before every push:** `make check` passes. It type checks what changed, in seconds after its first
+  run, and CI runs the same command ([docs/ci.md](docs/ci.md), with an optional pre-push hook).
 - **Builds clean:** `make SOC=qemu-virt BUILD=build-<name>` from a clean directory with no new warning.
 - **Tested in QEMU:** it boots to the login prompt and the thing you changed works. Say in the change what
   you ran and what you could not test ([docs/build.md](docs/build.md#check-a-change)).
@@ -163,7 +165,8 @@ The flow:
 2. Make one change with one subject. Split unrelated fixes into separate pull requests.
 3. Follow the commit rules above: signed commits, no co-author or tool attribution lines.
 4. Build from a clean directory with no new warning, boot it in QEMU and try what you changed.
-5. Rebase onto the newest `main` and open the pull request against it.
+5. Rebase onto the newest `main`, run `make check`, push and open the pull request against it. CI runs on it
+   ([docs/ci.md](docs/ci.md)).
 6. In the description say: what changes and why; how you checked it (commands, what you saw); what you could
    not test; any cost in image size, memory or boot time; the issue it answers, if any.
 

@@ -3,6 +3,7 @@
 **What this changes, and why**
 
 **How it was checked**
+- [ ] `make check` passes
 - [ ] Clean build with no new warnings: `make SOC=qemu-virt BUILD=build-<name>`
 - [ ] Boots to the login prompt in QEMU
 - [ ] The changed feature was exercised (say how):

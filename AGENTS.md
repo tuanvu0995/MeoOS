@@ -63,6 +63,9 @@ make SOC=qemu-virt BUILD=build-<name> qemu             # with the desktop window
 make SOC=qemu-virt BUILD=build-<name> SSH_PORT=<p> HTTP_PORT=<p> qemu-nographic   # when ports 2222/8080 are taken
 ```
 
+**Before every push run `make check`** ([docs/ci.md](docs/ci.md)): it type checks C and Rust without linking, in
+seconds after its first run, so that CI is not used to find what your computer can.
+
 Login is `root` with no password on a fresh disk. There is no unit-test command; a change is checked by
 building and by booting QEMU and exercising the feature. Details and troubleshooting:
 [docs/build.md](docs/build.md).
@@ -171,6 +174,7 @@ Every doc is indexed in [docs/README.md](docs/README.md).
 - Build and test a branch once, on its last commit, not after each commit; after a failure rerun only what failed.
 - A merge round builds one test image and runs everything on it with `tools/test-round.py`; the PC and release
   checks are apart ([docs/testing.md](docs/testing.md#a-test-round)).
+- `make check` passes, before every push.
 - The build passes in your own `BUILD` directory with no new warning.
 - The system boots in QEMU and the changed feature works; say so only if you ran it.
 - Docs that describe what you changed are updated; a new doc has a line in `docs/README.md`.
