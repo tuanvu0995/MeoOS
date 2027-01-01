@@ -1,7 +1,8 @@
 /* Per-process page tables for AArch64 (4 KB granule, 39-bit addresses, three levels).
  *
- * Every address space shares the kernel's four first-level entries (0-1 GB devices, 1-4 GB RAM, identity
- * mapped, privileged access only, global). User pages sit at 4 GB and above, are tagged with the process's
+ * Every address space shares the kernel's first-level entries below 4 GB (1-4 GB RAM, identity mapped, privileged
+ * access only, global; the entry for 0-1 GB is empty in the kernel's table and each process's own: the low window).
+ * User pages sit there and at 4 GB and above, are tagged with the process's
  * ASID (non-global), never executable for the kernel (PXN) and executable for the user only when MM_X. */
 #include "kernel.h"
 #include "mm.h"
@@ -60,7 +61,7 @@ static inline void pte_sync(void)
 
 static uint64_t *walk(const struct mm *mm, uint64_t va, bool create, struct mm *owner)
 {
-    if (va < USER_BASE || va >= USER_TOP) return NULL;
+    if (!user_addr(va)) return NULL;
     uint64_t *t = mm->l1;
     for (int level = 0; level < 2; level++) {
         uint64_t *e = &t[idx(va, level)];
@@ -248,7 +249,14 @@ int mm_fork(struct mm *dst, struct mm *src)
     uint64_t *e;
     bool shared = false, code = false;
     int r = 0;
-    for (uint64_t va = USER_BASE; (e = next_mapped(src, &va, USER_TOP)); va += PAGE_SIZE) {
+    /* the low window, then all from USER_BASE up */
+    for (uint64_t va = USER_LOW_BASE;; va += PAGE_SIZE) {
+        e = next_mapped(src, &va, va < USER_BASE ? USER_LOW_END : USER_TOP);
+        if (!e && va < USER_BASE) {
+            va = USER_BASE;
+            e = next_mapped(src, &va, USER_TOP);
+        }
+        if (!e) break;
         uint64_t *d = walk(dst, va, true, dst), old = *e;
         if (!d) { r = -12; break; }
         void *page = phys_to_virt(old & PTE_ADDR);
@@ -323,7 +331,8 @@ void mm_unmap(struct mm *mm, uint64_t va, unsigned npages)
 void mm_destroy(struct mm *mm)
 {
     if (!mm->l1) return;
-    for (unsigned a = KERNEL_L1; a < 512; a++) {
+    for (unsigned a = 0; a < 512; a++) {
+        if (a && a < KERNEL_L1) continue;               /* the kernel's */
         if (!(mm->l1[a] & PTE_VALID)) continue;
         uint64_t *l2 = (uint64_t *)phys_to_virt(mm->l1[a] & PTE_ADDR);
         for (unsigned b = 0; b < 512; b++) {

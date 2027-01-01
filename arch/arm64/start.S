@@ -73,16 +73,19 @@ cpu_setup:
  *   block 0 (QEMU's device tree)          read/write, never executable
  *   blocks holding code and read-only data read-only, executable   (the system image: immutable while running)
  *   everything after (_rx_end)            read/write, never executable (data, heap, stacks)
+ * The 0-1GB table goes into TTBR1's table (l1_high), not into the identity map: the kernel reaches devices at
+ * KERNEL_HIGH_BASE plus the physical address, and processes have the low addresses.
  * 2-4GB = RAM in two 1GB blocks, read/write, never executable. How much of 1-4GB really is RAM comes
  * from the device tree later (platform_ram); nothing touches the rest. This map ends at 4GB: RAM from there up
  * is in l1_high (TTBR1, arch_map_high_ram()).
  * Without the MMU every access is device-type: unaligned accesses fault and nothing is cached. */
     .type mmu_init, @function
 mmu_init:
-    ldr     x0, =l1_table
+    ldr     x0, =l1_high
     ldr     x1, =l2_io_table
-    orr     x1, x1, #3                  /* table descriptor for 0-1GB */
+    orr     x1, x1, #3                  /* table descriptor for 0-1GB, upper half */
     str     x1, [x0]
+    ldr     x0, =l1_table
     /* 512 2MB device blocks: AF, AttrIndx 0 = device-nGnRnE, never executable (arch_map_io() may change some) */
     ldr     x2, =l2_io_table
     ldr     x6, =(0x401 | (3 << 53))

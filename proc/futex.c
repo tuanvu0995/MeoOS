@@ -246,7 +246,7 @@ static long sys_futex(struct proc *p, const uint64_t *a)
     uint32_t value = (uint32_t)a[2], bitset = ~0u;
     int count = a[2] > INT32_MAX ? INT32_MAX : (int)a[2];
     if (uaddr & 3) return -C3_EINVAL;
-    if (uaddr < USER_BASE || uaddr >= USER_TOP) return -C3_EFAULT;
+    if (!user_addr(uaddr)) return -C3_EFAULT;
     if (realtime && cmd != FUTEX_WAIT && cmd != FUTEX_WAIT_BITSET) return -C3_ENOSYS;
 
     switch (cmd) {

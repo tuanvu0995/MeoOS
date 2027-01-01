@@ -72,12 +72,12 @@ size_t arch_entropy(void *buf, size_t n)
     return done;
 }
 
-/* The first gigabyte is identity mapped as device memory (start.S); nothing above it can be mapped yet */
+/* The first gigabyte is mapped as device memory in the upper half (start.S); nothing above it can be mapped yet */
 #define IO_BLOCK        0x200000ull                             /* one entry of l2_io_table */
 #define IO_DESC_CACHED  (0x705ull | (3ull << 53))               /* AF, inner shareable, normal write-back, never executable */
 extern uint64_t l2_io_table[512];                               /* start.S: 0-1 GB in 2 MB blocks */
 
-/* The first gigabyte is identity mapped as device memory. IO_CACHED turns the 2 MB blocks of the range into
+/* The first gigabyte is mapped as device memory. IO_CACHED turns the 2 MB blocks of the range into
  * normal memory (break before make: the entry is invalid while the TLBs are flushed). The table is shared by
  * the kernel's and every process's address space, so the change is seen everywhere. */
 extern uint64_t l2_table[512];                                  /* start.S: 1-2 GB, RAM, in 2 MB blocks */
@@ -118,7 +118,8 @@ void *arch_map_io(uint64_t phys, size_t size, int cache)
         irq_state_t f = arch_irq_save();
         if (*e != want) {
             *e = 0;
-            __asm__ volatile("dsb ishst\n\ttlbi vaae1is, %0\n\tdsb ish\n\tisb" : : "r"(a >> 12) : "memory");
+            uint64_t page = ((KERNEL_HIGH_BASE + a) >> 12) & 0xfffffffffffull;        /* VA[55:12] of the alias */
+            __asm__ volatile("dsb ishst\n\ttlbi vaae1is, %0\n\tdsb ish\n\tisb" : : "r"(page) : "memory");
             *e = want;
             __asm__ volatile("dsb ishst\n\tisb" : : : "memory");
         }

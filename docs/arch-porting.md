@@ -31,7 +31,7 @@ contract; the last two columns say where each side implements it.
 | New task | `arch_stack_init()` builds the first frame | `arch.c` | `arch.c` |
 | Faults | print registers, `crash_save()`, `task_fault()`; `arch_trap_name()`, `arch_print_interrupted()` | `trap.c` (ESR/FAR) | `trap.c` (vector, error code, CR2) |
 | Kernel memory protection | image read-only, data never executable | `mmu_init` in `start.S` (2 MB blocks, WXN): code and constants share the read-only, executable blocks | `mmu.c` (4 KB pages for the image: code R+X, constants R, data RW; NX, CR0.WP, lower half unmapped) |
-| Kernel pointer to physical address and back | `virt_to_phys()`, `phys_to_virt()` (`hal.h`; amd64 has its own in `arch.h`); every address given to a device goes through the first | identity below 4 GB (devices, image, heap); RAM from 4 GB up at `KERNEL_HIGH_BASE` + physical (`TTBR1`, `arch.h`) | image at `KERNEL_VMA`, RAM in the direct map at `DMAP_BASE` (`layout.h`) |
+| Kernel pointer to physical address and back | `virt_to_phys()`, `phys_to_virt()` (`hal.h`; amd64 has its own in `arch.h`); every address given to a device goes through the first | identity from 1 GB to 4 GB (image, heap); devices and RAM from 4 GB up at `KERNEL_HIGH_BASE` + physical (`TTBR1`, `arch.h`) | image at `KERNEL_VMA`, RAM in the direct map at `DMAP_BASE` (`layout.h`) |
 | CPU name | `arch_cpu_name()`, called on each core; shown in `/proc/cpuinfo` and on the About page | `MIDR_EL1` and a small table | `CPUID` brand string, else the maker |
 | CPU entropy | `arch_entropy()`; `hw_entropy()` in `drivers/vrng.c` XORs it with virtio-rng and is what both platforms return from `platform_entropy()` | RNDR | RDSEED, else RDRAND |
 | Interrupt controller | `platform_irq()` called by the arch trap code | GICv2 (`gic.c`) | 8259 PIC (`pic.c`) |
@@ -39,7 +39,7 @@ contract; the last two columns say where each side implements it.
 | Console | `platform_console_putc()`, `console_tty` | PL011 (`uart.c`) | 16550 COM1 (`uart.c`) |
 | Power | `platform_reboot()`, `platform_poweroff()` | PSCI | reset port 0xCF9, ACPI PM1a port of QEMU |
 | Device discovery | `virtio_find()` (`drivers/virtio.h`), `pci_find()` (`include/pci.h`) | scan the virtio-mmio slots; PCI hook is a stub | PCI through ports 0xCF8/0xCFC |
-| Device memory | `arch_map_io()` | first gigabyte (identity) | any address below 64 TB, into the direct map; uncached or write-combining through the PAT |
+| Device memory | `arch_map_io()` | first gigabyte, at `KERNEL_HIGH_BASE` + physical | any address below 64 TB, into the direct map; uncached or write-combining through the PAT |
 | fw_cfg (ramfb) | `fwcfg_select/read8/dma` inlines in `soc.h` | memory mapped | I/O ports 0x510-0x51B |
 | Memory layout | linker script (`_heap_start`, `_rx_end`), `platform_ram()` | RAM at 1 GB, size from the device tree (up to 511 GB) | image anywhere below 4 GB; heap = every usable range of the boot loader's memory map |
 | Rust apps | `RUST_TARGET` in `arch.mk` | `aarch64-unknown-none-softfloat` | `x86_64-unknown-none` |
@@ -91,7 +91,8 @@ Nothing in the image depends on the load address except the page tables.
 | `phys_to_virt(phys)` | pointer to physical RAM the kernel has mapped | only for RAM from the usable ranges; not for device memory |
 | `arch_map_io(phys, size, cache)` | make device memory or a firmware table reachable, return the pointer | for BARs (`pci_map_bar()` calls it), ACPI tables, framebuffers. Any address the page tables can express; `IO_UNCACHED` or `IO_WRITE_COMBINE` |
 
-On ARM64 the first two are two cases (`arch.h`): below 4 GB a pointer is the physical address; RAM from there
+On ARM64 the first two are two cases (`arch.h`): from 1 GB to 4 GB a pointer is the physical address; devices below
+that and RAM from 4 GB
 up, where programs' addresses are in the lower half, is reached in the upper half at `KERNEL_HIGH_BASE` +
 physical, in 1 GB blocks that `arch_map_high_ram()` enters once the device tree has told the size. The last
 block may reach past the end of RAM, as the identity map's do; nothing touches it. `arch_map_io()` covers the
@@ -274,13 +275,13 @@ address of a page, and that is what portable code passes to `mm_map`. `mm_lookup
 hand back or free exactly the pointer that was given to `mm_map`, for pool pages and for `MM_KEEP` pages of
 the system image alike. On ARM64 the page-table code converts with `virt_to_phys()` / `phys_to_virt()`
 (`arch.h`) when it writes or reads an entry; RAM below 4 GB, the image included, is identity mapped, and RAM
-above is in the upper half. Portable code does not rely on that and never does arithmetic between page pointers and
+above is in the upper half, as are the devices. Portable code does not rely on that and never does arithmetic between page pointers and
 physical addresses.
 
 ### Address space and numbers
 
 - The layout of a process is the same on every architecture (`include/proc.h`, `include/mm.h`): program at
-  `USER_BASE` (`arch.h`), `mmap` area, font atlases, system page, stack below `USER_STACK_TOP`.
+  `USER_BASE` (`arch.h`; or in the low window, `USER_LOW_BASE` to `USER_LOW_END`), `mmap` area, font atlases, system page, stack below `USER_STACK_TOP`.
 - **The kernel works with the Linux arm64 ("generic") system call numbers on every architecture**, and MeoOS's
   own calls start at 0x1000. There is one table (`SYSCALL()` entries collected by the linker, looked up in
   `syscall_dispatch`). An architecture whose Linux numbers differ translates at its entry (`abi.h`).

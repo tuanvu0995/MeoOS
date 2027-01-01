@@ -6,7 +6,7 @@
 #include "hal.h"        /* mmio_read8/16/32, mmio_write8/16/32 (arch.h), KERNEL_VA_OFFSET */
 
 /* Where the kernel reaches the device whose registers are at the physical address pa */
-#define DEVICE(pa)     ((uintptr_t)(pa) + KERNEL_VA_OFFSET)
+#define DEVICE(pa)     ((uintptr_t)(pa) + KERNEL_HIGH_BASE)     /* arch.h: the first gigabyte is in the upper half */
 
 #define GICD_BASE      DEVICE(0x08000000)
 #define GICC_BASE      DEVICE(0x08010000)      /* GICv2 CPU interface */

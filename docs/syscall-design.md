@@ -144,7 +144,8 @@ been removed or renamed (`vfs_tree_generation`).
 
 | Range | Content |
 |---|---|
-| 0 - 4 GB | kernel (identity map: devices below 1 GB, RAM from 1 GB; no user access). RAM from 4 GB physical up is in the upper half (`TTBR1`) |
+| 2 MB - 1 GB | the low window: a program linked at fixed addresses (`ET_EXEC`, as Linux toolchains make them) and its `brk` heap. Empty in every other process |
+| 1 GB - 4 GB | kernel (identity map of RAM; no user access). Devices (physical 0 - 1 GB) and RAM from 4 GB up are in the upper half (`TTBR1`) |
 | `0x1_0000_0000` (4 GB) | program: code (R+X), constants (R), data (R+W); heap grows up from its end (`brk`) |
 | below `0x1_1000_0000` | end of the program and its `brk` heap (`USER_BRK_END`) |
 | `0x1_3800_0000` | font atlas, read-only, the same pages in every process |
@@ -253,9 +254,8 @@ with their dynamic linker and libraries in files on the disk. The loader:
 * maps the segments of a file on the disk privately from the page cache
   ([kernel/memory-and-exec.md](kernel/memory-and-exec.md#mapped-files-and-the-page-cache)), so that a start reads
   only what it touches;
-* refuses, with a line on the console that says why: an `ET_EXEC` program linked below `USER_BASE` (ARM64: 4 GB, so
-  also the usual 0x400000: the kernel's identity map is there until the kernel moves to the upper half,
-  *Planned*; amd64 loads programs at 0x400000), and a program whose dynamic linker is not there;
+* refuses, with a line on the console that says why: an `ET_EXEC` program linked anywhere else below `USER_BASE`, and
+  a program whose dynamic linker is not there;
 * refuses segments that overlap or are not in address order, that would make a page writable and executable,
   that do not fit below the `mmap` area, or (for position-independent files) that ask for an alignment above 64 KB
   which no place in the program area has (more than 256 MB, or not a power of two).
@@ -782,8 +782,8 @@ Planned, in this order:
 
 1. **A limit of threads per user**.
 2. **Local sockets**: what is planned in the section above.
-3. **Kernel in the upper half of the address space**, 48-bit user space: programs linked at 0x400000 and
-   dynamically linked ones (static-PIE runs today).
+3. **Kernel in the upper half of the address space**, 48-bit user space: programs of any size at fixed addresses (the
+   low window ends at 1 GB today).
 
 ## MeoOS calls
 

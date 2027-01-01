@@ -1,13 +1,21 @@
 /* mm.h - the address space of a user process (implemented per architecture: arch/arm64/mmu.c).
  *
- * User memory lives between USER_BASE and USER_TOP. The kernel is mapped below it in every address space
+ * User memory lives between USER_BASE and USER_TOP, and in the low window [USER_LOW_BASE, USER_LOW_END) where a
+ * program linked at a fixed low address goes (proc/exec.c). The kernel is mapped in every address space
  * (kernel-only pages), so a system call needs no switch of page tables. The kernel never dereferences a
  * user pointer: it looks the page up (mm_lookup) and uses the page's own address, see proc/umem.c. */
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>
 #include "page.h"
-#include "arch.h"      /* USER_BASE (where programs are linked) and USER_TOP (where user addresses end) */
+#include "arch.h"      /* USER_BASE (where programs are linked), USER_TOP, USER_LOW_BASE and USER_LOW_END */
+
+/* May a process have memory in [start, end), or at va? */
+static inline bool user_range(uint64_t start, uint64_t end)
+{
+    return (start >= USER_BASE && end <= USER_TOP) || (start >= USER_LOW_BASE && end <= USER_LOW_END);
+}
+static inline bool user_addr(uint64_t va) { return va < USER_TOP && user_range(va, va + 1); }
 
 
 enum { MM_R = 1, MM_W = 2, MM_X = 4,

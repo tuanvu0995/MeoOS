@@ -61,7 +61,7 @@ static uint64_t trampoline_of(struct proc *p)
     return at;
 }
 
-static bool user_address(uint64_t a) { return a >= USER_BASE && a < USER_TOP; }
+static bool user_address(uint64_t a) { return user_addr(a); }
 
 /* ---- delivery on the way out of an interrupt ----
  * The interrupt's handler runs on the core's stack with the kernel lock held: it can neither write to the user's

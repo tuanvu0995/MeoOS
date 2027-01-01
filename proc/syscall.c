@@ -1466,7 +1466,8 @@ SYSCALL(SYS_ioctl, PERM_NONE, sys_ioctl);
 static long brk_locked(struct proc *p, uint64_t addr)
 {
     /* the limit is checked before rounding up: a value near 2^64 would round to 0 and pass as "shrink to nothing" */
-    if (addr < p->mem->brk_start || addr > USER_BRK_END) return (long)p->mem->brk;
+    uint64_t limit = p->mem->image_start < USER_BASE ? USER_LOW_END : USER_BRK_END;
+    if (addr < p->mem->brk_start || addr > limit) return (long)p->mem->brk;
     uint64_t want = PAGE_ALIGN(addr);
     if (want > p->mem->brk) {
         struct vma *v = p->mem->brk > p->mem->brk_start ? vma_find(p, p->mem->brk - 1) : NULL;
@@ -1619,7 +1620,7 @@ static long sys_mprotect(struct proc *p, const uint64_t *a)
     bool locked = proc_mm_lock(p);
     long r = memfd_protect_check(p, start, end, a[2]);
     /* a program that was copied in has no ranges for its segments (one that is mapped from its file has) */
-    if (!r) r = start >= USER_BASE && start < p->mem->image_end && !vma_find(p, start) ? protect_image(p, start, end, mp)
+    if (!r) r = start >= p->mem->image_start && start < p->mem->image_end && !vma_find(p, start) ? protect_image(p, start, end, mp)
                                                            : vma_protect(p, start, end, mp);
     proc_mm_unlock(p, locked);
     return r;
@@ -1653,7 +1654,7 @@ static long sys_madvise(struct proc *p, const uint64_t *a)
     const struct vma *v = vma_find(p, start);
     if (advice == FREE && v && v->kind != VMA_ANON) r = -C3_EINVAL;
     /* the segments of a program that was copied in have no range: what they held cannot be brought back */
-    else if (v || start < USER_BASE || start >= p->mem->image_end) r = vma_discard(p, start, end);
+    else if (v || start < p->mem->image_start || start >= p->mem->image_end) r = vma_discard(p, start, end);
     proc_mm_unlock(p, locked);
     return r;
 }

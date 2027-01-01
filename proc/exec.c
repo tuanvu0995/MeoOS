@@ -217,8 +217,8 @@ static bool load_allowed(const char *path, const struct proc_start *st)
 /* The rights of a segment, or -errno if it cannot be loaded at all. Where it goes was checked by its caller. */
 static int segment_prot(const struct image *im, const struct elf_phdr *ph)
 {
-    if (ph->memsz < ph->filesz || ph->vaddr < USER_BASE || ph->vaddr + ph->memsz > USER_TOP ||
-        ph->vaddr + ph->memsz < ph->vaddr || ((ph->vaddr ^ ph->offset) & (PAGE_SIZE - 1))) return -C3_ENOEXEC;
+    if (ph->memsz < ph->filesz || ph->vaddr + ph->memsz < ph->vaddr ||
+        !user_range(ph->vaddr, ph->vaddr + ph->memsz) || ((ph->vaddr ^ ph->offset) & (PAGE_SIZE - 1))) return -C3_ENOEXEC;
     if (ph->offset > im->size || ph->filesz > im->size - ph->offset) return -C3_ENOEXEC;
     int prot = MM_R | ((ph->flags & PF_W) ? MM_W : 0) | ((ph->flags & PF_X) ? MM_X : 0);
     return (prot & MM_W) && (prot & MM_X) ? -C3_ENOEXEC : prot;
@@ -368,10 +368,12 @@ static void make_app_dirs(char *path, size_t parent_len)
 }
 
 /* What the headers of an ELF file say before anything of it is loaded */
+#define PHDR_MAX 64             /* program headers; large programs of other toolchains have more than 16 */
+
 struct image_plan {
     struct elf_hdr eh;
     uint64_t base;              /* added to every address of the file: 0 for a fixed program */
-    uint64_t end;               /* of the highest segment, without the base */
+    uint64_t start, end;        /* of the lowest and the highest segment, without the base */
     uint64_t align;             /* the largest of the segments: the base of a position-independent file has it */
     uint64_t phdr;              /* without the base: the program headers in memory, or 0 */
     bool     shared_page;       /* two segments meet in one page: they can only be copied */
@@ -392,7 +394,7 @@ static int scan_image(struct image *im, struct image_plan *plan)
     int r = img_read(im, 0, eh, sizeof(*eh));
     if (r) return r;
     if (memcmp(eh->ident, "\177ELF\2\1", 6) || (eh->type != ET_EXEC && eh->type != ET_DYN) ||
-        eh->machine != ELF_MACHINE || eh->phentsize != sizeof(struct elf_phdr) || eh->phnum > 16) return -C3_ENOEXEC;
+        eh->machine != ELF_MACHINE || eh->phentsize != sizeof(struct elf_phdr) || eh->phnum > PHDR_MAX) return -C3_ENOEXEC;
     uint64_t end = 0, ph_bytes = (uint64_t)eh->phnum * sizeof(struct elf_phdr);
     plan->align = PAGE_SIZE;
     for (int i = 0; i < eh->phnum; i++) {
@@ -412,6 +414,7 @@ static int scan_image(struct image *im, struct image_plan *plan)
         if (eh->type == ET_DYN && ph.align > PIE_STEP && (!power || ph.align > USER_BRK_END - USER_BASE))
             return -C3_ENOEXEC;
         if (power && ph.align > plan->align) plan->align = ph.align;
+        if (!end) plan->start = ph.vaddr;
         if (end && (ph.vaddr & ~(uint64_t)(PAGE_SIZE - 1)) < PAGE_ALIGN(end)) plan->shared_page = true;
         end = ph.vaddr + ph.memsz;
         if (eh->phoff >= ph.offset && ph.filesz >= ph_bytes && eh->phoff - ph.offset <= ph.filesz - ph_bytes)
@@ -421,7 +424,8 @@ static int scan_image(struct image *im, struct image_plan *plan)
     return 0;
 }
 
-/* Where the program goes: all of it stays below USER_BRK_END */
+/* Where the program goes: all of it stays below USER_BRK_END, except a program linked at a fixed address below
+ * USER_BASE, which has to lie in the low window (include/mm.h) */
 static int place_program(struct image_plan *plan, const char *path)
 {
     if (plan->eh.type == ET_DYN) {
@@ -433,8 +437,9 @@ static int place_program(struct image_plan *plan, const char *path)
         uint32_t r = 0;
         if (random_get(&r, sizeof(r))) r = 0;               /* not seeded: the first place */
         plan->base = first + (uint64_t)(r % (slots < PIE_SLOTS ? slots : PIE_SLOTS)) * step;
-    } else if (plan->eh.entry < USER_BASE) {
-        return refuse(path, "it is linked below the place programs are loaded; link it as static-PIE");
+    } else if (plan->start < USER_BASE) {
+        if (plan->start < USER_LOW_BASE || plan->end > USER_LOW_END)
+            return refuse(path, "it is linked below the place programs are loaded; link it as static-PIE");
     } else if (plan->end > USER_BRK_END) {
         return -C3_ENOEXEC;
     }
@@ -877,11 +882,12 @@ static int load_program(struct proc *p, const char *path, int argc, char **argv,
     p->of_caller = false;
     if (r) goto out;
     uint64_t top = plan->base + PAGE_ALIGN(plan->end), entry = plan->base + plan->eh.entry, interp_base = 0;
-    if (entry < USER_BASE || entry >= top) r = -C3_ENOEXEC;
+    if (entry < plan->base + plan->start || entry >= top) r = -C3_ENOEXEC;
     if (!r && plan->interp[0]) r = load_interp(p, plan->interp, &interp_base, &entry);
     if (r) goto out;
 
     /* heap (grows with brk), stack, and the two shared read-only areas */
+    p->mem->image_start = plan->base + plan->start;
     p->mem->brk_start = p->mem->brk = p->mem->image_end = top;
     r = -C3_ENOMEM;
     if (!vma_add(p, USER_STACK_TOP - USER_STACK_SIZE, USER_STACK_TOP, VMA_ANON, MM_R | MM_W)) goto out;
