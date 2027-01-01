@@ -23,7 +23,7 @@ flowchart TB
         gap["gap.c: scan, connect, bonds"]
         smp["smp.c: pairing"]
         gatt["gatt.c: HID over GATT"]
-        map["hidmap.c: report descriptors"]
+        map["lib/hidmap.c: report descriptors"]
         l2cap["l2cap.c: ATT, SMP, signalling channels"]
         hci["hci.c: commands, events, ACL data"]
         crypto["crypto.c: CMAC, pairing functions (AES in lib/aes.c)"]
@@ -85,12 +85,27 @@ together by the length in the packet's own header. A stalled endpoint is cleared
 times in a row. Without a USB interrupt the adapter is polled every 16 ms, so a long packet takes several polls
 (a faster rate for a connected mouse is Planned). The voice endpoints are not used.
 
+The controller of a MacBook (`05ac:8290`, a BCM20703A1) uses e0/01/01 in a composite device (class ef) that
+also shows a HID keyboard and mouse: Apple's "HID proxy" mode, which the firmware uses before a system takes
+over. Those interfaces are left alone (`usb_is_bt_hci()` in `drivers/usb/usb.h`, `bt_proxy` in
+`struct usb_iface`), and the log names them: `[usb] port 2: interface 1, HID keyboard of the Bluetooth
+controller (HID proxy, for the firmware): not used`.
+
 ### Broadcom firmware
 
-The patch is the vendor's file and is **never part of the source tree or an image**. If
-`/data/firmware/bluetooth/<vendor>-<product>.hcd` exists (hex ids, e.g. `0a5c-21e8.hcd`), it is loaded into the
-controller's RAM at every start. Without it the controller runs what is in its ROM, which may be enough. A
-Windows driver ships the same patch in another format, which has to be converted first.
+The patch is the vendor's file and is **never part of the source tree or an image**. It is looked for in
+`/data/firmware/brcm/` under the names Linux uses (`linux-firmware`, `brcm/`): `<chip>-<vendor>-<product>.hcd`,
+e.g. `BCM20703A1-05ac-8290.hcd`, else `BCM-<vendor>-<product>.hcd`; then in the older place
+`/data/firmware/bluetooth/<vendor>-<product>.hcd` (hex ids, e.g. `0a5c-21e8.hcd`). It is loaded into the
+controller's RAM at every start. Without it the controller runs what is in its ROM, which may be enough, and
+the log says `[bt] 05ac:8290: no patch in /data/firmware/brcm (<chip>-05ac-8290.hcd): the adapter runs what is in
+its ROM`. A Windows driver ships the same patch in another format, which has to be converted first. Take the file only
+from a copy of the vendor's software that you are licensed to use, and do not pass it on.
+
+The setup (`lib/bt/bcm.c`, as Linux's `btbcm.c`) reads Read Local Version before the patch and again after it,
+and Read Local Name at the end. The chip is named from the LMP subversion (`bt_bcm_chip()`, Linux's table), and
+the log says what the adapter is when it is ready, e.g.
+`[bt] 05ac:8290 BCM20703A1, HCI 6.4096, subversion 2105, name "...", ready` (", patched" when a patch was sent).
 
 A patch is made of two commands only, write RAM (`0xFC4C`) and launch RAM (`0xFC4E`). A file that holds any
 other command, or that does not parse to its end, is not sent at all.

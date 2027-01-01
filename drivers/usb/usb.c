@@ -90,9 +90,11 @@ static const char *speed_name(int s)
 
 /* The class drivers: mass storage, and the ones that register (usb_class_add). Changed only under both locks. */
 #define CLASSES 8
-static const struct usb_class msc_class = { "usb_msc", usb_msc_match, usb_msc_attach, usb_msc_detach, NULL, NULL };
+static const struct usb_class msc_class = { "usb_msc", usb_msc_match, usb_msc_attach, usb_msc_detach, usb_msc_service, NULL };
 static const struct usb_class *classes[CLASSES] = { &msc_class };
 static unsigned nclasses = 1;
+
+bool usb_choosing_boot_disk;
 
 /* Walk a configuration descriptor: collect the interfaces (alternate setting 0) a class driver wants, and note
  * the others in the device (without their endpoints) for a driver that registers later */
@@ -101,13 +103,20 @@ static unsigned parse_config(struct usb_dev *d, const uint8_t *b, unsigned total
     unsigned n = 0;
     struct usb_iface *cur = NULL;
     struct usb_ep_info *ep = NULL;
+    bool bt = false;
+    for (unsigned o = 0; o + 9 <= total && b[o] >= 2 && o + b[o] <= total; o += b[o])
+        if (b[o + 1] == USB_DT_INTERFACE && b[o] >= 9) bt |= usb_is_bt_hci(b[o + 5], b[o + 6], b[o + 7], d->vendor);
     for (unsigned o = 0; o + 2 <= total && b[o] >= 2 && o + b[o] <= total; o += b[o]) {
         const uint8_t *p = b + o;
         if (p[1] == USB_DT_INTERFACE && p[0] >= 9) {
             cur = NULL;
             ep = NULL;
             if (p[3] != 0) continue;
-            struct usb_iface i = { .num = p[2], .class = p[5], .subclass = p[6], .protocol = p[7], .vendor = d->vendor, .product = d->product };
+            struct usb_iface i = { .num = p[2], .class = p[5], .subclass = p[6], .protocol = p[7], .vendor = d->vendor, .product = d->product,
+                                   .bt_proxy = bt && p[5] == 3 };
+            if (i.bt_proxy)
+                kprintf("[usb] port %s: interface %u, HID %s of the Bluetooth controller (HID proxy, for the firmware): not used\n",
+                        d->path, i.num, i.protocol == 1 ? "keyboard" : i.protocol == 2 ? "mouse" : "device");
             for (unsigned c = 0; c < nclasses && !cur && n < USB_MAX_IFACE; c++)
                 if (classes[c]->match(&i)) { cls[n] = (int)c; cur = &ifs[n++]; *cur = i; }
             if (!cur && d->nspare < USB_MAX_IFACE) d->spare[d->nspare++] = i;
@@ -480,6 +489,7 @@ void usb_init(void)
 #define SETTLE_QUIET_MS 500
 const struct blockdev *usb_root_wait(const uint8_t *disk_guid, uint32_t timeout_ms)
 {
+    usb_choosing_boot_disk = true;
     usb_init();
     uint64_t start = platform_time_us(), changed = start;
     unsigned seen = 0;
@@ -492,7 +502,10 @@ const struct blockdev *usb_root_wait(const uint8_t *disk_guid, uint32_t timeout_
         if (settled || (disk_guid && news)) {
             news = false;
             const struct blockdev *dev = usb_root_find(disk_guid);
-            if (dev) return dev;
+            if (dev) {
+                usb_choosing_boot_disk = false;
+                return dev;
+            }
         }
         if (now - start > (uint64_t)timeout_ms * 1000) break;
         rmutex_lock(&scan_lock);
@@ -503,6 +516,7 @@ const struct blockdev *usb_root_wait(const uint8_t *disk_guid, uint32_t timeout_
         rmutex_unlock(&scan_lock);
     }
     if (nhc && disk_guid) usb_root_explain(disk_guid);
+    usb_choosing_boot_disk = false;
     return NULL;
 }
 

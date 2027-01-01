@@ -38,6 +38,13 @@ static const struct def defs[] = {
     { "input.method",         S_STR,  0, 0, 0,  "en" },       /* id of the active input method (include/inputmethod.h) */
     { "trash.autoclean",      S_BOOL, 1, 0, 1,  NULL },       /* remove items from the Trash after 30 days (docs/trash.md) */
     { "keyboard.leader_alt",  S_BOOL, 0, 0, 1,  NULL },       /* Alt is the Leader key, the logo key is Alt */
+    /* Key repeat, the Caps Lock key (0 Caps Lock, 1 Ctrl, 2 Esc, 3 nothing) and the user's shortcuts
+     * (include/hotkeys.h): applied by the display server */
+    { "keyboard.repeat",      S_BOOL, 1, 0, 1,  NULL },
+    { "keyboard.repeat_delay_ms", S_INT, 400, 200, 2000, NULL },
+    { "keyboard.repeat_rate", S_INT,  30, 2, 50, NULL },      /* characters a second */
+    { "keyboard.caps_lock",   S_INT,  0, 0, 3,  NULL },
+    { "keyboard.shortcuts",   S_STR,  0, 0, 0,  "" },
     { "cpu.idle",             S_STR,  0, 0, 0,  "auto" },     /* auto, deep or light: how idle cores wait (docs/cpu-power.md) */
     /* Mouse (include/pointer.h, docs/pointer.md): applied by the display server */
     { PTR_KEY_SPEED,          S_INT,  PTR_SPEED_DEF,  PTR_MOVE_MIN,   PTR_SPEED_MAX,  NULL },   /* percent, relative pointers only */

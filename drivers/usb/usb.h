@@ -99,12 +99,21 @@ struct usb_ep_info {            /* one endpoint of an interface, from the config
 struct usb_iface {
     uint8_t num, class, subclass, protocol;
     uint16_t vendor, product;   /* of the device: for drivers of a vendor's own interface (class ff) */
+    bool bt_proxy;              /* a HID interface of a Bluetooth controller (Apple's HID proxy): left alone */
     uint8_t nep;
     struct usb_ep_info ep[USB_MAX_EP];
     /* the whole configuration descriptor it is part of, for class-specific descriptors (CDC): only during attach */
     const uint8_t *cfg;
     uint16_t cfg_len;
 };
+
+/* A Bluetooth controller's HCI interface: wireless, RF, Bluetooth; Broadcom and Apple also use the vendor's
+ * class for it. Apple's controllers in Macs also show the HID interfaces of their "HID proxy" mode, the
+ * keyboard and mouse the firmware uses before a system takes over: those are not a keyboard and mouse here. */
+static inline bool usb_is_bt_hci(uint8_t class, uint8_t subclass, uint8_t protocol, uint16_t vendor)
+{
+    return subclass == 1 && protocol == 1 && (class == 0xE0 || (class == 0xFF && (vendor == 0x0a5c || vendor == 0x05ac)));
+}
 
 /* ---- transfer results ---- */
 #define USB_OK          0
@@ -220,6 +229,8 @@ int usb_hardware(char *b, int max);     /* the lines of /proc/hardware (kernel/h
 bool  usb_msc_match(const struct usb_iface *i);
 void *usb_msc_attach(struct usb_dev *d, const struct usb_iface *i);
 void  usb_msc_detach(void *priv);
+void  usb_msc_service(void);                          /* usb task: media put in or pulled (card readers) */
+extern bool usb_choosing_boot_disk;                   /* usb.c: usb_root_wait() is numbering the disks */
 
 /* ---- hubs (usb_hub.c), used by usb.c like the root port calls below ---- */
 int  usb_hub_setup(struct usb_dev *hub);                        /* before configuring: port count into *hub */
