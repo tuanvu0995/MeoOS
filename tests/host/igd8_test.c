@@ -291,6 +291,77 @@ static void test_cursor(void)
     CHECK(igd_attach(&g, &host, IGD_F_CURSOR) == IGD_OK && count_writes(IGD8_WM0_PIPE(0)) == 0);
 }
 
+/* The firmware's PWM: a period of 4800 clocks in 31:16, the duty in 15:0. Made-up figures: the MacBook's own are
+ * read on the machine (docs/mbp2015-plan.md, stage G2b). */
+#define BL_PERIOD 4800u
+static void backlight_firmware(uint32_t ctl1, uint32_t duty)
+{
+    firmware(0, 0);
+    reg[IGD8_BLC_PWM_PCH_CTL1 / 4] = ctl1;
+    reg[IGD8_BLC_PWM_PCH_CTL2 / 4] = BL_PERIOD << 16 | duty;
+}
+
+static void test_backlight(void)
+{
+    struct igd g;
+    SECTION("backlight: the firmware's duty is read as a percentage, without a write");
+    backlight_firmware(IGD8_BLM_PCH_ENABLE | IGD8_BLM_PCH_OVERRIDE, 2400);
+    CHECK(igd_attach(&g, &host, 0) == IGD_OK);
+    nlog = 0;
+    CHECK(igd_brightness(&g, -1) == 50 && nlog == 0);
+
+    SECTION("backlight: a new level changes the duty only; the period and the control stay");
+    CHECK(igd_brightness(&g, 75) == 75);
+    CHECK(reg[IGD8_BLC_PWM_PCH_CTL2 / 4] == (BL_PERIOD << 16 | 3600));
+    CHECK(nlog == 1 && wlog[0].reg == IGD8_BLC_PWM_PCH_CTL2);
+    CHECK(reg[IGD8_BLC_PWM_PCH_CTL1 / 4] == (IGD8_BLM_PCH_ENABLE | IGD8_BLM_PCH_OVERRIDE));
+    CHECK(igd_brightness(&g, -1) == 75);
+
+    SECTION("backlight: 0 is raised to the minimum, above 100 is 100");
+    CHECK(igd_brightness(&g, 0) == IGD_BRIGHTNESS_MIN);
+    CHECK((reg[IGD8_BLC_PWM_PCH_CTL2 / 4] & 0xffff) == BL_PERIOD * IGD_BRIGHTNESS_MIN / 100);
+    CHECK(igd_brightness(&g, 250) == 100 && reg[IGD8_BLC_PWM_PCH_CTL2 / 4] == (BL_PERIOD << 16 | BL_PERIOD));
+
+    SECTION("backlight: a duty above the period reads as 100");
+    reg[IGD8_BLC_PWM_PCH_CTL2 / 4] = BL_PERIOD << 16 | 0xffff;
+    CHECK(igd_brightness(&g, -1) == 100);
+
+    SECTION("backlight: with the CPU PWM on and no override, the duty is written to the CPU's register");
+    backlight_firmware(IGD8_BLM_PCH_ENABLE, 0);
+    reg[IGD8_BLC_PWM_CPU_CTL2 / 4] = IGD8_BLM_CPU_ENABLE;
+    reg[IGD8_BLC_PWM_CPU_CTL / 4] = 1200;
+    CHECK(igd_attach(&g, &host, 0) == IGD_OK);
+    nlog = 0;
+    CHECK(igd_brightness(&g, -1) == 25);
+    CHECK(igd_brightness(&g, 60) == 60 && reg[IGD8_BLC_PWM_CPU_CTL / 4] == 2880);
+    CHECK(nlog == 1 && reg[IGD8_BLC_PWM_PCH_CTL2 / 4] == BL_PERIOD << 16);
+    CHECK(reg[IGD8_BLC_PWM_CPU_CTL2 / 4] == IGD8_BLM_CPU_ENABLE && reg[IGD8_BLC_PWM_PCH_CTL1 / 4] == IGD8_BLM_PCH_ENABLE);
+
+    SECTION("backlight: active low, the panel sees period - duty");
+    backlight_firmware(IGD8_BLM_PCH_ENABLE | IGD8_BLM_PCH_OVERRIDE | IGD8_BLM_PCH_POLARITY, 1200);
+    CHECK(igd_attach(&g, &host, 0) == IGD_OK);
+    CHECK(igd_brightness(&g, -1) == 75);
+    CHECK(igd_brightness(&g, 25) == 25 && (reg[IGD8_BLC_PWM_PCH_CTL2 / 4] & 0xffff) == 3600);
+
+    SECTION("backlight: refused, and nothing written, when the PWM is off or has no period");
+    backlight_firmware(IGD8_BLM_PCH_OVERRIDE, 2400);
+    CHECK(igd_attach(&g, &host, 0) == IGD_OK);
+    nlog = 0;
+    CHECK(igd_brightness(&g, -1) == -1 && igd_brightness(&g, 50) == -1 && nlog == 0);
+    backlight_firmware(IGD8_BLM_PCH_ENABLE | IGD8_BLM_PCH_OVERRIDE, 0);
+    reg[IGD8_BLC_PWM_PCH_CTL2 / 4] = 2400;
+    CHECK(igd_attach(&g, &host, 0) == IGD_OK);
+    nlog = 0;
+    CHECK(igd_brightness(&g, 50) == -1 && nlog == 0 && reg[IGD8_BLC_PWM_PCH_CTL2 / 4] == 2400);
+
+    SECTION("backlight: nothing written after the final release");
+    backlight_firmware(IGD8_BLM_PCH_ENABLE | IGD8_BLM_PCH_OVERRIDE, 2400);
+    CHECK(igd_attach(&g, &host, IGD_F_CURSOR) == IGD_OK && g.has_cursor);
+    CHECK(igd_release(&g, true) && g.released);
+    nlog = 0;
+    CHECK(igd_brightness(&g, 80) == -1 && nlog == 0);
+}
+
 static void test_irq(void)
 {
     struct igd g;
@@ -333,6 +404,7 @@ int main(void)
     test_flip();
     test_cursor();
     test_irq();
+    test_backlight();
     free(aperture);
     return test_end("igd8_test");
 }

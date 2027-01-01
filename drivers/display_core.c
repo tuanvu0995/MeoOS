@@ -192,6 +192,12 @@ bool display_native_flips(bool set, bool on, uint32_t *frames, uint32_t *lost)
     return ok;
 }
 
+int display_brightness(int percent)
+{
+    if (!native.disp || native.lost || !native.driver->brightness) return -1;
+    return native.driver->brightness(percent);
+}
+
 bool display_native_is_lost(void) { return native.lost; }
 
 void display_module_lost(const void *start, size_t size)

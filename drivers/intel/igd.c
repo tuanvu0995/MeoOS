@@ -515,6 +515,21 @@ void igd_cursor_move(struct igd *g, int x, int y)
     g->cursor_on = true;
 }
 
+/* ---- backlight ---- */
+
+int igd_brightness(struct igd *g, int percent)
+{
+    struct igd_backlight bl;
+    if (g->released || !g->gen->backlight_read || !g->gen->backlight_read(g, &bl)) return -1;
+    if (percent >= 0) {
+        if (percent < IGD_BRIGHTNESS_MIN) percent = IGD_BRIGHTNESS_MIN;
+        if (percent > 100) percent = 100;
+        bl.duty = (uint32_t)(((uint64_t)bl.period * (uint32_t)percent + 50) / 100);
+        g->gen->backlight_write(g, &bl, bl.duty);
+    }
+    return (int)(((uint64_t)bl.duty * 100 + bl.period / 2) / bl.period);
+}
+
 /* ---- giving the screen back ---- */
 
 bool igd_release(struct igd *g, bool final)

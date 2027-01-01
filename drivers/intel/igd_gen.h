@@ -57,6 +57,11 @@ struct igd_gen {
     bool (*cursor_setup)(struct igd *g);
     void (*cursor_release)(struct igd *g);
 
+    /* The panel's backlight, NULL: none this driver may change. read() fills *bl from the registers; false when the
+     * PWM is off or has no period. write() sets the duty the panel sees (0..bl->period), nothing else. */
+    bool (*backlight_read)(struct igd *g, struct igd_backlight *bl);
+    void (*backlight_write)(struct igd *g, const struct igd_backlight *bl, uint32_t duty);
+
     /* Interrupts: irq_outer is the master control above the display control at IGD_DISPLAY_INT_CTL (enable bit 31,
      * pipe p at bit 16 + p on both), 0 where the display control is the master itself (Gen8, which then also
      * carries the GT bits). The GT is switched off through gt_off (written 0) and gt_mask (written all ones), and

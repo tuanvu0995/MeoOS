@@ -399,6 +399,13 @@ const struct display *intel_igd_open(void)
     kprintf("[igd] %04x pipe %c: %dx%d at %u.%03u Hz%s, %s, %s, vsync by %s\n", d->device, 'A' + gpu.pipe, gpu.width,
             gpu.height, disp.mode.refresh_mhz / 1000, disp.mode.refresh_mhz % 1000, gpu.scaled ? " (scaled by the firmware)" : "", gpu.flip ? "page flips" : "one buffer",
             gpu.has_cursor ? "hardware cursor" : "software cursor", have_irq ? "interrupt" : "polling");
+    struct igd_backlight bl;
+    if (gpu.gen->backlight_read && gpu.gen->backlight_read(&gpu, &bl))
+        kprintf("[igd] backlight: duty from the %s PWM (%05x), period %u, duty %u%s: %d%%\n", bl.cpu ? "CPU" : "PCH",
+                (unsigned)bl.duty_reg, (unsigned)bl.period, (unsigned)bl.duty, bl.inverted ? " (active low)" : "",
+                igd_brightness(&gpu, -1));
+    else if (gpu.gen->backlight_read)
+        kprintf("[igd] backlight: the PWM is off or has no period: no brightness control\n");
     return &disp;
 }
 
@@ -415,4 +422,14 @@ static bool flips(bool set, bool on, uint32_t *frames, uint32_t *lost)
     return !err && (!set || is == on);
 }
 
-const struct display_native intel_igd_display = { .open = intel_igd_open, .restore = restore, .flips = flips };
+static int brightness(int percent)
+{
+    struct igd *g = igd_c3os_lock();
+    if (!g) return -1;
+    int now = igd_brightness(g, percent);
+    igd_c3os_unlock();
+    return now;
+}
+
+const struct display_native intel_igd_display = { .open = intel_igd_open, .restore = restore, .flips = flips,
+                                                   .brightness = brightness };

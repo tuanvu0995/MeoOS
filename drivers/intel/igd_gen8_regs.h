@@ -153,11 +153,17 @@ static inline bool igd8_match(uint16_t vendor, uint16_t device)
                               { IGD8_VCS_BASE, 0, 0, true }, { IGD8_VCS2_BASE, 0, 0, true }, \
                               { IGD8_VECS_BASE, 0, 0, true } } }
 
-/* The eDP backlight's PWM in the PCH, read by the register dump only (docs/mbp2015-plan.md, stage G2b) */
-#define IGD8_BLC_PWM_PCH_CTL1   0xC8250         /* enable bit 31 */
+/* The eDP backlight's PWM in the PCH [i915 intel_backlight.c, lpt_*]. The PCH takes the duty from the CPU's
+ * register while the CPU PWM is on and the override bit off, else from its own (docs/mbp2015-plan.md, stage G2b). */
+#define IGD8_BLC_PWM_PCH_CTL1   0xC8250
+#define   IGD8_BLM_PCH_ENABLE   (1u << 31)
+#define   IGD8_BLM_PCH_OVERRIDE (1u << 30)
+#define   IGD8_BLM_PCH_POLARITY (1u << 29)      /* active low: the panel sees period - duty */
 #define IGD8_BLC_PWM_PCH_CTL2   0xC8254         /* period 31:16, duty 15:0 */
 #define IGD8_BLC_PWM_CPU_CTL2   0x48250
-#define IGD8_BLC_PWM_CPU_CTL    0x48254
+#define   IGD8_BLM_CPU_ENABLE   (1u << 31)
+#define IGD8_BLC_PWM_CPU_CTL    0x48254         /* duty 15:0 */
+#define IGD8_BLC_DUTY_MASK      0xFFFFu
 
 /* Fuses and stepping, read by the register dump only. Behind forcewake: without it they may read 0. */
 #define IGD8_FUSE2              0x9120          /* slices enabled 27:25, subslices disabled 23:21 */

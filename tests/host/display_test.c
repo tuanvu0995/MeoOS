@@ -48,7 +48,8 @@ static bool nat_flips(bool set, bool on, uint32_t *frames, uint32_t *lost)
     if (frames) *frames = 5;
     return true;
 }
-static const struct display_native native_driver = { nat_open, nat_restore, nat_flips };
+static int nat_brightness(int percent) { return percent < 0 ? 40 : percent; }
+static const struct display_native native_driver = { nat_open, nat_restore, nat_flips, nat_brightness };
 static void woken(void) { wakes++; }
 
 static void native_test(void)
@@ -63,12 +64,14 @@ static void native_test(void)
     nat.draw_end = nat_draw_end;
     CHECK(display_native_register(&native_driver) && !display_native_register(&native_driver));
     CHECK(!display_native_flips(false, false, &frames, NULL));          /* it does not have the screen yet */
+    CHECK(display_brightness(-1) == -1);
     const struct display *d = display_open_native(NULL);
     CHECK(d && !d->cursor_set && !d->try_present && d->mark() == 7);
     if (!d) return;
     d->present(src, 4, NULL, 0);
     CHECK(presents == 1 && d->draw_begin(&age, woken) == dst);
     CHECK(display_native_flips(true, true, &frames, NULL) && frames == 5 && d->caps == DISPLAY_CAP_VSYNC);
+    CHECK(display_brightness(-1) == 40 && display_brightness(70) == 70);
     CHECK(d->presented(1, &when, woken) && when == 1234 && !d->presented(2, &when, woken));
     CHECK(!d->mode.front);
     display_restore_firmware(false);
@@ -85,7 +88,7 @@ static void native_test(void)
     d->draw_end();
     display_restore_firmware(true);
     CHECK(presents == 1 && restores == 1 && !d->draw_begin(&age, woken) && d->mark() == 0);
-    CHECK(!display_native_flips(false, false, NULL, NULL) && !display_open_native(NULL));
+    CHECK(!display_native_flips(false, false, NULL, NULL) && !display_open_native(NULL) && display_brightness(-1) == -1);
 }
 
 int main(void)
