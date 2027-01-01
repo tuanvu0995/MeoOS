@@ -53,6 +53,10 @@ void acpi_reset(void);
 uint8_t acpi_century_register(void);        /* for cmos_rtc.c; 0: none */
 void acpi_battery_init(const uint8_t *dsdt, uint32_t len);    /* acpi_battery.c */
 void acpi_battery_start(void);              /* once tasks run: the polling task */
+struct battery;                             /* acpi_ec.h */
+/* The SMC's word on a Mac's battery, AC (1, 0, -1) and lid (1 open, 0 closed, -1); from then on the SMBus is left
+ * alone. */
+void acpi_battery_from_smc(const struct battery *b, int ac, int lid);
 void sensors_init(const uint8_t *dsdt, uint32_t len);         /* sensors.c */
 void sensors_start(void);                   /* once tasks run: the polling task */
 void bootcon_last_words(void);

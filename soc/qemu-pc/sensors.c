@@ -1,6 +1,7 @@
-/* Temperatures and fans of a MacBook, from its SMC (drivers/apple/smc.h; docs/pc-boot.md, "Temperatures and
+/* Temperatures, fans and the battery of a MacBook, from its SMC (drivers/apple/smc.h; docs/pc-boot.md, "Temperatures and
  * fans"). The SMC is looked for only where the DSDT names it ("APP0001"), so no other machine's ports are touched.
- * A task reads the sensors that answered at start, every POLL_MS; /proc/sensors shows the last values. Nothing is
+ * A task reads the sensors that answered at start, every POLL_MS; /proc/sensors shows the last values; the
+ * battery, AC and lid go to acpi_battery.c. Nothing is
  * set: the machine keeps controlling its fans. */
 #include "kernel.h"
 #include "soc.h"
@@ -56,21 +57,16 @@ static void probe(struct readings *r)
     }
 }
 
-/* What the SMC itself says about the battery, the charger and the lid, logged once as it comes: on a MacBook whose
- * SMBus does not answer these may serve instead (docs/pc-boot.md, "Temperatures and fans"). Names and lengths are
- * the ones SMC tools list; nothing reads the values yet. */
-static void log_battery_keys(void)
+/* A MacBook's battery, AC and lid come from the SMC: its SMBus behind the EC does not answer on every machine */
+static void read_battery(void)
 {
-    static const struct { const char *key; uint8_t n; } keys[] = {
-        { "BNum", 1 }, { "BSIn", 1 }, { "BRSC", 2 }, { "B0AV", 2 }, { "B0AC", 2 }, { "B0RM", 2 }, { "B0FC", 2 },
-        { "B0DC", 2 }, { "B0CT", 2 }, { "B0TE", 2 }, { "B0TF", 2 }, { "AC-W", 1 }, { "MSLD", 1 },
-    };
-    for (unsigned i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
-        uint8_t v[2] = { 0 };
-        if (!smc_read(&smc, keys[i].key, v, keys[i].n)) kprintf("[smc] key %s: none\n", keys[i].key);
-        else if (keys[i].n == 1) kprintf("[smc] key %s: %02x\n", keys[i].key, v[0]);
-        else kprintf("[smc] key %s: %02x %02x\n", keys[i].key, v[0], v[1]);
-    }
+    struct smc_battery s;
+    if (!smc_battery_read(&smc, &s)) return;    /* the last values stay */
+    struct battery b = { .present = true, .percent = s.percent, .state = s.state, .minutes = s.minutes, .mv = s.mv,
+                         .ma = s.ma, .now = s.now, .full = s.full, .cycles = s.cycles };
+    int c;
+    if (smc_temperature(&smc, "TB0T", &c)) b.celsius = (int8_t)c;
+    acpi_battery_from_smc(&b, s.ac, smc_lid(&smc));
 }
 
 static void publish(const struct readings *r)
@@ -89,14 +85,16 @@ static void poll_task(void *arg)
     for (unsigned i = 0; i < r.temps; i++)
         kprintf("[smc] %s (%s): %d C\n", candidates[r.temp[i].candidate].place, candidates[r.temp[i].candidate].key,
                 r.temp[i].celsius);
-    log_battery_keys();
-    if (!r.temps && !r.fans) return;
+    bool battery = smc_has_battery(&smc);
+    if (battery) read_battery();
+    if (!r.temps && !r.fans && !battery) return;
     for (;;) {
         task_sleep(POLL_MS);
         /* a read that fails keeps the last value */
         for (unsigned i = 0; i < r.temps; i++) smc_temperature(&smc, candidates[r.temp[i].candidate].key, &r.temp[i].celsius);
         for (unsigned i = 0; i < r.fans; i++) smc_fan_rpm(&smc, i, "Ac", &r.fan[i].rpm);
         publish(&r);
+        if (battery) read_battery();
     }
 }
 

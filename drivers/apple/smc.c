@@ -1,5 +1,8 @@
 /* Reading the Apple SMC (smc.h). The port protocol, the key names and the value formats follow FreeBSD's
- * sys/dev/asmc/asmc.c, used under its licence:
+ * sys/dev/asmc/asmc.c, used under its licence below. The names and meanings of the battery's and the lid's keys are
+ * those documented by acidanthera's VirtualSMC (BSD-3-Clause), restated here; none of its code is used.
+ *
+ * FreeBSD's licence:
  *
  * Copyright (c) 2007, 2008 Rui Paulo <rpaulo@FreeBSD.org>
  * All rights reserved.
@@ -86,4 +89,65 @@ bool smc_fan_rpm(const struct smc_io *smc, unsigned fan, const char *what, unsig
     if (!smc_read(smc, key, v, 2)) return false;
     *rpm = (unsigned)v[0] << 6 | v[1] >> 2;
     return true;
+}
+
+/* ---- the battery and the lid ---- */
+
+#define BSIN_CHARGING 0x01
+#define BSIN_AC       0x02
+#define NO_TIME       0xffff
+
+/* A two-byte number, the high byte first */
+static bool read_word(const struct smc_io *smc, const char *key, uint16_t *v)
+{
+    uint8_t b[2];
+    if (!smc_read(smc, key, b, 2)) return false;
+    *v = (uint16_t)(b[0] << 8 | b[1]);
+    return true;
+}
+
+bool smc_has_battery(const struct smc_io *smc)
+{
+    uint8_t n;
+    return smc_read(smc, "BNum", &n, 1) && n;
+}
+
+bool smc_battery_read(const struct smc_io *smc, struct smc_battery *out)
+{
+    uint16_t mv, ma, now, full;
+    if (!smc_has_battery(smc) || !read_word(smc, "B0AV", &mv) || !read_word(smc, "B0AC", &ma) ||
+        !read_word(smc, "B0RM", &now) || !read_word(smc, "B0FC", &full))
+        return false;
+    struct smc_battery b = { .mv = mv, .ma = (int16_t)ma, .now = now, .full = full };
+
+    uint8_t info = 0, level[2];
+    bool known = smc_read(smc, "BSIn", &info, 1);
+    b.ac = known ? !!(info & BSIN_AC) : b.ma > 0 ? 1 : b.ma < 0 ? 0 : -1;
+    /* BRSC is the percentage the machine itself shows, in its second byte */
+    uint32_t percent = smc_read(smc, "BRSC", level, 2) ? level[1] : full ? (uint32_t)now * 100 / full : 0;
+    b.percent = (uint8_t)(percent > 100 ? 100 : percent);
+    if (b.ma < 0) b.state = BAT_DISCHARGING;
+    else if (b.ma > 0 || (info & BSIN_CHARGING)) b.state = BAT_CHARGING;
+    else if (!b.ac) b.state = BAT_DISCHARGING;
+    else b.state = b.percent >= 100 ? BAT_FULL : BAT_IDLE;
+
+    if (!read_word(smc, "B0CT", &b.cycles)) b.cycles = 0;
+    uint16_t t;
+    if (b.state == BAT_DISCHARGING) {
+        if (read_word(smc, "B0TE", &t) && t != NO_TIME) b.minutes = t;
+        else if (b.ma < 0) {                    /* not every Mac has B0TE: from the charge and the drain */
+            uint32_t m = (uint32_t)now * 60 / (uint32_t)-b.ma;
+            b.minutes = (uint16_t)(m < NO_TIME ? m : 0);
+        }
+    } else if (b.state == BAT_CHARGING && read_word(smc, "B0TF", &t) && t != NO_TIME) {
+        b.minutes = t;
+    }
+    *out = b;
+    return true;
+}
+
+int smc_lid(const struct smc_io *smc)
+{
+    uint8_t closed;
+    return smc_read(smc, "MSLD", &closed, 1) ? !closed : -1;
 }

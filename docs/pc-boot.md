@@ -339,7 +339,21 @@ Apple's MacBooks use the Smart Battery System. As in Linux `drivers/acpi/sbs.c` 
 the battery is asked directly at SMBus address `0x0B`, not through a battery manager, and the charger at `0x09`
 tells whether AC is present (`ChargerStatus`, bit 15). A MacBook's charger does not always say so: when the battery
 is not discharging, the machine counts as on external power (`sbs_ac_decide()`), and the log names the charger's word; a transfer waits 5 µs first, as `sbshc.c` does on MacBooks.
-`soc/qemu-pc/acpi_ec.c` does the EC and SMBus transfers, `soc/qemu-pc/acpi_battery.c` the rest:
+`soc/qemu-pc/acpi_ec.c` does the EC and SMBus transfers, `soc/qemu-pc/acpi_battery.c` the rest.
+
+A Mac's SMC ([below](#temperatures-and-fans)) holds the battery too, and a MacBookPro12,1 did not answer over SMBus
+after a cold boot. So where the SMC says there is a battery, it gives battery, AC and lid every 5 s, and the SMBus
+is not asked again. It has no design capacity, so the health of the battery is shown as not known:
+
+| Key | What |
+|---|---|
+| `BNum`, `BSIn` | number of batteries; bit 0 charging, bit 1 on external power |
+| `BRSC`, `B0RM`, `B0FC` | percentage; charge now and when full, mAh |
+| `B0AV`, `B0AC` | mV; mA, negative out of the battery |
+| `B0CT`, `B0TE`, `B0TF` | cycles; minutes to empty (not on every Mac) and to full |
+| `MSLD` | 1: the lid is closed (used where the DSDT gives no lid field) |
+
+Two-byte values have the high byte first. The SMBus path, for other laptops:
 
 | What | How often | EC commands |
 |---|---|---|
@@ -398,10 +412,8 @@ fan1_min_rpm=1299
 fan1_max_rpm=6156
 ```
 
-The log lists each sensor with its key. It also lists once, as raw bytes, the keys under which the SMC itself keeps
-the battery, the charger and the lid (`[smc] key B0AV: ..`): nothing reads them yet, and they show whether they can
-serve where the SMBus does not answer. `tests/host/smc_test.c` checks the reading against a fake SMC. On a
-MacBookPro12,1 the temperatures and the fan are read; its battery has not answered over SMBus after a cold boot.
+The log lists each sensor with its key. `tests/host/smc_test.c` checks the reading, the battery's included, against
+a fake SMC. On a MacBookPro12,1 the temperatures, the fan and the raw battery keys have been read.
 
 ## Updating over the network (kept open in the layout)
 

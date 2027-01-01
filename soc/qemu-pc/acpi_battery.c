@@ -3,7 +3,8 @@
  * every BATTERY_MS (at once after an event) the battery and the charger. No interrupt (SCI) is used, nothing is
  * switched: on a closed lid the log gets a line and the desktop a notification, the machine goes on running.
  * What the EC is sent: read (0x80) and query (0x84); written (0x81) are only the SMBus controller's request
- * registers, to ask the battery and the charger for a word. */
+ * registers, to ask the battery and the charger for a word.
+ * On a Mac the SMC gives the battery, AC and lid instead (sensors.c, acpi_battery_from_smc()). */
 #include "kernel.h"
 #include "bootinfo.h"
 #include "notify.h"
@@ -20,6 +21,7 @@
 static struct acpi_ec_info info;
 static struct ec_io ec;
 static bool polling;
+static bool from_smc;           /* the SMC holds the battery: the SMBus is not asked */
 static unsigned misses;         /* rounds in a row in which the battery did not answer */
 
 /* What /proc/power shows. Written by the task with interrupts off, which also keeps other cores out. */
@@ -72,15 +74,18 @@ static void set(int *field, int v)
     arch_irq_restore(s);
 }
 
-static void read_lid(void)
+static void set_lid(int v)
 {
-    if (!info.lid_field.name[0]) return;
-    int v = ec_field_read(&ec, &info.lid_field);
     if (v < 0 || v == now.lid) return;
     bool first = now.lid < 0;
     set(&now.lid, v);
     kprintf("[lid] %s\n", v ? "open" : "closed");
     if (!v && !first) notify_system("Lid closed", "The computer keeps running");
+}
+
+static void read_lid(void)
+{
+    if (info.lid_field.name[0]) set_lid(ec_field_read(&ec, &info.lid_field));
 }
 
 static void set_ac(int ac)
@@ -102,7 +107,7 @@ static void read_ac(const struct battery *b)
         told = true;
     }
     if (ac < 0 && info.ac_field.name[0]) ac = ec_field_read(&ec, &info.ac_field);
-    set_ac(ac);
+    if (!from_smc) set_ac(ac);
 }
 
 /* Why the battery did not answer, with the controller's registers as they are now */
@@ -116,8 +121,29 @@ static void log_fault(const struct smb_fault *f)
             read ? "" : ", the EC cannot be read");
 }
 
+/* The battery the screen and /proc/power show from now on */
+static bool publish(const struct battery *b)
+{
+    bool moved = b->present != now.bat.present || b->state != now.bat.state || b->percent != now.bat.percent;
+    irq_state_t s = arch_irq_save();
+    now.bat = *b;
+    if (moved) now.changes++;
+    arch_irq_restore(s);
+    return moved;
+}
+
+void acpi_battery_from_smc(const struct battery *b, int ac, int lid)
+{
+    from_smc = true;
+    misses = 0;
+    if (publish(b)) log_battery("SMC", b);
+    set_ac(ac);
+    if (!info.lid_field.name[0]) set_lid(lid);
+}
+
 static void read_power(bool all)
 {
+    if (from_smc) return;
     if (!info.sbs) {
         read_ac(NULL);
         return;
@@ -127,6 +153,7 @@ static void read_power(bool all)
     bool ok = sbs_battery_read(&ec, info.smb_base, &b, all);
     struct smb_fault f = smb_last_fault();     /* the battery's, before the charger is asked */
     read_ac(ok ? &b : NULL);
+    if (from_smc) return;                       /* it answered while the SMBus was being asked */
     if (!ok) {
         static struct smb_fault said;
         if (!now.bat.present) {         /* never there, or given up: said once, and again when the reason changes */
@@ -140,11 +167,7 @@ static void read_power(bool all)
         if (++misses < MISSES_MAX) return;
     }
     misses = 0;
-    bool moved = b.present != now.bat.present || b.state != now.bat.state || b.percent != now.bat.percent;
-    irq_state_t s = arch_irq_save();
-    now.bat = b;
-    if (moved) now.changes++;
-    arch_irq_restore(s);
+    bool moved = publish(&b);
     if (ok && (moved || all)) log_battery("SBS", &b);
     static bool named;
     if (ok && !named) {                 /* once, whenever it first answers */
