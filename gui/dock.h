@@ -39,7 +39,7 @@ struct dock_plan {
 int dock_trash_size(int items, bool small);
 /* The icon of an app that is starting, t_us into its push, like a button's: pressed down, up past its size and
  * back, then a short rest; again every DOCK_PUSH_US */
-#define DOCK_PUSH_US    600000u
+#define DOCK_PUSH_US    400000u
 int dock_push_size(uint32_t t_us, bool small);
 
 /* The thickness of the dock: how much of the screen it takes from its edge */

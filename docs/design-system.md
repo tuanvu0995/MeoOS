@@ -350,7 +350,7 @@ the first and after the last; the groups are 9 px apart.
 | one window | a `TEXT_PINK` line 2 thick on the edge side: 12 long (small: 8) |
 | several | two lines of 7 (small: 5); on `PINK` they are `ON_ACCENT` |
 | dragged | the icon at 55 % under the pointer and a 2 px `TEXT_PINK` line where it lands |
-| app starting | the icon is pushed like a button: 32, 26, 38, 32 px (small: 16, 22, 16), 0.6 s, ease out |
+| app starting | the icon is pushed like a button: 32, 26, 38, 32 px (small: 16, 22, 16), 0.4 s, ease out |
 | Trash with items | 2 px larger for one item, up to the cell's size at 50 |
 | "+N" | a box (`BAR_BG`, `LINE` border) behind the text, which would not read on every wallpaper |
 

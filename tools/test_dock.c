@@ -27,10 +27,10 @@ int main(void)
     for (int i = 1; i <= TRASH_FULL; i++) CHECK(dock_trash_size(i, false) >= dock_trash_size(i - 1, false));
 
     /* the push of an app that starts: down, up past its size, back, rest */
-    CHECK(dock_push_size(0, false) == 32 && dock_push_size(120000, false) == 26);
-    CHECK(dock_push_size(300000, false) == 38 && dock_push_size(420000, false) == 32);
-    CHECK(dock_push_size(500000, false) == 32 && dock_push_size(DOCK_PUSH_US + 120000, false) == 26);
-    CHECK(dock_push_size(120000, true) == 16 && dock_push_size(300000, true) == 22);
+    CHECK(dock_push_size(0, false) == 32 && dock_push_size(80000, false) == 26);
+    CHECK(dock_push_size(200000, false) == 38 && dock_push_size(280000, false) == 32);
+    CHECK(dock_push_size(340000, false) == 32 && dock_push_size(DOCK_PUSH_US + 80000, false) == 26);
+    CHECK(dock_push_size(80000, true) == 16 && dock_push_size(200000, true) == 22);
 
     /* left and right: against the edge, centred below the bar; no app: only the Trash */
     dock_layout(&p, 2, 2, DOCK_LEFT, true, 800, 600, 24);

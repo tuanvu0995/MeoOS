@@ -24,9 +24,9 @@ int dock_push_size(uint32_t t_us, bool small)
     int low = icon - 6, high = cell - 2;
     if (low < DOCK_SMALL_ICON) low = DOCK_SMALL_ICON;  /* no icon is drawn smaller than that */
     uint32_t t = t_us % DOCK_PUSH_US;
-    if (t < 120000) return eased(icon, low, t, 120000);                 /* pressed down */
-    if (t < 300000) return eased(low, high, t - 120000, 180000);        /* pops up, past its size */
-    if (t < 420000) return eased(high, icon, t - 300000, 120000);       /* and settles */
+    if (t < 80000) return eased(icon, low, t, 80000);                   /* pressed down */
+    if (t < 200000) return eased(low, high, t - 80000, 120000);         /* pops up, past its size */
+    if (t < 280000) return eased(high, icon, t - 200000, 80000);        /* and settles */
     return icon;
 }
 
