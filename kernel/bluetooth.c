@@ -316,18 +316,14 @@ static void load_firmware(struct hci_transport *t)
     struct bt_bcm *bcm = t->vendor_data;
     if (!bcm) return;
     char path[64];
-    struct vstat st;
+    size_t got;
     ksnprintf(path, sizeof(path), "/data/firmware/bluetooth/%04x-%04x.hcd", t->vendor, t->product);
-    if (vfs_stat(path, &st) || !st.size || st.size > FW_MAX) {
+    int r = vfs_load(path, FW_MAX, heap_caller(), &firmware, &got);
+    if (r == VE_NOENT || r == VE_INVAL) {
         kprintf("[bt] no %s: the adapter runs what is in its ROM\n", path);
         return;
     }
-    firmware = kmalloc((size_t)st.size);
-    int fd = firmware ? vfs_open(path, VO_READ) : -1;
-    size_t got = 0;
-    for (int n; fd >= 0 && got < st.size && (n = vfs_read(fd, firmware + got, (uint32_t)(st.size - got))) > 0; ) got += (size_t)n;
-    if (fd >= 0) vfs_close(fd);
-    if (got != st.size) return;
+    if (r) return;
     bcm->fw = firmware;
     bcm->len = got;
     kprintf("[bt] loading %s\n", path);

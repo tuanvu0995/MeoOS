@@ -40,21 +40,22 @@
     X(kmalloc_owner) X(kfree) X(crypto_wipe) X(kprintf) X(ksnprintf) X(memcpy) X(memset) X(strcmp) X(strlcpy) X(millis) X(sched_ticks) X(task_sleep) \
     X(platform_delay_us) X(platform_time_us) \
     X(kernel_lock_task) X(kernel_unlock) /* arch_irq_save(), arch_irq_restore() */ \
-    X(task_create) X(task_mark_essential) X(sem_init) X(sem_post) X(sem_wait_timeout) \
+    X(task_create) X(task_mark_essential) X(sem_init) X(sem_post) X(sem_wait_timeout) X(rmutex_lock) X(rmutex_unlock) \
+    X(memcmp) X(random_bytes) \
     X(virtio_begin) X(virtio_cfg_r8) X(virtio_cfg_r16) X(virtio_cfg_r32) X(virtio_cfg_w8) X(virtio_find) X(virtio_irq_ack) X(virtio_irq_request) X(virtio_queue) \
     X(virtio_ready) X(virtq_add) X(virtq_kick) X(virtq_take) \
     X(dma_alloc) X(dma_free) X(iommu_translation) X(pci_cfg_r16) X(pci_cfg_w16) X(pci_count) X(pci_enable_memory) \
     X(pci_find) X(pci_find_cap) X(pci_get) X(pci_irq_request) X(pci_map_bar) X(pci_msi_request) X(pci_set_master) \
-    X(pci_set_stop) \
+    X(pci_set_stop) X(pci_cfg_r32) X(pci_cfg_w32) \
     X(setting_get_int) X(setting_set_int) X(settings_flush) \
-    X(vfs_close) X(vfs_fsync) X(vfs_open) X(vfs_remove) X(vfs_stat) X(vfs_sync) X(vfs_write) \
+    X(vfs_close) X(vfs_fsync) X(vfs_load) X(vfs_open) X(vfs_remove) X(vfs_stat) X(vfs_sync) X(vfs_write) \
     X(netdev_register) X(netdev_unregister) X(netdev_rx) X(netdev_set_link) X(netdev_ipv4) \
     X(input_add) X(input_event) X(input_moved) X(input_interrupt) \
     X(hidinput_keyboard) X(hidinput_keyboards_change) X(hidinput_mouse) \
     X(usb_buf_alloc) X(usb_buf_release) X(usb_bulk) X(usb_class_add) X(usb_clear_halt) X(usb_control) \
     X(usb_intr_start) X(usb_lock) X(usb_set_interface) X(usb_unlock) \
     X(bluetooth_add) X(bluetooth_remove) X(bluetooth_rx) \
-    X(memmove) X(wifi_service_add) X(wifi_service_remove) X(wifi_service_rx)
+    X(memmove) X(wifi_service_add) X(wifi_service_remove) X(wifi_service_rx) X(wifi_service_report)
 /* For the sound drivers: the kernel has these only in a build with sound (AUDIO=1) */
 #define SOUND_EXPORTS(X) \
     X(igd_audio_connected) X(igd_audio_info) X(igd_audio_enable) X(igd_audio_disable) X(igd_audio_halt) \
@@ -70,8 +71,8 @@
     X(display_native_register) X(display_native_is_lost) X(display_copy_rects) X(screen_alloc) \
     X(platform_boot_fb) X(mm_flush_dcache) \
     X(commands_register) X(printf) X(atoi) X(task_kill_pending) \
-    X(pci_at) X(pci_cfg_r32) X(pci_map_firmware_bar) X(platform_ram_top) X(page_stats) \
-    X(rmutex_lock) X(rmutex_trylock) X(rmutex_unlock) X(sem_take) X(memcmp)
+    X(pci_at) X(pci_map_firmware_bar) X(platform_ram_top) X(page_stats) \
+    X(rmutex_trylock) X(sem_take)
 #define GPU_GUARD_EXPORTS(X) \
     X(igd_guard_step) X(igd_guard_arm) X(igd_guard_disarm) X(igd_guard_flush) X(igd_guard_gpu_unsafe) \
     X(igd_guard_last_resort) X(igd_guard_notify) X(igd_guard_quiesce) X(igd_guard_release) X(igd_guard_restart) \

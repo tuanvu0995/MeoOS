@@ -150,6 +150,7 @@ A running module has all rights of the kernel. The signature says who made it, n
 | `usb_bt` (USB Bluetooth adapter) | `DRIVER_USB` | module | `usb_init()`; it adds itself with `usb_class_add()` ([usb.md](usb.md)) |
 | `usb_mt7601u` (USB Wi-Fi adapter) | `DRIVER_USB` | module | the same; it matches `DEVICE_USB_PRODUCT(0x148f, 0x7601)` and hands the adapter to the Wi-Fi service ([wifi.md](wifi.md)) |
 | `usb_cdc_ecm` (USB Ethernet adapter) | `DRIVER_USB` | module | the same; it matches `DEVICE_USB_CLASS(0x02, 0x06, 0x00)` and registers an `en` interface ([usb.md](usb.md#usb-ethernet-cdc-ecm)) |
+| `bwfm` (Broadcom BCM43602 PCIe Wi-Fi, `drivers/wifi/`) | `DRIVER_NET` | module | started by `platform_net_start()`; it matches `DEVICE_PCI(0x14e4, 0x43ba)`, so only a machine with that chip loads it, and hands the adapter to the Wi-Fi service ([wifi.md](wifi.md)) |
 | `vsnd`, `hda` (sound, `AUDIO=1`) | `DRIVER_SOUND` | module | `audio_init()` |
 | `intel_gpu` (all of `drivers/intel/` with `IGD=1`, `IGD_RENDER=1` or `IGD_AUDIO=1`, except the guard) | `DRIVER_GPU` | module; linked in with `IGD_DUMP=1` | the init task, before `audio_init()`; without a GPU driver virtio-gpu starts ([gpu-driver-module.md](gpu-driver-module.md)) |
 

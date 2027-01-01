@@ -32,6 +32,10 @@ CDC_ECM := $(ROOT)/drivers/usb/usb_cdc_ecm_desc.c $(ROOT)/drivers/usb/usb_cdc_ec
 $(OUT)/cdc_ecm_test: cdc_ecm_test.c test.h $(CDC_ECM)
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/drivers/usb cdc_ecm_test.c $(ROOT)/drivers/usb/usb_cdc_ecm_desc.c -o $@
+BWFM := $(ROOT)/drivers/wifi/bwfm_chip.c $(ROOT)/drivers/wifi/bwfm_msg.c $(ROOT)/drivers/wifi/bwfm.h
+$(OUT)/bwfm_test: bwfm_test.c test.h $(BWFM) $(ROOT)/include/wifi_drv.h
+	@mkdir -p $(OUT)
+	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/drivers/wifi bwfm_test.c $(ROOT)/drivers/wifi/bwfm_chip.c $(ROOT)/drivers/wifi/bwfm_msg.c -o $@
 
 WIFI_SRCS := $(wildcard $(ROOT)/lib/wifi/*.c) $(ROOT)/lib/aes.c
 $(OUT)/wifi_test: wifi_test.c test.h $(WIFI_SRCS) $(wildcard $(ROOT)/lib/wifi/*.h) $(ROOT)/include/wifi.h $(ROOT)/include/wifi_drv.h
@@ -434,7 +438,7 @@ $(OUT)/diskmount_test: diskmount_test.c test.h $(wildcard diskstub/*.h) $(ROOT)/
 	cp $(ROOT)/include/vfs.h $(OUT)/mountinc/vfs.h
 	$(HOSTCC) -Idiskstub -I$(OUT)/mountinc -Ishim/arch -I. $(HOSTCFLAGS) -DCONFIG_SENFS diskmount_test.c -o $@
 
-TESTS := dmar_test volname_test diskscan_test diskguard_test gpt_test rootdisk_test render_test ramrange_test bootpath_test gopmode_test cmos_time_test page_test splash_test display_test igd_test glue_test glue_test_full glue_test_nohook dump_test notify_test restrict_test devmark_test fullscreen_test rowspan_test pointer_accel_test helper_test privacy_test fsd_create_test fsync_dir_test usb_stall_test senfs_times_test utimens_test realpath_test sshd_keys_test firewall_test hwp_test usb_retry_test usb_ring_test hdmi_audio_test execlists_test render_guard_test render_guard_test_restart espfs_test installwrite_test installkeep_test diskreport_test diskseen_test diskmount_test bt_crypto_test bt_test usb_bt_test wifi_test mt7601u_test cdc_ecm_test frameshown_test screencopy_test turns_test compose_gate_test compose_gate_root_test test_handoff fifo_test gpu_desktop_test kmod_test driver_match_test driver_missing_test fsd_wb_test writeback_test pstate_test cstate_test cpupolicy_test igd8_test igd_gen_test dump8_test
+TESTS := dmar_test volname_test diskscan_test diskguard_test gpt_test rootdisk_test render_test ramrange_test bootpath_test gopmode_test cmos_time_test page_test splash_test display_test igd_test glue_test glue_test_full glue_test_nohook dump_test notify_test restrict_test devmark_test fullscreen_test rowspan_test pointer_accel_test helper_test privacy_test fsd_create_test fsync_dir_test usb_stall_test senfs_times_test utimens_test realpath_test sshd_keys_test firewall_test hwp_test usb_retry_test usb_ring_test hdmi_audio_test execlists_test render_guard_test render_guard_test_restart espfs_test installwrite_test installkeep_test diskreport_test diskseen_test diskmount_test bt_crypto_test bt_test usb_bt_test wifi_test mt7601u_test cdc_ecm_test frameshown_test screencopy_test turns_test compose_gate_test compose_gate_root_test test_handoff fifo_test gpu_desktop_test kmod_test driver_match_test driver_missing_test fsd_wb_test writeback_test pstate_test cstate_test cpupolicy_test igd8_test igd_gen_test dump8_test bwfm_test
 run: $(TESTS:%=$(OUT)/%) check-dump
 	for t in $(TESTS); do $(OUT)/$$t || exit 1; done
 

@@ -796,6 +796,23 @@ int vfs_stat(const char *path, struct vstat *st)
     return vfs_stat_ino(path, st, &ino);
 }
 
+int vfs_load(const char *path, size_t max, int owner, uint8_t **out, size_t *len)
+{
+    struct vstat st;
+    if (vfs_stat(path, &st) || st.type != VT_FILE) return VE_NOENT;
+    if (!st.size || st.size > max) return VE_INVAL;
+    uint8_t *buf = kmalloc_owner((size_t)st.size, owner);
+    if (!buf) return VE_NOMEM;
+    int fd = vfs_open(path, VO_READ);
+    size_t got = 0;
+    for (int n; fd >= 0 && got < st.size && (n = vfs_read(fd, buf + got, (uint32_t)(st.size - got))) > 0; ) got += (size_t)n;
+    if (fd >= 0) vfs_close(fd);
+    if (got != st.size) { kfree(buf); return VE_IO; }
+    *out = buf;
+    *len = got;
+    return 0;
+}
+
 int vfs_stat_ino(const char *path, struct vstat *st, uint64_t *ino)
 {
     *ino = 0;

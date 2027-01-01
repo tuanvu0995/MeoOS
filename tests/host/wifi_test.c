@@ -383,6 +383,14 @@ static void connect_and_use(enum wifi_kind kind)
     pump();
     CHECK(sim.group_keys == 2 && sim.group_acks == 1 && sim.pair_keys == 1);
 
+    if (kind == WIFI_FULLMAC) {
+        SECTION("a full-MAC link needs no beacons");
+        wait_ms(20000);
+        out[12] = 0x08;
+        out[13] = 0x00;
+        CHECK(seen.count[WIFI_EV_DISCONNECTED] == 0 && wifi_send(h, out, sizeof out) == 0);
+    }
+
     SECTION("the access point ends it");
     uint8_t deauth[26] = { 0xC0 };
     memcpy(deauth + 4, sta_mac, 6);

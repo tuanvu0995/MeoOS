@@ -18,6 +18,18 @@ void wifi_service_remove(struct wifi_driver *d);
 /* A received frame for wifi_rx() (include/wifi.h), copied into a queue; dropped when that is full. Any task,
  * also a USB completion. */
 void wifi_service_rx(struct wifi_driver *d, const uint8_t *frame, size_t len, int8_t rssi);
+/* What a full-MAC adapter (WIFI_FULLMAC) tells about its scans and its link: the service's task makes the call
+ * of include/wifi.h for it, so that the driver never calls the core from inside one of its operations. Queued in
+ * order with the frames: false when the queue is full (the driver tells again later) or the adapter is not the
+ * service's. bss only for WIFI_REPORT_BSS; its elements (at most 1600 bytes) are copied. Any task. */
+enum wifi_report {
+    WIFI_REPORT_BSS = 1,        /* wifi_scan_result() */
+    WIFI_REPORT_SCAN_DONE,      /* wifi_scan_done() */
+    WIFI_REPORT_JOINED,         /* wifi_connected(true): the answer to connect() */
+    WIFI_REPORT_JOIN_FAILED,    /* wifi_connected(false) */
+    WIFI_REPORT_LINK_LOST,      /* wifi_link_lost() */
+};
+bool wifi_service_report(struct wifi_driver *d, enum wifi_report what, const struct wifi_bss *bss);
 
 /* For the bar (gui/wifi.c), which must not wait: what the service showed at the end of its last round, and
  * requests it carries out in the next one. */

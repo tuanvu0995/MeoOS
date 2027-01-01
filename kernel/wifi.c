@@ -34,7 +34,8 @@
 static struct rmutex qlock = RMUTEX_INIT;
 static struct wifi_driver *adapter;     /* NULL: none */
 static unsigned generation;             /* moves when the adapter comes or goes */
-static struct { uint16_t len; int8_t rssi; uint8_t data[RX_MAX]; } queue[QUEUE_LEN];
+/* a frame (what 0), or a report of a full-MAC adapter (enum wifi_report; a network's elements in data) */
+static struct { uint8_t what; uint16_t len; int8_t rssi; struct wifi_bss bss; uint8_t data[RX_MAX]; } queue[QUEUE_LEN];
 static unsigned qhead, qcount;
 static sem_t wake;
 static bool started;
@@ -222,7 +223,7 @@ static void event(void *arg, const struct wifi_event *e)
         struct saved *s = e->error == WIFI_ERR_PASSWORD ? find_saved(st.ssid, st.ssid_len) : NULL;
         if (s) s->refused = true;
         join.look_at = millis() + LOOK_MS;
-        kprintf("[wifi] could not join %.*s (%d)\n", st.ssid_len, st.ssid, e->error);
+        kprintf("[wifi] could not join: error %d\n", e->error);
         break;
     }
     }
@@ -342,19 +343,32 @@ static void wifi_task(void *arg)
             add = d && open_host(d);
         }
         while (host) {
+            bool got = false;
+            uint8_t what = 0;
             size_t len = 0;
             int8_t rssi = 0;
+            struct wifi_bss bss;
             rmutex_lock(&qlock);
             if (qcount && generation == opened) {
+                got = true;
+                what = queue[qhead].what;
                 len = queue[qhead].len;
                 rssi = queue[qhead].rssi;
+                bss = queue[qhead].bss;
                 memcpy(data, queue[qhead].data, len);
                 qhead = (qhead + 1) % QUEUE_LEN;
                 qcount--;
             }
             rmutex_unlock(&qlock);
-            if (!len) break;
-            wifi_rx(host, data, len, rssi);
+            if (!got) break;
+            switch (what) {
+            case 0: wifi_rx(host, data, len, rssi); break;
+            case WIFI_REPORT_BSS: bss.ies = data; bss.ies_len = len; wifi_scan_result(host, &bss); break;
+            case WIFI_REPORT_SCAN_DONE: wifi_scan_done(host); break;
+            case WIFI_REPORT_JOINED: wifi_connected(host, true); break;
+            case WIFI_REPORT_JOIN_FAILED: wifi_connected(host, false); break;
+            case WIFI_REPORT_LINK_LOST: wifi_link_lost(host); break;
+            }
         }
         if (host) {
             wifi_tick(host, millis());
@@ -410,17 +424,33 @@ void wifi_service_remove(struct wifi_driver *d)
     rmutex_unlock(&qlock);
 }
 
-void wifi_service_rx(struct wifi_driver *d, const uint8_t *frame, size_t len, int8_t rssi)
+static bool enqueue(struct wifi_driver *d, uint8_t what, const struct wifi_bss *bss, const uint8_t *data, size_t len,
+                    int8_t rssi)
 {
     rmutex_lock(&qlock);
-    if (d == adapter && qcount < QUEUE_LEN && len <= RX_MAX) {
+    bool ok = d == adapter && qcount < QUEUE_LEN && len <= RX_MAX;
+    if (ok) {
         unsigned i = (qhead + qcount++) % QUEUE_LEN;
+        queue[i].what = what;
         queue[i].len = (uint16_t)len;
         queue[i].rssi = rssi;
-        memcpy(queue[i].data, frame, len);
+        if (bss) queue[i].bss = *bss;
+        if (len) memcpy(queue[i].data, data, len);
         sem_post(&wake);
     }
     rmutex_unlock(&qlock);
+    return ok;
+}
+
+void wifi_service_rx(struct wifi_driver *d, const uint8_t *frame, size_t len, int8_t rssi)
+{
+    enqueue(d, 0, NULL, frame, len, rssi);
+}
+
+bool wifi_service_report(struct wifi_driver *d, enum wifi_report what, const struct wifi_bss *bss)
+{
+    if (what == WIFI_REPORT_BSS) return bss && enqueue(d, (uint8_t)what, bss, bss->ies, bss->ies_len, bss->rssi);
+    return enqueue(d, (uint8_t)what, NULL, NULL, 0, 0);
 }
 
 /* ---- what the user asks: the command and System Settings ---- */

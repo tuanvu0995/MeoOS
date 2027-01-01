@@ -3,13 +3,14 @@
 **Status.** Nothing MacBook-specific in this document is built in `main`. The Wi-Fi side already exists
 ([wifi.md](wifi.md)): the core (`lib/wifi/`, full-MAC and host-MAC chips, host-tested against simulated networks), the
 Wi-Fi service that owns one adapter (`kernel/wifi.c`, `include/wifi_service.h`), the `wifi` command, the bar and Quick
-controls (`gui/wifi.c`), the System Settings page (`prefs/wifi.rs`) and remembered networks; its only driver, the
-MT7601U (`drivers/usb/usb_mt7601u*.c`, host-MAC), receives nothing yet. The Intel GPU driver (`drivers/intel/`,
+controls (`gui/wifi.c`), the System Settings page (`prefs/wifi.rs`) and remembered networks; the MT7601U driver
+(`drivers/usb/usb_mt7601u*.c`, host-MAC) receives nothing yet, and the BCM43602 driver (`drivers/wifi/bwfm*.c`, `W2`
+and `W3`) is built and host-tested but has not run on a MacBook. The Intel GPU driver (`drivers/intel/`,
 [adding-an-intel-gpu.md](adding-an-intel-gpu.md)) drives one Gen12 chip (`8086:4C8B`, Rocket Lake UHD 730) only; the
 HDA driver (`drivers/hda.c`) lists two PCI IDs (`8086:43C8`, `8086:293E`); and there is no Apple SPI input driver.
 Every stage below (`M0`, `W2`–`W3`, `G1`–`G5`, `P1`–`P3`) is **Planned**, except item 3 of `M0` (the USB Ethernet
 driver), which is **done** in `main`; `W1` and `W4` were planned before the Wi-Fi service landed and are **done** in
-`main` (see their sections).
+`main`; `W2` and `W3` are **built and host-tested, not run on hardware** (see their sections).
 
 **Purpose.** Self-contained engineering specification for AI agents (and contributors) to bring MeoOS up natively on
 an **Apple MacBook Pro 13-inch, Early 2015 (`MacBookPro12,1`)**, covering boot verification, Wi-Fi (`BCM43602`
@@ -79,8 +80,8 @@ flowchart TD
     M0["Stage M0: Bare-metal probe & USB CDC-ECM Ethernet<br/>Boot stick on MacBookPro12,1, verify VT-d/PCI/Retina GOP,<br/>enable wired USB-Ethernet SSH & kexec"]
     subgraph wifi["Track W: Wi-Fi (BCM43602 FullMAC)"]
         W1["W1 (done): Wi-Fi service kernel/wifi.c,<br/>'wifi' command, host-tested full-MAC simulator"]
-        W2["W2: bwfm PCIe AXI backplane, EROM scan,<br/>ARM CR4 reset, VFS firmware upload & shared-RAM boot"]
-        W3["W3: bwfm MsgBuf DMA rings, BCDC/iovar control,<br/>escan + WPA2 host handshake + CCMP hardware offload"]
+        W2["W2 (built): bwfm PCIe AXI backplane, EROM scan,<br/>ARM CR4 reset, VFS firmware upload & shared-RAM boot"]
+        W3["W3 (built): bwfm MsgBuf DMA rings, BCDC/iovar control,<br/>escan + WPA2 host handshake + CCMP hardware offload"]
         W4["W4 (done): remembered networks, rejoin,<br/>System Settings Wi-Fi page & bar icon"]
         W1 --> W2 --> W3 --> W4
     end
@@ -150,14 +151,28 @@ What this stage planned exists under other names; a Broadcom driver uses it as t
   Wi-Fi driver is a `DRIVER_NET` driver that hands its adapter to the service;
 - the operations a driver provides: `struct wifi_ops` (`include/wifi_drv.h`), `kind = WIFI_FULLMAC` for the BCM43602;
 - exported to modules already: `wifi_service_add`, `wifi_service_remove`, `wifi_service_rx`, `dma_alloc`,
-  `iommu_translation`, `pci_msi_request`, `pci_cfg_r32` (`kernel/module_exports.c`). Still to add for `W2`:
-  `pci_cfg_w32` and a way to read the firmware file;
+  `iommu_translation`, `pci_msi_request`, and since `W2` `pci_cfg_r32`, `pci_cfg_w32`, `vfs_load` (a whole file, for
+  firmware) and `wifi_service_report` (`kernel/module_exports.c`);
 - the `wifi` command (`scan`, `join`, `leave`, `forget`) and full-MAC joins against a simulated network in
   `tests/host/wifi_test.c`.
 
 ---
 
-### Stage W2: `bwfm` PCIe module part 1 — AXI Silicon Backplane, EROM & Firmware upload
+### Stage W2: `bwfm` PCIe module part 1 — AXI Silicon Backplane, EROM & Firmware upload — **built, not run on hardware**
+
+**What exists.** `drivers/wifi/bwfm.c` (PCI, start, firmware upload), `drivers/wifi/bwfm_chip.c` (EROM walk, core
+resets, CR4 RAM size, NVRAM packing), `drivers/wifi/bwfm.h` (registers); one module `bwfm.kmod`, loaded only on a
+machine with `14E4:43BA`; host tests in `tests/host/bwfm_test.c`. Differences from the text below, found in the
+OpenBSD source: the mailbox doorbells are PCIe core registers `0x140`/`0x144` (BAR0 `0x2140`/`0x2144`, not
+`0x2040`/`0x2044`); `ARM_CR4` is core `0x83E` (`0x825` is the older ARM CM3); bank sizes are `(bankinfo & 0x7F) + 1`
+blocks of 8 KB, or 1 KB when bit `0x200` is set; the CPU is started by writing the reset vector to RAM offset 0 and
+resetting the CR4 core without `CPUHALT`, after the internal memory core is reset; shared versions 5 to 7 are taken.
+Upload goes through BAR2 only (no sliding-window fallback): a BAR2 smaller than `rambase + ramsize` is reported and
+the chip left alone. What to look for on the MacBook (with the firmware in `/data/firmware/brcm/`):
+`[bwfm] BCM43602 (14e4:43ba) at 03:00.0`, `[bwfm] chip aa52 rev N, M cores, RAM 512 KB at 180000, ...`, then when the
+Wi-Fi service starts it `[bwfm] shared structure at ...: version ..., max_rxbufpost ..., ring_info_addr ...,
+console_addr ...`. Without the firmware: `[bwfm] firmware /data/firmware/brcm/brcmfmac43602-pcie.bin not found: the
+Wi-Fi chip is left alone`. The RAM size in the plan (`768 KB`) is not confirmed; the log line gives it.
 
 **Reference (ISC licence):** OpenBSD `sys/dev/pci/if_bwfm_pci.c`, `sys/dev/ic/bwfmreg.h`.
 
@@ -204,7 +219,21 @@ What this stage planned exists under other names; a Broadcom driver uses it as t
 
 ---
 
-### Stage W3: `bwfm` PCIe module part 2 — `MsgBuf` DMA rings, Scan, WPA2 & Data path
+### Stage W3: `bwfm` PCIe module part 2 — `MsgBuf` DMA rings, Scan, WPA2 & Data path — **built, not run on hardware**
+
+**What exists.** The rings, buffers, interrupt and operations are in `drivers/wifi/bwfm.c`; the message layouts,
+ring index arithmetic, `iovar` packing, escan parsing, chanspec conversion and event decoding in
+`drivers/wifi/bwfm_msg.c` (host-tested). The driver's reports (scan results, scan done, joined, join failed, link
+lost) go through the new `wifi_service_report()` (`include/wifi_service.h`), which queues them for the service's
+task as the single-task contract of `include/wifi_drv.h` asks. Changes from the text below: 63 receive buffers, 8
+event buffers, 63 send buffers and one 8 KB buffer for command answers (`pktid` checked on every completion); the
+flow ring is created when the link event comes (not in `.connect`), and the join is reported once it exists;
+`sup_wpa = 0` and infrastructure mode are set at start, the join uses the `join` variable (falling back to
+`SET_SSID`); the group key is the one marked primary (OpenBSD). The core no longer drops a full-MAC link after 8 s
+without beacons (`lib/wifi/core.c`, only host-MAC chips hand beacons to the core). What to look for on the MacBook:
+`[bwfm] firmware: <version>`, `[bwfm] ready: interrupt and poll, mac ...`, `[wifi] bwfm ready`, then `wifi scan`
+listing networks, and a join that ends with a DHCP address on `wl`. Failures log `no answer to command N`, `join
+failed: event E, status S, reason R`, `link lost`, `the firmware stopped`.
 
 **Exact `MsgBuf` implementation (`drivers/wifi/bwfm_msgbuf.c`).**
 1. **Bounded DMA allocation (`dma_alloc`, zero dynamic `kmalloc` on packet path):**
