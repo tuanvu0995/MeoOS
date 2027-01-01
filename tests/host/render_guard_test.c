@@ -235,6 +235,11 @@ int main(void)
     CHECK(g->submit(g->ctx, &queued, NULL) == -C3_EPERM);      /* guarded since it was queued */
     CHECK(g->admit(g->ctx, &queued) == 1 && !queued.program);  /* guarded mode: waited for, one at a time */
     CHECK(igd_render_guard_normal(true) == 0);
+    queued.program = true;
+    igd_render_guard_programs(false);
+    e.state = EL_IDLE;
+    CHECK(g->submit(g->ctx, &queued, NULL) == -C3_EPERM);      /* shut out since it was queued */
+    igd_render_guard_programs(true);
     root = false;
 
     SECTION("guarded mode stays for root");

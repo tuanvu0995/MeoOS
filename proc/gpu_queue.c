@@ -71,10 +71,13 @@ bool gpu_queue_step(void)
     if (!err) err = ops->start(s->job.ctx, s->data, fence);
     if (err) gpu_fence_signal(fence, false);
     else started = platform_time_us();
+    rmutex_lock(&q.lock);                   /* the submitter may have given up on a lost driver */
     if (s->waiting) {
         s->waiting->err = err;
         sem_post(&s->waiting->started);
+        s->waiting = NULL;
     }
+    rmutex_unlock(&q.lock);
     bool hung = false;
     if (!err) {
         hung = !ops->finish(s->job.ctx);
@@ -131,7 +134,14 @@ int gpu_queue_push(struct gpu_fence *fence, const struct gpu_job *job, bool wait
     else {
         sem_post(&q.work);
         if (wait) {
-            sem_wait(&w.started);
+            /* not for ever: a task of the queue that faulted in the driver posts nothing */
+            while (!sem_wait_timeout(&w.started, RECHECK_MS)) {
+                if (!gpu_driver_is_lost()) continue;
+                rmutex_lock(&q.lock);
+                if (q.slot[i].waiting == &w) q.slot[i].waiting = NULL, w.err = -C3_EIO;
+                rmutex_unlock(&q.lock);
+                break;
+            }
             err = w.err;
         }
     }

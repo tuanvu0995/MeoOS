@@ -235,12 +235,12 @@ static long gem_mmap_offset(struct gpu_file *f, struct drm_i915_gem_mmap_offset 
 /* The context calls (context.c), and what the engine has to hear of them or add to them */
 static long context_ioctl(struct gpu_file *f, struct render_file *r, unsigned nr, void *arg, struct proc *p)
 {
-    /* a queued job of a context that goes would make its image again */
-    if (nr == I915_NR_GEM_CONTEXT_DESTROY) gpu_queue_drain(f);
     long err = igd_context_ioctl(mem, &r->contexts, nr, arg, p);
     if (err || !engine) return err;
-    if (nr == I915_NR_GEM_CONTEXT_DESTROY)
+    if (nr == I915_NR_GEM_CONTEXT_DESTROY) {
+        gpu_queue_drain(f);             /* the context is gone already: nothing new for it, then what is queued */
         engine->release(engine->ctx, r, ((struct drm_i915_gem_context_destroy *)arg)->ctx_id);
+    }
     if (nr == I915_NR_GET_RESET_STATS) {
         struct drm_i915_reset_stats *stats = arg;
         stats->batch_active = engine->resets(engine->ctx, r, stats->ctx_id);

@@ -203,7 +203,7 @@ static uint32_t *through_ppgtt(uint64_t pml4, uint64_t va)
 /* What the engine saves: an end command far behind the registers, none, or no command where the driver ends an image */
 #define SAVED_END       1000u
 static enum { SAVED_NORMAL, SAVED_NO_END, SAVED_GARBAGE, SAVED_SHORT } saved_image;
-static bool not_root;                               /* the task that submits */
+static bool not_root;                               /* a program without root asked (job->program) */
 static unsigned image_lines, image_fallbacks, image_short;
 static unsigned screen_refusals;             /* lines that say the screen is in no range */
 static bool ran_short;                              /* the last context that started from the default ended at the place */
@@ -638,7 +638,6 @@ static void m_delay(void *ctx, uint32_t us) { now += us; }
 static void m_sleep(void *ctx, uint32_t ms) { now += ms * 1000ull; }
 static bool m_direct(void *ctx) { return vtd_off; }
 static bool m_powered(void *ctx) { return !unpowered; }
-static bool m_root(void *ctx) { return !not_root; }
 static void m_lock(void *ctx) { depth++; }
 static void m_unlock(void *ctx) { CHECK(depth > 0); depth--; }
 /* as the timer task sees the lock: not to be had while anybody holds it */
@@ -663,7 +662,7 @@ static bool m_screen_range(void *ctx, int which, uint32_t *from, uint32_t *to)
     *from = which ? cursor_from : screen_from, *to = which ? cursor_to : screen_to;
     return *to != *from;
 }
-static const struct igd_hw hw = { NULL, m_rd, m_wr, m_time, m_delay, m_sleep, m_direct, m_powered, m_root,
+static const struct igd_hw hw = { NULL, m_rd, m_wr, m_time, m_delay, m_sleep, m_direct, m_powered,
                                   m_lock, m_unlock, m_try_lock, m_log, m_entry, NULL,
                                   m_screen_range, TABLE, RAM_TOP, NULL };
 
@@ -712,7 +711,7 @@ static void write_batch(struct program *p, uint32_t value)
 static int go(struct program *p, uint32_t context, uint8_t class, struct gpu_fence *f)
 {
     /* every EL_OWNER_SLOTS contexts stand for another program */
-    struct igd_job j = { p, context, class, ppgtt_root_phys(&p->vm), BATCH_VA, 1 + context / EL_OWNER_SLOTS, false };
+    struct igd_job j = { p, context, class, ppgtt_root_phys(&p->vm), BATCH_VA, 1 + context / EL_OWNER_SLOTS, false, not_root };
     *f = (struct gpu_fence){ 0 };
     int err = engine->submit(engine->ctx, &j, f);
     if (!err) engine->finish(engine->ctx);

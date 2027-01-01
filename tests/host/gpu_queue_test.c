@@ -12,12 +12,14 @@ static bool lost, composer_right = true, no_task;
 
 void sem_init(sem_t *s, int count) { s->count = count; }
 void sem_post(sem_t *s) { s->count++; }
-void sem_wait(sem_t *s)
+void sem_wait(sem_t *s) { CHECK(s->count); s->count--; }     /* the queue's task, which never runs here */
+static bool task_dead;                      /* the queue's task faulted in the driver */
+bool sem_wait_timeout(sem_t *s, uint32_t ms)    /* only a submitter that waits for its start gets here */
 {
-    while (!s->count) CHECK(gpu_queue_step());      /* only a submitter that waits for its start gets here */
-    s->count--;
+    if (!s->count && task_dead) lost = true;
+    else while (!s->count) CHECK(gpu_queue_step());
+    return sem_take(s, ms);
 }
-bool sem_wait_timeout(sem_t *s, uint32_t ms) { return sem_take(s, ms); }
 bool sem_take(sem_t *s, uint32_t ms) { if (!s->count) return false; s->count--; return true; }
 void rmutex_lock(struct rmutex *m) { CHECK(!m->depth); m->depth++; locked++; }
 void rmutex_unlock(struct rmutex *m) { CHECK(m->depth); m->depth--; locked--; }
@@ -216,6 +218,15 @@ int main(void)
     x = new_fence();
     job.owner = 1;
     CHECK(gpu_queue_push(x, &job, false) == -C3_EIO);
+    once(x, false);
+    lost = false;
+
+    SECTION("who waits for the start is let go when the driver is lost with the queue's task");
+    x = new_fence();
+    job.size = 1, task_dead = true;
+    CHECK(gpu_queue_push(x, &job, true) == -C3_EIO && !SEEN(x)->submitted);
+    task_dead = false;
+    run_all();
     once(x, false);
     lost = false;
 

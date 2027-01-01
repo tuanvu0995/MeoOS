@@ -175,7 +175,8 @@ static int submit(void *ctx, const struct igd_job *job, struct gpu_fence *fence)
 {
     rmutex_lock(&lock);
     int err = -C3_EIO;
-    if (job->program && !normal) err = -C3_EPERM;      /* guarded since the job was queued */
+    /* guarded, or programs shut out, since the job was queued */
+    if (job->program && (!normal || (!programs && !job->composer))) err = -C3_EPERM;
     else if (begin()) {
         err = real->submit(real->ctx, job, fence);
         if (!err) return 0;

@@ -974,7 +974,7 @@ static int el_submit(void *ctx, const struct igd_job *job, struct gpu_fence *fen
         if (!e->have_default[hw_engine(job->engine_class)->lrc == LRC_COPY] && !e->no_default) record_default(e, job);
         struct el_slot *s = find(e, job);
         if (!e->have_default[hw_engine(job->engine_class)->lrc == LRC_COPY] && !e->no_default) s = NULL, err = -C3_EIO;
-        else if (e->short_default[hw_engine(job->engine_class)->lrc == LRC_COPY] && !e->hw.root(e->hw.ctx))
+        else if (e->short_default[hw_engine(job->engine_class)->lrc == LRC_COPY] && job->program)
             s = NULL, err = -C3_EPERM;          /* registers may carry over: between root's programs only */
         else {
         if (!s) s = make(e, job);
