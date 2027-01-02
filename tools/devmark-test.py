@@ -59,6 +59,9 @@ try:
     run("chmod 777 /usr/bin/open")
     run("echo '#!/usr/bin/devprobe' > /usr/bin/script")
     run("echo '#!/system/apps/chello' > /usr/bin/sysscript")
+    run("proctest devput /usr/bin/sh")
+    run("echo '#!/bin/sh' > /usr/bin/shscript")
+    run("chmod 755 /usr/bin/shscript")
     run("echo /usr/bin/devprobe > /tmp/run.sh")
     run("chmod 755 /usr/bin/script /usr/bin/sysscript")
     for name, owner in (("owned", "ann"), ("foreign", "bob")):
@@ -93,6 +96,7 @@ try:
     check("nothing from elsewhere", dev("/usr/bin/devprobe spawn /tmp/devprobe"), "devprobe: spawn -13")
     check("nor another user's file", dev("/usr/bin/devprobe spawn /home/ann/Developer/foreign"), "devprobe: spawn -13")
     check("a script, from the shell", dev("/usr/bin/script"), on)
+    check("a script naming /bin/sh gets /usr/bin/sh", dev("/usr/bin/shscript"), on)
     check("a script, spawned", dev("/usr/bin/devprobe spawn /usr/bin/script"), on)
     check("a script naming a system program", dev("/usr/bin/devprobe spawn /usr/bin/sysscript"), "devprobe: spawn -13", "Hello")
     run("echo '#!/usr/bin/devprobe read' > /home/ann/Developer/script.sh")

@@ -756,6 +756,18 @@ struct script {
     char *argv[PROC_ARGS_MAX + 1];
 };
 
+/* /bin is not a folder of files here but the names of the shell's commands, which cannot be loaded. A script that
+ * names /bin/sh or /bin/bash means the program of that name, which the developer tools put into /usr/bin, so it gets
+ * that one, as on a system where the two folders are one. Without such a file the line stays as written. */
+static void bin_interpreter(char interp[SHEBANG_MAX])
+{
+    char usr[SHEBANG_MAX + 4];
+    struct vstat st;
+    if (strncmp(interp, "/bin/", 5)) return;
+    ksnprintf(usr, sizeof(usr), "/usr%s", interp);
+    if (strlen(usr) < SHEBANG_MAX && vfs_stat(usr, &st) == 0 && st.type == VT_FILE) strlcpy(interp, usr, SHEBANG_MAX);
+}
+
 /* im is the opened file at `path`. 0 and *out == NULL: not a script, im is as it was. 0 and *out: im is now the
  * interpreter and *out (the caller frees it) says how it is started. Else -errno. */
 static int open_script(struct proc *p, const char *path, int argc, char **argv, struct image *im,
@@ -776,6 +788,7 @@ static int open_script(struct proc *p, const char *path, int argc, char **argv, 
     r = proc_may_execute(path);             /* a text file is not a program until somebody says so */
     if (r) goto fail;
     p->developer = devmark_decide(p, im->fd);          /* the script has to be in a developer place too */
+    bin_interpreter(s->interp);
     r = (int)proc_realpath(p, "/", s->interp, VFS_FOLLOW_LAST, s->path);
     if (r) goto fail;
     r = -C3_EACCES;                         /* no program of the system or of a package is an interpreter */
