@@ -111,6 +111,7 @@ void  free(void *p);
 void  heap_stats(size_t *total, size_t *used, size_t *largest_free, uint32_t *blocks);
 /* Something the display server looks at has changed: it sleeps until told (gui/compositor.c). Any context. */
 void  gui_wake(void) __attribute__((weak));
+uint32_t mem_total_kb(void);     /* all the RAM the system manages (fs/proc.c): /proc/meminfo's MemTotal */
 uint32_t mem_used_kb(void);      /* programs and kernel, without the file cache (fs/proc.c): /proc/meminfo's MemUsed */
 /* kmalloc_owner() from memory a 32-bit device can reach, or NULL */
 void *kmalloc_low(size_t n, int owner);
