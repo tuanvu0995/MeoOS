@@ -156,6 +156,23 @@ static int cmd_uptime(struct tty *t, int argc, char **argv)
     return 0;
 }
 
+/* What /proc/power holds, one "key=value" per line */
+static int cmd_battery(struct tty *t, int argc, char **argv)
+{
+    char b[512];
+    platform_power_status(b, sizeof b);
+    tputs(t, b);
+    return 0;
+}
+
+/* What /proc/sensors holds */
+static int cmd_sensors(struct tty *t, int argc, char **argv)
+{
+    char b[640];
+    tputs(t, platform_sensors_status(b, sizeof b) ? b : "no sensors\n");
+    return 0;
+}
+
 static int cmd_dmesg(struct tty *t, int argc, char **argv)
 {
     char *buf = kmalloc(KLOG_SIZE);
@@ -287,6 +304,8 @@ const struct cmd sys_cmds[] = {
     { "top",      "[-n count]",    "per-task CPU usage, refreshed every second", cmd_top, 0 },
     { "free",     "[-b]",          "memory usage in KiB (-b: bytes)", cmd_free, 0 },
     { "uptime",   "",              "time since boot", cmd_uptime, 0 },
+    { "battery",  "",              "battery, charger and lid", cmd_battery, 0 },
+    { "sensors",  "",              "temperatures and fans", cmd_sensors, 0 },
     { "wakeups",  "[seconds]",     "what wakes the processors, per second", cmd_wakeups, 0 },
     { "dmesg",    "",              "kernel log", cmd_dmesg, 0 },
     { "uname",    "[-a|-s|-n|-r|-v|-m]", "system information", cmd_uname, 0 },

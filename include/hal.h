@@ -98,6 +98,10 @@ void     platform_cpu_tick(bool on);
 void     platform_timer_sleep(uint64_t us);
 void     platform_ipi(int cpu);
 void     platform_cpus_started(void);        /* optional: smp_init() is done with the other cores */
+/* optional: battery, charger and lid as /proc/power shows them (docs/filesystem.md); its length */
+int      platform_power_status(char *b, int max);
+/* optional: temperatures and fans as /proc/sensors shows them; its length */
+int      platform_sensors_status(char *b, int max);
 /* Before the machine is handed to another kernel or switched off, after smp_stop_others(), on the boot core:
  * stop the other cores so that they run nothing. False: one did not confirm. */
 bool     platform_cpus_park(void);

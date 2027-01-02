@@ -322,7 +322,98 @@ without reading any table (`0xCF9`, keyboard controller). QEMU's own loader (`-k
 kernel then searches the BIOS area (`0xE0000`-`0xFFFFF`) for the root pointer, so restart and the other cores
 work there too. ACPI mode is off after that loader, so power-off uses QEMU's port, under a hypervisor only.
 
-`tools/acpi-test.py` runs the parser on damaged tables on the development computer.
+`tools/acpi-test.py` runs the parser on damaged tables on the development computer. The battery, the charger and
+the lid write other ports ([below](#battery-charger-and-lid)).
+
+## Battery, charger and lid
+
+A laptop's battery, charger and lid hang on its embedded controller (EC, `PNP0C09`). No AML is run, so
+`soc/qemu-pc/acpi_ec_scan.c` finds in the DSDT by their bytes what Linux learns from the ACPI namespace: the EC's
+two I/O ports (its `_CRS`, else the ECDT), the SMBus host controller (`ACPI0001`) and its place in EC space (`_EC`),
+a Smart Battery System (`ACPI0002`), the lid (`PNP0C0D`) and the AC adapter (`ACPI0003`), and the named fields of
+the EC's `EmbeddedControl` regions. A `_LID` or `_PSR` that is only `Return (<EC field>)` is read as that field;
+anything more is logged with its first bytes and not read. A control-method battery (`PNP0C0A`, `_BIF`/`_BST`) needs
+AML and is only named in the log.
+
+Apple's MacBooks use the Smart Battery System. As in Linux `drivers/acpi/sbs.c` (the Apple case, `acpi_sbs_add()`),
+the battery is asked directly at SMBus address `0x0B`, not through a battery manager, and the charger at `0x09`
+tells whether AC is present (`ChargerStatus`, bit 15). A MacBook's charger does not always say so: when the battery
+is not discharging, the machine counts as on external power (`sbs_ac_decide()`), and the log names the charger's word; a transfer waits 5 µs first, as `sbshc.c` does on MacBooks.
+`soc/qemu-pc/acpi_ec.c` does the EC and SMBus transfers, `soc/qemu-pc/acpi_battery.c` the rest.
+
+A Mac's SMC ([below](#temperatures-and-fans)) holds the battery too, and a MacBookPro12,1 did not answer over SMBus
+after a cold boot. So where the SMC says there is a battery, it gives battery, AC and lid every 5 s, and the SMBus
+is not asked again. It has no design capacity, so the health of the battery is shown as not known:
+
+| Key | What |
+|---|---|
+| `BNum`, `BSIn` | number of batteries; bit 0 charging, bit 1 on external power |
+| `BRSC`, `B0RM`, `B0FC` | percentage; charge now and when full, mAh |
+| `B0AV`, `B0AC` | mV; mA, negative out of the battery |
+| `B0CT`, `B0TE`, `B0TF` | cycles; minutes to empty (not on every Mac) and to full |
+| `MSLD` | 1: the lid is closed (used where the DSDT gives no lid field) |
+
+Two-byte values have the high byte first. The SMBus path, for other laptops:
+
+| What | How often | EC commands |
+|---|---|---|
+| events (`SCI_EVT`) | every 2 s, up to 16 taken with query `0x84`; their numbers are not used | query |
+| lid | every 2 s: its EC field | read `0x80` |
+| battery and AC | every 30 s, and at once after an event | SMBus: write `0x81` of the controller's command, address and protocol registers, then reads |
+
+A transfer is over when the protocol register is free again and the status says done or names an error: the
+status is waited for, up to 1 s, because a controller may write it after it has freed the register. A transfer that
+fails is tried three times. A round in which the battery still does not answer is logged with the
+reason and asked again 2 s later; the last values stay until five rounds in a row have failed.
+
+Nothing else of the EC is written, no interrupt (SCI, GPE) is set up, and nothing is switched: a closed lid gives
+`[lid] closed` and a desktop notification, the machine goes on running. The log shows what was found and every
+change:
+
+```
+[ec] ports 0x62/0x66, SMBus at 0x20, SBS battery yes, lid field LSTE, AC field RPWR
+[ac] online
+[lid] open
+[battery] SBS: 76%, discharging, 3:05 left, 12.345 V, -1.500 A, 40000/50000 mWh
+[battery] SBS: <maker> <name>, design 55000 mWh, 321 cycles
+```
+
+Not yet tried on a real laptop. `/proc/power` and the `battery` command show the last values ([filesystem.md](filesystem.md#virtual-directories)).
+`tests/host/acpi_ec_test.c` checks the DSDT search and the transfers against a fake EC.
+
+On screen, the top bar has a battery block while there is a battery (`gui/battery_gui.c`, which asks
+`platform_power_info()` of `include/power.h`), with charge, state, health and cycles in its popup. System Settings ▸
+Battery (`rust/c3apps/src/apps/prefs/battery.rs`) shows the same and the temperatures and fans below, from
+`/proc/power` and `/proc/sensors`; the page is listed only where one of them has something.
+
+## Temperatures and fans
+
+A Mac reads its temperature sensors and fans through the System Management Controller (SMC, `APP0001` in the
+DSDT). `soc/qemu-pc/sensors.c` looks for the SMC only where the DSDT names it, so no other machine's ports are
+touched, and `drivers/apple/smc.c` reads it over those I/O ports. The port protocol and key names follow FreeBSD's
+`asmc` driver (BSD-2-Clause, its notice is in `smc.c`).
+
+```mermaid
+flowchart LR
+    DSDT -- "APP0001: port" --> sensors.c
+    sensors.c -- "read command only" --> smc.c -- "I/O ports" --> SMC
+    sensors.c --> P["/proc/sensors"] --> C["sensors command"]
+```
+
+Only the SMC's read command is ever sent: nothing is set, and the machine keeps controlling its fans. At start
+every known temperature key is asked once (the keys differ between models) and the sensors that answer are read
+every 5 s, as is each fan's speed. `/proc/sensors` and the `sensors` command show the last values:
+
+```
+temp_cpu=52
+temp_battery=31
+fan1_rpm=1296
+fan1_min_rpm=1299
+fan1_max_rpm=6156
+```
+
+The log lists each sensor with its key. `tests/host/smc_test.c` checks the reading, the battery's included, against
+a fake SMC. On a MacBookPro12,1 the temperatures, the fan and the raw battery keys have been read.
 
 ## Updating over the network (kept open in the layout)
 

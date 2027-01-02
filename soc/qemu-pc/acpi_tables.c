@@ -183,7 +183,6 @@ static const uint8_t *root_table(uint64_t rsdp_pa, acpi_map_fn map, void *ctx, u
     return root;
 }
 
-#ifdef CONFIG_IOMMU_QUERY
 const uint8_t *acpi_find_table(uint64_t rsdp_pa, acpi_map_fn map, void *ctx, const char *signature, uint32_t *len,
                                const char **why)
 {
@@ -204,7 +203,6 @@ const uint8_t *acpi_find_table(uint64_t rsdp_pa, acpi_map_fn map, void *ctx, con
     }
     return NULL;
 }
-#endif
 
 /* ---- MADT: the processors ---- */
 
@@ -269,10 +267,10 @@ void acpi_power_parse(uint64_t rsdp_pa, acpi_map_fn map, void *ctx, struct acpi_
     if (!f) GIVE_UP("no valid FADT");
     uint64_t dsdt_pa = 0;
     fadt(f, f_len, out, &dsdt_pa);
-    if (out->no_off) return;
-
     const uint8_t *dsdt = table(dsdt_pa, map, ctx, &len);
-    if (!dsdt || !is(dsdt, "DSDT", 4)) { out->no_off = "no valid DSDT"; return; }
+    if (dsdt && is(dsdt, "DSDT", 4)) { out->dsdt = dsdt; out->dsdt_len = len; }
+    if (out->no_off) return;
+    if (!out->dsdt) { out->no_off = "no valid DSDT"; return; }
     s5_scan(dsdt, len, &s);
     if (s.bad) out->no_off = "a \\_S5 package does not parse, or two of them differ";
     else if (!s.found) out->no_off = "no \\_S5 package";

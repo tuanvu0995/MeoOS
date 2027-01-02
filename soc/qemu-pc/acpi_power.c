@@ -59,6 +59,8 @@ void acpi_power_init(void)
     if (power.no_reset) kprintf("[acpi] reset register: none, %s\n", power.no_reset);
     else kprintf("[acpi] reset register: %s 0x%llx, value 0x%02x\n", space(&power.reset),
                  (unsigned long long)power.reset.addr, power.reset_value);
+    acpi_battery_init(power.dsdt, power.dsdt_len);
+    sensors_init(power.dsdt, power.dsdt_len);
 }
 
 uint8_t acpi_century_register(void) { return power.century_reg; }

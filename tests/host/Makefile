@@ -71,6 +71,14 @@ $(OUT)/render_test: render_test.c test.h $(RENDER_SRCS) $(wildcard $(ROOT)/drive
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/drivers/intel render_test.c $(RENDER_SRCS) -o $@
 
+$(OUT)/acpi_ec_test: acpi_ec_test.c test.h $(ROOT)/soc/qemu-pc/acpi_ec.c $(ROOT)/soc/qemu-pc/acpi_ec_scan.c $(ROOT)/soc/qemu-pc/acpi_ec.h
+	@mkdir -p $(OUT)
+	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/soc/qemu-pc acpi_ec_test.c $(ROOT)/soc/qemu-pc/acpi_ec.c $(ROOT)/soc/qemu-pc/acpi_ec_scan.c -o $@
+
+$(OUT)/smc_test: smc_test.c test.h $(ROOT)/drivers/apple/smc.c $(ROOT)/drivers/apple/smc.h
+	@mkdir -p $(OUT)
+	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/drivers/apple smc_test.c $(ROOT)/drivers/apple/smc.c -o $@
+
 $(OUT)/hwp_test: hwp_test.c test.h $(ROOT)/soc/qemu-pc/hwp.c $(ROOT)/soc/qemu-pc/hwp.h
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) -I$(ROOT)/soc/qemu-pc hwp_test.c $(ROOT)/soc/qemu-pc/hwp.c -o $@
@@ -480,7 +488,7 @@ $(OUT)/diskmount_test: diskmount_test.c test.h $(wildcard diskstub/*.h) $(ROOT)/
 	cp $(ROOT)/include/vfs.h $(OUT)/mountinc/vfs.h
 	$(HOSTCC) -Idiskstub -I$(OUT)/mountinc -Ishim/arch -I. $(HOSTCFLAGS) -DCONFIG_SENFS diskmount_test.c -o $@
 
-TESTS := dmar_test volname_test diskscan_test diskguard_test gpt_test rootdisk_test render_test ramrange_test bootpath_test gopmode_test cmos_time_test page_test splash_test display_test igd_test glue_test glue_test_full glue_test_nohook dump_test notify_test restrict_test devmark_test fullscreen_test rowspan_test pointer_accel_test helper_test keyapp_rules_test privacy_test fsd_create_test fsync_dir_test usb_stall_test senfs_times_test utimens_test realpath_test sshd_keys_test firewall_test hwp_test usb_retry_test usb_medium_test usb_ring_test hdmi_audio_test execlists_test render_guard_test render_guard_test_restart espfs_test fatread_test installwrite_test installkeep_test diskreport_test diskseen_test diskmount_test bt_crypto_test bt_test usb_bt_test wifi_test mt7601u_test usb_hid_apple_test usb_hid_mouse_test cdc_ecm_test frameshown_test screencopy_test gpuwin_test turns_test gpu_queue_test compose_gate_test compose_gate_root_test test_handoff fifo_test gpu_desktop_test kmod_test driver_match_test driver_missing_test firmware_name_test fsd_wb_test writeback_test pstate_test cstate_test cpupolicy_test printf_test igd8_test igd_gen_test dump8_test bwfm_test
+TESTS := dmar_test volname_test diskscan_test diskguard_test gpt_test rootdisk_test render_test ramrange_test bootpath_test gopmode_test cmos_time_test page_test splash_test display_test igd_test glue_test glue_test_full glue_test_nohook dump_test notify_test restrict_test devmark_test fullscreen_test rowspan_test pointer_accel_test helper_test keyapp_rules_test privacy_test fsd_create_test fsync_dir_test usb_stall_test senfs_times_test utimens_test realpath_test sshd_keys_test firewall_test hwp_test acpi_ec_test smc_test usb_retry_test usb_medium_test usb_ring_test hdmi_audio_test execlists_test render_guard_test render_guard_test_restart espfs_test fatread_test installwrite_test installkeep_test diskreport_test diskseen_test diskmount_test bt_crypto_test bt_test usb_bt_test wifi_test mt7601u_test usb_hid_apple_test usb_hid_mouse_test cdc_ecm_test frameshown_test screencopy_test gpuwin_test turns_test gpu_queue_test compose_gate_test compose_gate_root_test test_handoff fifo_test gpu_desktop_test kmod_test driver_match_test driver_missing_test firmware_name_test fsd_wb_test writeback_test pstate_test cstate_test cpupolicy_test printf_test igd8_test igd_gen_test dump8_test bwfm_test
 run: $(TESTS:%=$(OUT)/%) check-dump
 	for t in $(TESTS); do $(OUT)/$$t || exit 1; done
 

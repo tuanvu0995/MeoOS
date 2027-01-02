@@ -23,6 +23,8 @@ struct acpi_power {
     uint16_t smi_cmd;           /* the port that switches ACPI mode on when 'acpi_enable' is written; 0: none */
     uint8_t acpi_enable;
     uint8_t century_reg;        /* the CMOS register with the century of the clock; 0: there is none */
+    const uint8_t *dsdt;        /* the DSDT, mapped, if it is sound (acpi_ec_scan() reads it); NULL: none */
+    uint32_t dsdt_len;
 };
 
 /* Make 'n' bytes of physical memory readable; NULL if that cannot be done */

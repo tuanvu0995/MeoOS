@@ -56,6 +56,7 @@
 #include "sound_gui.h"
 #include "wifi_gui.h"
 #include "bt_gui.h"
+#include "battery_gui.h"
 #include "rowspan.h"
 #include "screencopy.h"
 #include "winanim.h"
@@ -2119,7 +2120,7 @@ static void update_cpu(void)
 
 /* ---- popups: the start menu (its list and the "All apps" grid), quick controls, the power menu, a window's menu ----
  * Look and sizes: docs/design-system.md, "Start menu" and "Menu". */
-enum { P_NONE, P_START, P_APPS, P_QUICK, P_POWER, P_WINMENU, P_WINLIST, P_PRIVACY, P_DOCKMENU, P_MORE, P_ABOUT, P_KEYS, P_SHARE, P_SOUND, P_WIFI, P_BT };
+enum { P_NONE, P_START, P_APPS, P_QUICK, P_POWER, P_WINMENU, P_WINLIST, P_PRIVACY, P_DOCKMENU, P_MORE, P_ABOUT, P_KEYS, P_SHARE, P_SOUND, P_WIFI, P_BT, P_BATTERY };
 /* win_id: the window whose menus the bar shows (P_WINMENU, P_ABOUT, P_KEYS). idx: that menu's place in the bar;
  * in P_PRIVACY and P_SHARE the x of what was clicked. sel: the row chosen with the keys (-1: none). app: the app of a
  * popup of the dock (P_WINLIST, P_DOCKMENU). */
@@ -2185,7 +2186,7 @@ static const char *app_of(const struct win *w)
 #define REC_STOP  8             /* ... and the stop square */
 struct bar_layout { int logo_x; struct win *win; int nmenus;
                     struct { int type, src, x, w; const char *title; } menu[BARMENU_MAX];
-                    int share_x, bell_x, cpu_x, cpu_w, ram_x, ram_w, net_x, net_w, wifi_x, snd_x, bt_x, clk_x, clk_w, pwr_x;    /* w 0: no room */
+                    int share_x, bell_x, cpu_x, cpu_w, ram_x, ram_w, net_x, net_w, wifi_x, snd_x, bt_x, bat_x, bat_w, clk_x, clk_w, pwr_x;    /* w 0: no room */
                     int rec_x, rec_w, rec_id; char rec[8];              /* the recording cell; rec_w 0: none */
                     char cpu[8], ram[16], net[12], clk[24];
                     struct privsign sign[PRIV_KINDS]; int nsigns; };
@@ -2291,7 +2292,10 @@ static void bar_layout(struct bar_layout *b)
     int r = GUI_W;
     b->pwr_x = r - CELL; r = b->pwr_x - UI_BLOCK_GAP;
     b->clk_w = blk_w(b->clk, false); b->clk_x = r - b->clk_w; r = b->clk_x - UI_BLOCK_GAP;
-    b->snd_x = -1;                              /* the speaker, just left of the clock */
+    b->bat_w = battery_gui_width();             /* the battery, just left of the clock */
+    b->bat_x = r - b->bat_w;
+    if (b->bat_w) r = b->bat_x - UI_BLOCK_GAP;
+    b->snd_x = -1;                              /* the speaker, left of the battery */
     if (sound_gui_present()) { b->snd_x = r - CELL; r = b->snd_x - UI_BLOCK_GAP; }
     b->bt_x = -1;                               /* Bluetooth, left of the speaker */
     if (bt_gui_present()) { b->bt_x = r - CELL; r = b->bt_x - UI_BLOCK_GAP; }
@@ -2384,6 +2388,9 @@ static void draw_bar(void)
     block(s, b.ram_x, b.ram_w, UI_DS_YELLOW, "mem", b.ram);
     block(s, b.net_x, b.net_w, 0, "net", b.net);
     block(s, b.clk_x, b.clk_w, 0, NULL, b.clk);
+    if (b.bat_w)
+        battery_gui_draw(s, b.bat_x, PANEL_H, dark,
+                         pop.kind == P_BATTERY || (mx >= b.bat_x && mx < b.bat_x + b.bat_w && my < PANEL_H));
     if (b.snd_x >= 0) {
         bool red;
         const char *icon = sound_cell_icon(&red);
@@ -3352,6 +3359,13 @@ static void popup_geometry(const struct ditem *d, int n, int px, int py, struct 
         g->x = b.snd_x + CELL - g->w;
         g->h = sound_popup_height();
     }
+    if (pop.kind == P_BATTERY) {                                /* its right edge on the battery block's */
+        struct bar_layout b;
+        bar_layout(&b);
+        g->w = BATTERY_POPUP_W;
+        g->x = b.bat_x + b.bat_w - g->w;
+        g->h = battery_popup_height();
+    }
     if (pop.kind == P_WIFI) {                                   /* its right edge on the Wi-Fi cell's */
         struct bar_layout b;
         bar_layout(&b);
@@ -3398,6 +3412,7 @@ static int popup_at(const struct ditem *d, int n, const struct pop_geo *g, int x
     if (x < g->x || x >= g->x + g->w || y < g->y || y >= g->y + g->h) return -1;
     if (pop.kind == P_QUICK) return quick_at(g, x, y);
     if (pop.kind == P_SOUND) return sound_popup_at(g->x, g->y, x, y);
+    if (pop.kind == P_BATTERY) return -1;
     if (pop.kind == P_WIFI) return wifi_popup_at(g->x, g->y, x, y);
     if (pop.kind == P_BT) return bt_popup_at(g->x, g->y, x, y);
     if (pop.kind == P_APPS) {
@@ -3429,7 +3444,7 @@ static int popup_probe(struct pop_geo *g)
     memset(g, 0, sizeof(*g));
     if (pop.kind == P_NONE) return -1;
     int n = build_popup(d, POPUP_ROWS, &px, &py);
-    if (!n && pop.kind != P_APPS && pop.kind != P_QUICK && pop.kind != P_SOUND && pop.kind != P_WIFI && pop.kind != P_BT) return -1;
+    if (!n && pop.kind != P_APPS && pop.kind != P_QUICK && pop.kind != P_SOUND && pop.kind != P_WIFI && pop.kind != P_BT && pop.kind != P_BATTERY) return -1;
     popup_geometry(d, n, px, py, g);
     return popup_at(d, n, g, mx, my);
 }
@@ -3524,7 +3539,7 @@ static void draw_popup(void)
     struct ditem d[POPUP_ROWS];
     int px, py;
     int n = build_popup(d, POPUP_ROWS, &px, &py);
-    if (!n && pop.kind != P_APPS && pop.kind != P_QUICK && pop.kind != P_SOUND && pop.kind != P_WIFI && pop.kind != P_BT) { pop.kind = P_NONE; return; }
+    if (!n && pop.kind != P_APPS && pop.kind != P_QUICK && pop.kind != P_SOUND && pop.kind != P_WIFI && pop.kind != P_BT && pop.kind != P_BATTERY) { pop.kind = P_NONE; return; }
     struct pop_geo g;
     popup_geometry(d, n, px, py, &g);
     struct gfx_surface *s = &scene;
@@ -3541,6 +3556,7 @@ static void draw_popup(void)
     if (pop.kind == P_QUICK) { draw_quick(s, &g, hot); return; }
     if (pop.kind == P_SOUND) { sound_popup_draw(s, g.x, g.y, dark, hot); return; }
     if (pop.kind == P_WIFI) { wifi_popup_draw(s, g.x, g.y, dark, hot); return; }
+    if (pop.kind == P_BATTERY) { battery_popup_draw(s, g.x, g.y, dark); return; }
     if (pop.kind == P_BT) { bt_popup_draw(s, g.x, g.y, dark, hot); return; }
     if (start) draw_search(s, g.x + MENU_PAD_X, g.y + UI_DS_SP4, g.w - 2 * MENU_PAD_X);
     /* rows: the start menu marks the row under the pointer with the hover fill, a menu with the accent */
@@ -6553,11 +6569,12 @@ static bool bar_press(int button)
         int px, py;
         int n = build_popup(d, POPUP_ROWS, &px, &py);
         popup_geometry(d, n, px, py, &g);
-        if ((n || pop.kind == P_APPS || pop.kind == P_QUICK || pop.kind == P_SOUND || pop.kind == P_WIFI || pop.kind == P_BT) && mx >= g.x && mx < g.x + g.w && my >= g.y && my < g.y + g.h) {
+        if ((n || pop.kind == P_APPS || pop.kind == P_QUICK || pop.kind == P_SOUND || pop.kind == P_WIFI || pop.kind == P_BT || pop.kind == P_BATTERY) && mx >= g.x && mx < g.x + g.w && my >= g.y && my < g.y + g.h) {
             int i = popup_at(d, n, &g, mx, my);
             if (button != 1) return true;
             if (pop.kind == P_SOUND) {
                 if (i >= 0) sound_press(&g, i);
+            } else if (pop.kind == P_BATTERY) {          /* nothing in it to press */
             } else if (pop.kind == P_WIFI) {
                 if (i == WIFI_HIT_SETTINGS || i == WIFI_HIT_OTHER) { win_launch("prefs wi-fi"); pop.kind = P_NONE; }
                 else if (i >= 0) wifi_popup_press(i);
@@ -6603,6 +6620,7 @@ static bool bar_press(int button)
             return true;
         }
         if (mx >= b.pwr_x && mx < b.pwr_x + CELL) { if (was != P_QUICK && was != P_POWER) quick_open(); return true; }
+        if (b.bat_w && mx >= b.bat_x && mx < b.bat_x + b.bat_w) { if (was != P_BATTERY) popup_open(P_BATTERY); return true; }
         if (b.snd_x >= 0 && mx >= b.snd_x && mx < b.snd_x + CELL) { if (was != P_SOUND) popup_open(P_SOUND); return true; }
         if (b.wifi_x >= 0 && mx >= b.wifi_x && mx < b.wifi_x + CELL) {
             if (was != P_WIFI) { wifi_popup_open(); popup_open(P_WIFI); }
@@ -9045,6 +9063,7 @@ APP_DEFINE(gui, "", "display server (compositor)", CMD_ROOT | CMD_SERVICE, GUI_S
         if (sound_gui_tick()) scene_dirty = true;                   /* the volume, or what is plugged in */
         if (wifi_gui_tick(pop.kind == P_WIFI)) scene_dirty = true;  /* the networks, the signal, the switch */
         if (bt_gui_tick()) scene_dirty = true;                      /* the adapter, or a device came or went */
+        if (battery_gui_tick()) scene_dirty = true;                 /* the charge, the cable */
         if (clippop_up() && clip_popup_barred()) { clippop_close(); scene_dirty = true; }
         if (scroller.coasting) {
             int px = trackpad_coast(&scroller, platform_time_us());
