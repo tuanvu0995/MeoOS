@@ -1,4 +1,4 @@
-/* Switching a PC off and resetting it through ACPI (docs/pc-boot.md, "Power off and restart"). The tables are
+/* Switching a PC off and resetting it through ACPI (docs/platforms/pc-boot.md, "Power off and restart"). The tables are
  * read at start, so that the log says what will work while it can still be written; registers are written only
  * by platform_poweroff() and platform_restart() (platform.c). What is written, and nothing else:
  *   power-off  SLP_TYP and SLP_EN of the PM1a and PM1b control registers, other bits as read; before that, only

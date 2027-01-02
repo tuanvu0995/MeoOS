@@ -1,8 +1,8 @@
-/* SATA disks on an AHCI controller, read only (include/disks.h, docs/internal-disks.md). Polled, command
+/* SATA disks on an AHCI controller, read only (include/disks.h, docs/drivers/internal-disks.md). Polled, command
  * slot 0, data through one page per port.
  *
  * Read only by construction: issue() sends nothing but IDENTIFY DEVICE and READ DMA EXT. A build with
- * DISK_INTERNAL_GRANT=1 or DISK_INTERNAL_ERASE=1 (docs/disks-design.md 6.2, 6.3) adds WRITE DMA EXT and FLUSH CACHE EXT, and no other
+ * DISK_INTERNAL_GRANT=1 or DISK_INTERNAL_ERASE=1 (docs/system/disks-design.md 6.2, 6.3) adds WRITE DMA EXT and FLUSH CACHE EXT, and no other
  * command that changes a disk. The controller is not reset, so the links stay as the firmware brought them up. */
 #include "kernel.h"
 #include "pci.h"

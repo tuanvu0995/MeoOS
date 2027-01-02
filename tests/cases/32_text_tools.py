@@ -1,4 +1,4 @@
-"""The small commands of the shtools program (docs/text-tools.md) and the shell's timeout."""
+"""The small commands of the shtools program (docs/system/text-tools.md) and the shell's timeout."""
 import time
 from c3test import *
 

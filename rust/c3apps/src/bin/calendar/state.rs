@@ -328,7 +328,7 @@ impl State {
         file.events.is_empty() || file.events.iter().any(|e| import::home(&self.contents(), &e.uid).is_none())
     }
 
-    /// Takes in `file` (docs/calendar.md, "Import and export"). Stored events are updated where they are; the
+    /// Takes in `file` (docs/apps/calendar.md, "Import and export"). Stored events are updated where they are; the
     /// others go into calendar `into`, or into a new one named after the file, else `name`.
     pub fn import(&mut self, file: Calendar, into: Option<usize>, name: &str) -> Result<Merged, String> {
         let wants_calendar = self.needs_calendar(&file);

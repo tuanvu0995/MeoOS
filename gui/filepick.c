@@ -1,4 +1,4 @@
-/* filepick.c - the Open dialog of sandboxed apps (include/filepick.h; docs/sandbox-design.md, "A file the user
+/* filepick.c - the Open dialog of sandboxed apps (include/filepick.h; docs/security/sandbox-design.md, "A file the user
  * picks"). The display server keeps the request, starts nothing itself and reads no file: it remembers which task
  * may answer, holds the descriptor that task gave until the app fetches it, and ends the request when the window,
  * the chooser or the session does. All state is guarded by the display server's lock. */

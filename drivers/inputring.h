@@ -1,5 +1,5 @@
 /* inputring.h - where input drivers put raw events until the display server reads them
- * (docs/text-input.md, "Queues"). One fixed ring, no allocation, filled from interrupt context.
+ * (docs/ui/text-input.md, "Queues"). One fixed ring, no allocation, filled from interrupt context.
  *
  *   - Pointer positions are state, not events: EV_ABS values are kept as "the latest position" and are
  *     written into the ring only in front of the next button, wheel or key event of that device, or handed

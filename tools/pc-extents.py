@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """List what has to be on the boot stick of a PC, with its content, from the sparse image of the whole stick
-(docs/stick-layout.md, "What is written when").
+(docs/system/stick-layout.md, "What is written when").
 
     tools/pc-extents.py senos-pc.img senos-pc.ext
 

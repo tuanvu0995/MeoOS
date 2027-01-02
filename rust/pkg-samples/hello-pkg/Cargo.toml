@@ -2,7 +2,7 @@
 name = "hello-pkg"
 version = "1.0.0"
 edition = "2021"
-description = "Sample third-party app for MeoOS, shipped as a signed .c3pkg (see docs/packages.md)"
+description = "Sample third-party app for MeoOS, shipped as a signed .c3pkg (see docs/packages/packages.md)"
 
 [[bin]]
 name = "hello-pkg"

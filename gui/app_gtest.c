@@ -2,7 +2,7 @@
  * The Vietnamese strings are test data on purpose: they check the font's Vietnamese glyphs.
  * "gtest api" calls the window API without a window instead (tools/gui-headless-test.py).
  * "gtest win TITLE W H" opens an empty window of a given client size, to compare the window frame with the
- * design (docs/design-migration.md, Matching the design).
+ * design (docs/ui/design-migration.md, Matching the design).
  * "gtest full" opens a window that enters and leaves full screen as keys say, and prints what the calls answered
  * (tools/fullscreen-test.py).
  * "gtest menu" opens such a window with the menu of the design's context menu board, to compare the menu look.

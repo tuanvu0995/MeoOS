@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression test of the network in QEMU (docs/network.md).
+"""Regression test of the network in QEMU (docs/network/network.md).
 
 usage: tools/net-test.py [build directory] [--denied] [--stress] [--shot file.ppm]
        (default build directory: build-arm64; the test builds its image in <build directory>-tests with

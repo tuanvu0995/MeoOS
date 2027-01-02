@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A GPU driver module that faults while programs use it (docs/gpu-driver-module.md, "Giving the GPU up"), in QEMU.
+"""A GPU driver module that faults while programs use it (docs/drivers/gpu-driver-module.md, "Giving the GPU up"), in QEMU.
 
     make SOC=qemu-pc MODULES=1 IGD=1 IGD_RENDER=1 KEXEC=1 TESTS=1 BUILD=<dir> all module-tests
     tools/gpu-lost-test.py <dir>

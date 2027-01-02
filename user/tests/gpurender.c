@@ -1,6 +1,6 @@
 /* TEST PROGRAM (user/tests): in the image with `make TESTS=1` or IGD_RENDER=1. Not an app.
  *
- * The smallest batch there is on the Intel render engine through /dev/gpu0 (docs/intel-render-design.md, "The
+ * The smallest batch there is on the Intel render engine through /dev/gpu0 (docs/graphics/intel-render-design.md, "The
  * first experiment"): one MI_STORE_DWORD_IMM into a buffer of this program, waited for through a syncobj, read
  * back. The buffer is filled with a poison first; its value is printed before and after. It ends with
  * "gpurender: PASS" or "gpurender: FAIL ...", which says whether the store happened and whether the engine

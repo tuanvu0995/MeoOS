@@ -1,5 +1,5 @@
 /* dnd_grant.c - what drag and drop gives a sandboxed app, and takes from one (gui/dnd.h, "hooks of the
- * sandbox"; docs/sandbox-design.md, "Files that are dragged"): the check of the files a sandboxed source offers,
+ * sandbox"; docs/security/sandbox-design.md, "Files that are dragged"): the check of the files a sandboxed source offers,
  * and the read-only descriptor a sandboxed target gets. gui/dnd.c decides when either may be asked (the drag,
  * the token of the drop, the lock screen); nothing here is stored or remembered.
  *

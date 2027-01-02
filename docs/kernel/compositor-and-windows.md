@@ -45,8 +45,8 @@ call them directly. One recursive mutex, `lock`, protects the window table.
 
 A process can name only its own windows (`own_win`, else `-ENOENT`). There is no fixed number: its table
 (`struct proc_wins`) grows in pieces of 8, and the display server decides by memory
-([gui.md, "How many windows"](../gui.md#how-many-windows)). `win_screen_size` and `win_available` need no call: they read the shared system page (`c3_sys`).
-What each function does is described in `sdk/include/win.h` and [gui.md, "Windows"](../gui.md#windows).
+([gui.md, "How many windows"](../graphics/gui.md#how-many-windows)). `win_screen_size` and `win_available` need no call: they read the shared system page (`c3_sys`).
+What each function does is described in `sdk/include/win.h` and [gui.md, "Windows"](../graphics/gui.md#windows).
 
 ## The shared pixels
 
@@ -69,7 +69,7 @@ While a window is **standing**, the screen shows `stand`, a copy of the old cont
 not yet drawn into the new buffer. The old buffer (`old_px`) is freed when the app calls `win_surface`.
 
 There is no lock between the app's drawing and the server's reading. What an app should do about that:
-[compositor-perf.md, "App present contract"](../compositor-perf.md#2-app-present-contract).
+[compositor-perf.md, "App present contract"](../graphics/compositor-perf.md#2-app-present-contract).
 
 ## Present
 
@@ -102,9 +102,9 @@ sequenceDiagram
 - When a window goes away its queue is wiped (`evq_wipe`), and the waiters see that it is gone.
 - Drag and drop (`gui/dnd.c`) takes the pointer in `pointer_button()` and `pointer_move()` while a drag is on,
   draws its plate as a layer under the pointer, and posts `WIN_EV_DRAG` to the window under it; a waiting one is
-  replaced ([gui.md, "Drag and drop"](../gui.md#drag-and-drop)).
+  replaced ([gui.md, "Drag and drop"](../graphics/gui.md#drag-and-drop)).
 - Input from `win_inject` takes the same path (`inject_drain`) with extra rules:
-  [gui.md, "Injected input and trusted windows"](../gui.md#injected-input-and-trusted-windows). No system call
+  [gui.md, "Injected input and trusted windows"](../graphics/gui.md#injected-input-and-trusted-windows). No system call
   for injection exists (**Planned**).
 
 The event types are in `sdk/include/win.h`.
@@ -129,10 +129,10 @@ flowchart TB
 
 `draw_window` draws the frame, title bar and menu strip and copies the app's pixels under them. Apart from `stand` it
 keeps no copy of a window. Which parts are skipped, the row comparison for small changes, the measured
-cost and the rules for new drawing code: [compositor-perf.md](../compositor-perf.md).
+cost and the rules for new drawing code: [compositor-perf.md](../graphics/compositor-perf.md).
 
 The clipboard history is a popup of the server with its own file (`gui/clippopup.c`,
-[text-input.md, "Clipboard history"](../text-input.md#clipboard-history)). With a layer per window its rectangle is
+[text-input.md, "Clipboard history"](../ui/text-input.md#clipboard-history)). With a layer per window its rectangle is
 one of the areas the CPU composes over the layers, like an open menu.
 
 ## Stacking order
@@ -146,13 +146,13 @@ flowchart LR
 
 The bottom window is never raised: a click only gives it the focus (`raise`), and a window that closes or is
 minimized does not hand the focus to it (`focus_topmost`), except a question asked over it. When it goes away
-the session is told (`session_desktop_gone`). Flags and limits: [gui.md, "Windows"](../gui.md#windows).
+the session is told (`session_desktop_gone`). Flags and limits: [gui.md, "Windows"](../graphics/gui.md#windows).
 
 ## Reaching the display
 
 The server gets `disp` from `splash_display` and from then on calls `disp->present(scene, pitch, rects, n)`,
 plus `cursor_set` and `cursor_move` where there is a hardware cursor. The contract and the order in which
-backends are tried are in [display-interface.md](../display-interface.md).
+backends are tried are in [display-interface.md](../graphics/display-interface.md).
 
 | Backend | What `present` does |
 |---|---|
@@ -183,6 +183,6 @@ drawing over the shutdown screen.
 - **Planned:** sleeping until input arrives; today the loop wakes every 8 ms.
 - **Planned:** GPU composition. All drawing is done by the CPU with `sdk/gui/gfx.c`. `proc/composer.c` can already hand
   the finished picture to a composer process that feeds the screen from a GPU buffer
-  ([gpu-compositor.md](../gpu-compositor.md)).
+  ([gpu-compositor.md](../graphics/gpu-compositor.md)).
 - **Planned:** a system call for screenshots (`win_screenshot` is a kernel function today,
-  [gui.md, "Screenshots"](../gui.md#screenshots)).
+  [gui.md, "Screenshots"](../graphics/gui.md#screenshots)).

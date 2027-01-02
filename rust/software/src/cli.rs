@@ -1,4 +1,4 @@
-//! The repository part of the terminal's `pkg` command (docs/packages.md, docs/repositories.md). `pkg` is a kernel
+//! The repository part of the terminal's `pkg` command (docs/packages/packages.md, docs/packages/repositories.md). `pkg` is a kernel
 //! command; what needs the network it hands to this program, which then runs as `pkg`:
 //!
 //!     pkg refresh                       fetch the lists of the repositories again
@@ -11,7 +11,7 @@
 //!     pkg driver install <name> [<repository id>]
 //!     pkg driver remove <name>
 //!     pkg firmware [list]               installed firmware files, and the ones drivers are missing
-//!     pkg firmware install <file> [<name>]   keep a downloaded file for its driver (docs/firmware.md)
+//!     pkg firmware install <file> [<name>]   keep a downloaded file for its driver (docs/drivers/firmware.md)
 //!     pkg firmware remove <name>        root only
 //!
 //! What needs an administrator asks in the system's dialog (pkgcore::admin). Status 0, 1 on a failure, 2 for a

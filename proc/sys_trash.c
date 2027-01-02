@@ -1,4 +1,4 @@
-/* The C3_trash system call: an app moves one item to the Trash (docs/trash.md). The work is fs/trash.c;
+/* The C3_trash system call: an app moves one item to the Trash (docs/system/trash.md). The work is fs/trash.c;
  * this is the gate. The sandbox decides on the item's own path, as for a delete; the trash folders stay
  * closed to installed apps, and what goes into them is written by the kernel. */
 #include "proc.h"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of sound output that stops (docs/audio-design.md, "A device that stops"), in the running system.
+"""Test of sound output that stops (docs/system/audio-design.md, "A device that stops"), in the running system.
 
 usage: tools/audio-stall-test.py BUILD          (BUILD is an image made with `make AUDIO=1 TESTS=1 BUILD=<dir>`)
 

@@ -22,7 +22,7 @@ Boots the kernel of the build directory in headless QEMU machines that have an x
   protect  write-protected media (a read-only drive): a second disk is listed as write protected; the system
            started from such a stick reports it, refuses writes, writes no kernel log, powers off, and the
            image is unchanged
-  layout   the boot stick of docs/stick-layout.md (tools/mkgpt.py --disk-sectors, a 64 MB system partition and a reserved one,
+  layout   the boot stick of docs/system/stick-layout.md (tools/mkgpt.py --disk-sectors, a 64 MB system partition and a reserved one,
            the data partition on the rest of a 123 GB disk, a SenFS volume made by the host tool): it is
            mounted, a new system partition leaves the data as it was; a data partition that is blank, damaged,
            from a newer SenFS, missing or there twice is not written to
@@ -34,7 +34,7 @@ same cases on the PC machine (qemu-system-x86_64 -M q35, emulated, the kernel st
 Exit status: 0 only if every case passed; 1 if a case failed; 2 if the run could not be set up
 ("SETUP FAILED: <step>"). Needs qemu-system-aarch64 and python3; the kernel must be built already.
 Uses no network port (the QEMU monitor is a socket file). Writes image files only. Builds the SenFS host
-tool with the C compiler of this computer (HOSTCC, default cc; on a Mac set SDKROOT if it cannot link). See docs/usb.md."""
+tool with the C compiler of this computer (HOSTCC, default cc; on a Mac set SDKROOT if it cannot link). See docs/drivers/usb.md."""
 import atexit, hashlib, os, re, socket, struct, subprocess, sys, threading, time, uuid, zlib
 import hostsdk  # noqa: F401  (SDKROOT on macOS)
 
@@ -60,7 +60,7 @@ ESP_TYPE = uuid.UUID("c12a7328-f81f-11d2-ba4b-00a0c93ec93b")
 C3OS_TYPE = uuid.UUID("18443b15-07ab-4dae-8991-ee8e8c72ff56")
 LOG_BYTES = 1 << 20
 FORMAT_BLANK = 1 << 48              # USB_C3OS_ATTR_FORMAT_BLANK in drivers/usb/usb.h
-STICK_SECTORS = 240328704           # the 123 GB stick of docs/stick-layout.md
+STICK_SECTORS = 240328704           # the 123 GB stick of docs/system/stick-layout.md
 
 results = []
 running = []        # QEMU processes that are still up; none may outlive the script
@@ -256,7 +256,7 @@ def usb_disk(tag, path, port, readonly=False):
     drive = "file=%s,if=none,format=raw,id=%s" % (path, tag) + (",readonly=on" if readonly else "")
     return ["-drive", drive, "-device", "usb-storage,drive=%s,bus=xhci.0,port=%s,id=dev%s" % (tag, port, tag)]
 
-# ---- the boot stick of docs/stick-layout.md ----
+# ---- the boot stick of docs/system/stick-layout.md ----
 def tool(*args):
     r = subprocess.run(args, capture_output=True, text=True)
     if r.returncode:

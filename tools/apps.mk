@@ -1,4 +1,4 @@
-# The app folders (docs/app-layout.md): every rust/c3apps/src/bin/<name>/ with a package.conf is an app. Its
+# The app folders (docs/development/app-layout.md): every rust/c3apps/src/bin/<name>/ with a package.conf is an app. Its
 # lists are generated into $(BUILD)/gen, so adding a folder is all it takes. Included by the top-level Makefile.
 FOLDER_APP_CONFS := $(wildcard rust/c3apps/src/bin/*/package.conf)
 FOLDER_APPS      := $(patsubst rust/c3apps/src/bin/%/package.conf,%,$(FOLDER_APP_CONFS))

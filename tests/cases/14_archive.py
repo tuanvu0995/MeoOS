@@ -1,4 +1,4 @@
-"""The archive commands: tar, gzip, gunzip, zcat, zip and unzip (docs/archive-commands.md)."""
+"""The archive commands: tar, gzip, gunzip, zcat, zip and unzip (docs/system/archive-commands.md)."""
 import gzip
 import io
 import random

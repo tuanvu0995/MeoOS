@@ -1,4 +1,4 @@
-//! Install the system onto a disk of its own (docs/installer-design.md). The person at the machine makes every
+//! Install the system onto a disk of its own (docs/system/installer-design.md). The person at the machine makes every
 //! choice: nothing is preselected and nothing starts by itself. The kernel decides which disks can be written and
 //! says what would be lost; this program only shows and asks.
 //!

@@ -1,4 +1,4 @@
-# Editor settings that match the existing code (docs/coding-style.md). Vendored code is left alone.
+# Editor settings that match the existing code (docs/development/coding-style.md). Vendored code is left alone.
 root = true
 
 [*]

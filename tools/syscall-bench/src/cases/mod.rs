@@ -1,4 +1,4 @@
-//! The cases, in the order of docs/syscall-performance.md: baseline, then by how much a browser uses them.
+//! The cases, in the order of docs/kernel/syscall-performance.md: baseline, then by how much a browser uses them.
 
 mod files;
 mod ipc;

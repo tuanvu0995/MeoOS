@@ -1,4 +1,4 @@
-/* ppoll() and eventfd2() (docs/syscall-design.md, "Waiting for several things"). The waiting itself is
+/* ppoll() and eventfd2() (docs/kernel/syscall-design.md, "Waiting for several things"). The waiting itself is
  * kernel/poll.c; what each kind of descriptor is ready for is its fdops.poll. */
 #include "proc.h"
 #include "c3os.h"

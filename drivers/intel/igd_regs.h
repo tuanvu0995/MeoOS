@@ -7,7 +7,7 @@
  *          Volume 12: Display Engine. Rocket Lake has no display volume of its own and uses this engine.
  * Each definition names the manual it was taken from. Offsets and bit positions were cross-checked against
  * the register headers of Linux i915 v6.12 (MIT licence); where a value is known from i915 only it is marked
- * [i915]. No code was taken from any driver. docs/intel-gpu-design.md has the full source list.
+ * [i915]. No code was taken from any driver. docs/graphics/intel-gpu-design.md has the full source list.
  *
  * The power well numbers, the interrupt registers outside the pipes marked [i915] and the order in which
  * igd_irq_quiesce() switches the interrupt sources off follow these files of Linux i915 v6.12, which are
@@ -44,7 +44,7 @@
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2019, 2022, 2023 Intel Corporation
  *
- * On hardware: "Status" in docs/intel-gpu-design.md. */
+ * On hardware: "Status" in docs/graphics/intel-gpu-design.md. */
 #pragma once
 
 /* ---- PCI ---- */

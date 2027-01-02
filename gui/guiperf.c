@@ -8,7 +8,7 @@
  *   guiperf frames    the last frames one by one (start time, duration, damage) - to check the pace of frames
  *
  * The output goes to the terminal that ran the command (the serial console), one "key=value" list per line
- * so that tools/guiperf.py can parse it. See docs/compositor-perf.md. */
+ * so that tools/guiperf.py can parse it. See docs/graphics/compositor-perf.md. */
 #include "c3os.h"
 #include "kernel.h"
 #include "guiperf.h"

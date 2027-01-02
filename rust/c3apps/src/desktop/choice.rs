@@ -1,6 +1,6 @@
 //! The user's wallpaper, as the desktop draws it and System Settings shows it: the settings behind it
 //! and `set_wallpaper`, the call for apps that want a picture file of the user as the wallpaper
-//! (docs/desktop.md).
+//! (docs/ui/desktop.md).
 
 use super::own::{self, Error, Own};
 use super::pictures::{Painter, Picture, PICTURES};

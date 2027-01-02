@@ -1,4 +1,4 @@
-/* TEST PROGRAM (user/tests): a system program that names a dynamic linker outside the system (docs/security.md),
+/* TEST PROGRAM (user/tests): a system program that names a dynamic linker outside the system (docs/security/security.md),
  * driven by tools/proc-test.py. It puts testloader.c where outloader names it and starts outloader in every way
  * that must be refused and in the one that must work. The kernel says on the console why a start failed; that
  * line is what tells ENOENT, EACCES and ENOEXEC apart. */

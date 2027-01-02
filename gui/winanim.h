@@ -1,5 +1,5 @@
 /* winanim.h - the display server's window transitions: which are running and the pictures they draw.
- * See docs/animations.md.
+ * See docs/ui/animations.md.
  *
  * anim.h does the arithmetic; this adds what the display server needs around it: the one gate, a picture for a
  * transition whose window can no longer supply its own pixels (closed, or resized by maximize), and the area

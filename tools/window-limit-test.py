@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Test of "windows are limited by memory only" (docs/gui.md, "How many windows"), with the test program
+"""Test of "windows are limited by memory only" (docs/graphics/gui.md, "How many windows"), with the test program
 user/tests/winmany.c: many windows in one process, closing them in a shuffled order, killing a program that
 has many, waiting on a window while it closes, the memory budget of an app and the reserve of the system.
-Then the dock with more than 32 open apps (docs/dock.md): every one is reachable through "+N".
+Then the dock with more than 32 open apps (docs/ui/dock.md): every one is reachable through "+N".
 
 usage: python3 tools/window-limit-test.py [--dir DIR] [--measure] [--per N] BUILD
 

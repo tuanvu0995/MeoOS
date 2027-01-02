@@ -1,4 +1,4 @@
-/* confinetest: C3_sbx_confine (docs/sandbox-design.md, "The server level") from inside a process. Run by
+/* confinetest: C3_sbx_confine (docs/security/sandbox-design.md, "The server level") from inside a process. Run by
  * tests/cases/41_sharing.py, as root, on a tree it prepares:
  *
  *   confinetest <dir> <uid>          <dir> below <uid>'s home; in it ro/file, ro/sub/, rw/.secret, rw/keep and

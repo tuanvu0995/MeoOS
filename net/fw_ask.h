@@ -1,4 +1,4 @@
-/* When an app may put the question about a port in front of the user (docs/firewall.md, "Ports of apps"). No
+/* When an app may put the question about a port in front of the user (docs/network/firewall.md, "Ports of apps"). No
  * kernel dependencies, so that tests/host/firewall_test.c tests it. Nothing here locks: that is the caller's job. */
 #pragma once
 #include "fw_core.h"

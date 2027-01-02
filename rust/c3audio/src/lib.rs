@@ -1,5 +1,5 @@
 //! Sound for apps: playing and recording through `/dev/dsp`, the master volume through `/dev/mixer`
-//! (docs/audio-design.md, "Device files"; the raw calls are in user/lib/audio.c).
+//! (docs/system/audio-design.md, "Device files"; the raw calls are in user/lib/audio.c).
 //!
 //! ```ignore
 //! let player = audio::Player::open(audio::Format { rate: 44100, channels: 2 })?;

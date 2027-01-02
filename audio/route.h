@@ -1,5 +1,5 @@
 /* Which output of the sound device is used: the rule, apart from any hardware (no kernel dependency; tested by
- * tests/host/test_route.c). See docs/audio-design.md, "Outputs". */
+ * tests/host/test_route.c). See docs/system/audio-design.md, "Outputs". */
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>

@@ -1,4 +1,4 @@
-/* Named pipes as programs open them (docs/syscall-design.md, "Named pipes"). The disk holds only the name
+/* Named pipes as programs open them (docs/kernel/syscall-design.md, "Named pipes"). The disk holds only the name
  * (fs/vfs.c); the bytes go through a pipe of kernel/pipe.c that every opener of one file shares, found by the key
  * the VFS gives. It exists while somebody has the file open or waits in open() for the other end. The reader and
  * writer counts of the pipe are the open ends.

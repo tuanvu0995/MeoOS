@@ -4,7 +4,7 @@ major << 20 | minor << 10 | patch, each part at most 1023, never 0 (0 means "no 
 
 Numbers below 1024 are what systems built before X.Y.Z were numbered with (1, 2, 3, ...); they order below
 0.1.0 and are written as plain numbers. lib/ab.c (ab_version_text) and the Software Update page format the same
-way. See docs/updates.md, "Version numbers".
+way. See docs/system/updates.md, "Version numbers".
 
     c3version.py number X.Y.Z     print the number; used by the Makefile"""
 import re, sys

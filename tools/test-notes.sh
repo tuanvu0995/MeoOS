@@ -1,6 +1,6 @@
 #!/bin/sh
 # Host unit tests for the note store (rust/c3apps/src/notestore) and for what the Notes apps decide without
-# drawing (rust/c3apps/src/notestate), and for the login items (rust/c3apps/src/loginitems); docs/notes.md.
+# drawing (rust/c3apps/src/notestate), and for the login items (rust/c3apps/src/loginitems); docs/apps/notes.md.
 # Needs rustc for the host. Usage: tools/test-notes.sh
 set -e
 cd "$(dirname "$0")/.."

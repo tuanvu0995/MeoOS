@@ -1,4 +1,4 @@
-/* A Vulkan program without shaders, to see whether Venus works on MeoOS (docs/gpu-device.md): the Khronos loader,
+/* A Vulkan program without shaders, to see whether Venus works on MeoOS (docs/graphics/gpu-device.md): the Khronos loader,
  * the device, host-visible memory, a clear of an image and copies on the GPU, a fence, and what comes back.
  * Ends with "vktest: passed". */
 #include <stdio.h>
@@ -10,7 +10,7 @@
 #define SIDE    256
 #define BYTES   (SIDE * SIDE * 4)
 
-/* The manifest (docs/sandbox-design.md): the program asks for the GPU */
+/* The manifest (docs/security/sandbox-design.md): the program asks for the GPU */
 __attribute__((section(".note.c3os"), used, aligned(4)))
 static const struct { uint32_t namesz, descsz, type; char name[8]; uint16_t version, size; uint32_t request, flags, zero; }
 note = { 5, 16, 1, "c3os", 1, 16, 1u << 20 /* SBX_GPU */, 0, 0 };

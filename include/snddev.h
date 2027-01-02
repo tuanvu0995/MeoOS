@@ -1,7 +1,7 @@
 /* Sound device layer: the one interface between sound drivers (virtio-sound, Intel HDA, USB audio, ...)
  * and the mixer. A driver never touches the mixer or an app: it fills in a struct snddev, registers it and
  * calls snddev_wake() from its interrupt handler; everything else happens when the audio task calls ops.
- * See docs/audio-design.md.
+ * See docs/system/audio-design.md.
  *
  * Sound crosses this interface in one format only (include/audio.h): 48 kHz, signed 16-bit little-endian,
  * stereo, in periods of AUDIO_PERIOD_FRAMES frames (10 ms, 1920 bytes). A driver whose device wants another

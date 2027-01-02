@@ -1,6 +1,6 @@
 /* The Wi-Fi core: scan, join a WPA2-Personal or open network, carry Ethernet frames. It knows no chip
  * (include/wifi_drv.h). No tasks, locks, timers or allocation: one task owns a host and calls wifi_tick() at
- * least every 100 ms. See docs/wifi.md. */
+ * least every 100 ms. See docs/drivers/wifi.md. */
 #pragma once
 #include "wifi_drv.h"
 

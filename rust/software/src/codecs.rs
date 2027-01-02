@@ -1,4 +1,4 @@
-//! Software's windows of the codec add-on (docs/codecs.md): the install, with its question, progress and failure,
+//! Software's windows of the codec add-on (docs/packages/codecs.md): the install, with its question, progress and failure,
 //! and the question before a removal. The install is a process of its own, `software --codecs [<film name>]`, which
 //! Video starts too: it ends with status 0 when the codecs are installed and 1 when not. The downloading and
 //! unpacking is done by `pkgcore::codecs` in a thread; the kernel checks and installs what that prepared (`pkg`).

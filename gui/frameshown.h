@@ -1,4 +1,4 @@
-/* frameshown.h - one window's request to be told when a present reached the screen (docs/frame-timing.md).
+/* frameshown.h - one window's request to be told when a present reached the screen (docs/graphics/frame-timing.md).
  * Pure logic: gui/frameshown.c also builds on the host (tests/host/frameshown_test.c). The display server does
  * the locking: fr_ask() with interrupts masked (an app's task), everything else under its lock. */
 #pragma once

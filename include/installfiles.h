@@ -1,5 +1,5 @@
 /* What the installer puts into the new data volume before the system's first start (lib/installfiles.c,
- * docs/installer-design.md, "What the new data volume holds"). No kernel services: tested on the build host. */
+ * docs/system/installer-design.md, "What the new data volume holds"). No kernel services: tested on the build host. */
 #pragma once
 #include "senfs.h"
 

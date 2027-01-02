@@ -1,4 +1,4 @@
-/* The GPU desktop at boot: what to do next, apart from doing it (kernel/gpudesktop.c, docs/gpu-compositor.md,
+/* The GPU desktop at boot: what to do next, apart from doing it (kernel/gpudesktop.c, docs/graphics/gpu-compositor.md,
  * "At boot"). The rules use no kernel call, so that tests/host/gpu_desktop_test.c runs them. */
 #pragma once
 #include <stdbool.h>
@@ -28,7 +28,7 @@ static inline const char *gd_package_refusal(const struct gd_package *p)
     return (const char *)0;
 }
 
-/* Where the GPU desktop stands, for programs: /proc/gpudesktop (docs/gpu-compositor.md, "At boot"). Software's
+/* Where the GPU desktop stands, for programs: /proc/gpudesktop (docs/graphics/gpu-compositor.md, "At boot"). Software's
  * Drivers tab reads the words; readers ignore lines and words they do not know. */
 enum gd_phase {
     GD_PHASE_NONE,      /* the screen is not known yet, and for good when no GPU driver has it */

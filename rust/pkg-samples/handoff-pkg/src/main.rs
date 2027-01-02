@@ -1,4 +1,4 @@
-//! Test program of the hand-off between apps (docs/handoff.md): it sends to itself and writes what happens to
+//! Test program of the hand-off between apps (docs/apps/handoff.md): it sends to itself and writes what happens to
 //! `log` in its data folder, which tests/cases/46_handoff.py reads.
 #![no_std]
 #![no_main]
@@ -31,7 +31,7 @@ fn log(line: &str) {
     }
 }
 
-/// Fetches until nothing is left, as docs/handoff.md says; the last answer is logged too.
+/// Fetches until nothing is left, as docs/apps/handoff.md says; the last answer is logged too.
 fn take() {
     loop {
         match handoff::take() {

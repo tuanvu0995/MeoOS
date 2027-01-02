@@ -10,7 +10,7 @@
  *      the system is healthy (kernel/update.c)
  *
  * This loader stands in for the device's boot ROM / first stage: nothing verifies the loader
- * itself. See docs/updates.md. */
+ * itself. See docs/system/updates.md. */
 #include "abboot.h"
 
 #include "arch.h"       /* mmio_read32, mmio_write32 */

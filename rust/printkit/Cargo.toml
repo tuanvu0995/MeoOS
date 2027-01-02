@@ -1,4 +1,4 @@
-# Printing for apps: the Print dialog and the PDF file it writes (docs/print.md).
+# Printing for apps: the Print dialog and the PDF file it writes (docs/apps/print.md).
 [package]
 name = "printkit"
 version = "0.1.0"

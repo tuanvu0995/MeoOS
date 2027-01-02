@@ -1,4 +1,4 @@
-/* System app updates (docs/packages.md, "System app updates"): who asks, what an administrator approves, and the
+/* System app updates (docs/packages/packages.md, "System app updates"): who asks, what an administrator approves, and the
  * versions the loader's side reports (include/sysapp.h). The installation itself is in kernel/pkg.c, with the rest of the
  * installer. */
 #include "kernel.h"

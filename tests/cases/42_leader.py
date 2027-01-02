@@ -1,4 +1,4 @@
-"""The Leader key (docs/text-input.md, "Global shortcuts"): the tap, the window shortcuts, the drags, its work
+"""The Leader key (docs/ui/text-input.md, "Global shortcuts"): the tap, the window shortcuts, the drags, its work
 inside an app, and Alt as the Leader key."""
 import time
 from c3test import *

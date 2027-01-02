@@ -1,5 +1,5 @@
 //! Files: browse folders, sort, search, create, rename, delete, copy and move files and folders, and open
-//! files in Editor. The folder view itself is crate::folder. Delete moves to the Trash, which explorer_trash.rs shows. The window follows the Files pattern of docs/design-system.md: toolbar (back,
+//! files in Editor. The folder view itself is crate::folder. Delete moves to the Trash, which explorer_trash.rs shows. The window follows the Files pattern of docs/ui/design-system.md: toolbar (back,
 //! forward, up, path, search), sidebar (Places, Devices), table (Name, Size), status bar. Everything is
 //! reachable with the mouse (toolbar, menus, right-click menu, column headers) and with the keyboard
 //! (arrows, Enter, Backspace, Delete, Ctrl+C/X/V, typing a name).
@@ -7,7 +7,7 @@
 //! or moved together. A paste runs in the background with a window of its own (transfers.rs).
 //!
 //! Rule: an action that asks first (delete, rename) acts on what was captured when its dialog opened,
-//! never on the selection at the time the dialog is answered (see docs/ui-guide.md, "Dialogs").
+//! never on the selection at the time the dialog is answered (see docs/ui/ui-guide.md, "Dialogs").
 use super::explorer_preview::{self as preview, Preview};
 use super::explorer_trash as trashview;
 use crate::transfers::Transfers;
@@ -171,7 +171,7 @@ impl State {
         self.reveal_new = true;
     }
 
-    /// While a paste runs, logging out, shutting down and restarting wait for it (docs/lifecycle.md). This
+    /// While a paste runs, logging out, shutting down and restarting wait for it (docs/ui/lifecycle.md). This
     /// window stays until the paste's own window is there to hold, then goes.
     fn follow_close_request(&mut self, ui: &mut Ui) {
         let pasting = self.transfers.under_way().is_some();

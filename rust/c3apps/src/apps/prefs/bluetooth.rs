@@ -1,5 +1,5 @@
 //! Bluetooth: the switch, the paired devices with what each is doing, and the devices nearby that can be paired
-//! (docs/bluetooth.md). Every button acts at once; a passkey to type shows in a small window of its own.
+//! (docs/drivers/bluetooth.md). Every button acts at once; a passkey to type shows in a small window of its own.
 //! Design: bluetooth/Bluetooth, light@1x.png; the passkey: wifi/Wi-Fi and Bluetooth in the bar, light@1x.png.
 use meokit::bt::{self, Adapter, Device, Link, Target};
 use meokit::fs;

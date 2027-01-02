@@ -1,5 +1,5 @@
 """A program that is started through a link is the program the link leads to: its app, its helpers, what counts
-as installed code and the dynamic linker it names are all judged there (docs/links-design.md). The links are
+as installed code and the dynamic linker it names are all judged there (docs/system/links-design.md). The links are
 planted (c3test/links.py); user/tests/linktest.c starts, maps and reports."""
 import os
 import struct

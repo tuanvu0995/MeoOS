@@ -1,4 +1,4 @@
-//! curl: the part of curl that scripts use, over the same client as wget (docs/https.md).
+//! curl: the part of curl that scripts use, over the same client as wget (docs/network/https.md).
 
 use crate::{file_name, report, write_all, STDOUT};
 use alloc::format;

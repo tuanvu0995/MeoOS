@@ -3,12 +3,12 @@
  *                 chacha20-poly1305@openssh.com. Re-keying is left off here (the library can do it; it has not
  *                 been tested on the OS yet), so a peer's second KEXINIT ends the connection
  *   auth          publickey (ssh-ed25519, ~/.ssh/authorized_keys) and password (/etc/shadow);
- *                 policy, configuration and the lockout table are in sshd_auth.c (docs/ssh.md)
+ *                 policy, configuration and the lockout table are in sshd_auth.c (docs/network/ssh.md)
  *   channels      one "session" channel per connection: shell or exec, with or without a pty. Exec without a
- *                 pty is binary-safe in both directions (docs/ssh.md): its input is a stream that only the
+ *                 pty is binary-safe in both directions (docs/network/ssh.md): its input is a stream that only the
  *                 client's EOF ends, as a pipe does, and no byte of it is a key. scp (net/scp.c) relies on it
  * The login loop and the channel code below are still this file's own; the library has both in a more general
- * form (ssh_auth_serve, ssh_conn_*), see docs/ssh-client-design.md section 3.
+ * form (ssh_auth_serve, ssh_conn_*), see docs/network/ssh-client-design.md section 3.
  * Not implemented: port forwarding, sftp. */
 #include "net.h"
 #include "proc.h"

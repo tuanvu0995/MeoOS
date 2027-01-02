@@ -1,5 +1,5 @@
 /* TEST PROGRAM (make TESTS=1, tools/proc-test.py): the atlases of the other interface sizes (proc/atlas.c,
- * docs/ui-scale.md), which are unpacked by the first program that reads them.
+ * docs/graphics/ui-scale.md), which are unpacked by the first program that reads them.
  *
  *   atlastest           starts four programs that draw at 125 and 150 % at once, then compares what they drew
  *                       with its own drawing, and checks that the range cannot be written

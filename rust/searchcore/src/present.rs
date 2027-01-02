@@ -1,5 +1,5 @@
 //! What the box shows besides the names: the place of a file, where the groups of rows start and how high
-//! the window is (docs/search.md, "Box").
+//! the window is (docs/ui/search.md, "Box").
 
 use crate::search::{Entry, Hit, Target};
 use alloc::format;

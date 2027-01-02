@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the pinned lists of the codec add-on (docs/codecs.md): which Debian files a computer downloads to get FFmpeg.
+"""Make the pinned lists of the codec add-on (docs/packages/codecs.md): which Debian files a computer downloads to get FFmpeg.
 
     python3 tools/codecs-list.py --snapshot 20261225T000000Z --keyring <keys.gpg> [--arch arm64] [--cache <dir>] \
         -o codecs/ffmpeg63-amd64.list --gstreamer codecs/gstlibav-amd64.list

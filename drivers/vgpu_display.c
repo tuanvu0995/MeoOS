@@ -1,4 +1,4 @@
-/* The display backend for virtio-gpu (include/display.h; docs/virtio-gpu.md): one 2D resource of screen size on
+/* The display backend for virtio-gpu (include/display.h; docs/graphics/virtio-gpu.md): one 2D resource of screen size on
  * scanout 0, backed by a buffer in guest memory. The pointer is the device's hardware cursor.
  *
  * The display server never waits for the device: it uses try_present(), which does nothing while a transfer reads
@@ -8,7 +8,7 @@
  * only notes the position. Nothing runs while nothing changes.
  *
  * present_buffer() makes another memory the backing of the screen's resource, so that a frame composed on the
- * GPU reaches the screen without a copy (docs/gpu-compositor.md). 'screen' guards which memory that is, for
+ * GPU reaches the screen without a copy (docs/graphics/gpu-compositor.md). 'screen' guards which memory that is, for
  * the scanout task and for the caller.
  *
  * Works with and without 3D: only 2D commands are used. */

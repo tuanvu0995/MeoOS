@@ -4,7 +4,7 @@
  * and the "bt" command. The task starts with the adapter and reads what was saved in SAVED_FILE (root only):
  * whether Bluetooth is on, and the paired devices with their keys. While it is off nothing is sent to the
  * adapter. While it is on, the paired devices are connected again whenever they are in reach.
- * See docs/bluetooth.md. */
+ * See docs/drivers/bluetooth.md. */
 #include "kernel.h"
 #include "ksync.h"
 #include "c3os.h"
@@ -326,7 +326,7 @@ static void event(void *arg, const struct bt_event *e)
 }
 
 /* ---- the task ---- */
-/* The vendor's patch for this adapter, if the user installed one (docs/firmware.md): in FW_DIR as Linux names it
+/* The vendor's patch for this adapter, if the user installed one (docs/drivers/firmware.md): in FW_DIR as Linux names it
  * (bt_bcm_fw_file), else FW_OLD. The setup state is zeroed here for every open. */
 static void load_firmware(struct hci_transport *t)
 {

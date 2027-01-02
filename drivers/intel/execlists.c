@@ -3,7 +3,7 @@
  *
  * Registers are written through wr() only, which refuses anything outside allowed().
  *
- * On hardware: "State" in docs/intel-render-design.md. */
+ * On hardware: "State" in docs/graphics/intel-render-design.md. */
 #include <stddef.h>
 #include <string.h>
 #include "execlists.h"
@@ -604,7 +604,7 @@ static enum el_state take_over(struct igd_execlists *e)
         e->before[i].hws = rd(e, base + EL_HWS_PGA);
         e->before[i].mi_mode = rd(e, base + EL_MI_MODE);
     }
-    /* bits 0 and 1 turn the hardware's privilege checks of batches off (docs/intel-render-design.md) */
+    /* bits 0 and 1 turn the hardware's privilege checks of batches off (docs/graphics/intel-render-design.md) */
     say(e, "GFX_MODE of the render and copy engines, render in the low half",
         (e->before[0].mode & 0xffff) | e->before[1].mode << 16);
     for (uint32_t i = 0; i < 4; i++) e->before_pat[i] = rd(e, EL_PAT(i));

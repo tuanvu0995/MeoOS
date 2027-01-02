@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prove "kexec" on the emulated PC (docs/kexec.md).
+"""Prove "kexec" on the emulated PC (docs/kernel/kexec.md).
 
     SSH_KEY=<private key> tools/kexec-test.py <dir with senos-pc.ext> <second c3os.bin>
 

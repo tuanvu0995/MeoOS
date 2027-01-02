@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Generate the app lists from the app folders, so that adding an app edits no shared file (docs/app-layout.md).
+"""Generate the app lists from the app folders, so that adding an app edits no shared file (docs/development/app-layout.md).
 
     tools/genapps.py [--tests] [--program <name>]... <out directory> <package.conf>...
 
-Each package.conf (docs/packages.md) sits next to the app's main.rs; its folder name is the app id and the name of
+Each package.conf (docs/packages/packages.md) sits next to the app's main.rs; its folder name is the app id and the name of
 the command. Writes discovered.c (the table of the display server: name, id, glyph, icon), and leaves the file alone
 when it did not change. It stops when a folder lacks the file
 "system" or takes a name that something else has (tools/appnames.py). A folder with a file "test-only" is listed
@@ -95,7 +95,7 @@ def main():
     for p, (app, _, _, _, _) in read:
         if not (p.parent / "system").exists():
             die("%s: an app folder is part of the system image and runs without the sandbox; say so with a file named"
-                " 'system' in %s, or ship the app as a package (docs/app-layout.md)" % (p, p.parent))
+                " 'system' in %s, or ship the app as a package (docs/development/app-layout.md)" % (p, p.parent))
     check_names([(p, a[0], a[1]) for p, a in read], *taken_names(programs))
     out.mkdir(parents=True, exist_ok=True)
     apps = [a for p, a in read if (tests or not (p.parent / "test-only").exists()) and not (p.parent / "hidden").exists()]

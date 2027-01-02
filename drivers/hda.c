@@ -3,7 +3,7 @@
  * QEMU: -device ich9-intel-hda -device hda-duplex,audiodev=a0 -audiodev <backend>,id=a0
  *
  * Built only with "make AUDIO=1". Tested in QEMU (amd64) by tools/audio-qemu-test.py and on the speakers of a
- * MacBook Pro 13" Early 2015; not on the PC (docs/audio-design.md, "Intel HDA").
+ * MacBook Pro 13" Early 2015; not on the PC (docs/system/audio-design.md, "Intel HDA").
  *
  * Only the controllers on a short list are taken (hda_policy.c), and only where no IOMMU stands between them and
  * memory. A graphics card's HDMI sound function is never touched. Of the codecs behind the

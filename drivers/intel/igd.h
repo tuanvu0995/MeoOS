@@ -9,7 +9,7 @@
  * The core (igd.c) reaches the machine only through struct igd_host, so it runs unchanged against the mock
  * of tests/host/igd_test.c and igd8_test.c. igd_c3os.c is the glue to the kernel and include/display.h.
  *
- * On hardware: "Status" in docs/intel-gpu-design.md. */
+ * On hardware: "Status" in docs/graphics/intel-gpu-design.md. */
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>
@@ -77,7 +77,7 @@ struct igd {
     bool scaled;                        /* the firmware scales this plane to the panel (pipe scaler on) */
     uint32_t vtotal_reg;                /* the transcoder's vertical timing: (total - 1) << 16 | (visible - 1) */
     uint32_t cursor_saved;              /* what the generation's cursor_setup() changed, for cursor_release() */
-    /* global GTT: one allocator for everything the driver maps (see docs/intel-gpu-design.md) */
+    /* global GTT: one allocator for everything the driver maps (see docs/graphics/intel-gpu-design.md) */
     uint32_t ggtt_floor, ggtt_top;      /* free range, bytes; handed out from the top downwards */
     uint32_t ggtt_end;                  /* end of what both the GTT and the aperture reach */
     /* scanout: buf[0] is the firmware's framebuffer, buf[1] and buf[2] ours while flips are on */

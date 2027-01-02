@@ -19,7 +19,7 @@ static bool quiet;              /* the file is the one already reported on: do n
 static const char default_config[] =
     "# MeoOS SSH server configuration. Changes apply to the next connection (Port: after a\n"
     "# reboot). Sessions that are open stay open.\n"
-    "# One \"Keyword value\" per line; unknown lines are logged and ignored. See docs/ssh.md.\n"
+    "# One \"Keyword value\" per line; unknown lines are logged and ignored. See docs/network/ssh.md.\n"
     "\n"
     "#Port 22\n"
     "\n"
@@ -245,7 +245,7 @@ bool sshd_auth_password(const char *name, const char *password, struct user *out
  *
  * When all LOCK_SLOTS are taken, a new address replaces the entry that is not locked and failed
  * longest ago, or, if every entry is locked, the one whose lock ends first. An attacker with more
- * addresses than slots can therefore push entries out; see the limits in docs/ssh.md. */
+ * addresses than slots can therefore push entries out; see the limits in docs/network/ssh.md. */
 #define LOCK_SLOTS  8
 #define LOCK_FREE   5
 #define LOCK_BASE   30

@@ -1,4 +1,4 @@
-//! The front part's side of the codec add-on (docs/video.md, "The codec add-on"). Before every player it makes the
+//! The front part's side of the codec add-on (docs/apps/video.md, "The codec add-on"). Before every player it makes the
 //! pipes and the picture memory that a decoder would need; when the player says what its film needs, the decoder is
 //! started on the other ends and the same player goes on. When the add-on is not installed and the pictures need it,
 //! Software is asked for it.
@@ -11,7 +11,7 @@ use meokit::process::{Child, Command, Stdio};
 use meokit::sys;
 use video_core::codec::{CodecId, MEMORY_BYTES};
 
-/// There is an add-on for this processor (docs/codecs.md).
+/// There is an add-on for this processor (docs/packages/codecs.md).
 pub const AVAILABLE: bool = cfg!(target_arch = "x86_64");
 /// The files without which the add-on is not installed: its version, and the dynamic loader that the decoder names.
 /// The loader is looked for here because starting a program without it does not fail: the program ends at once.
@@ -41,7 +41,7 @@ pub fn check() -> Option<i32> {
 }
 
 /// The decoder program with the four rights taken: what the kernel asks of a program that may load the libraries
-/// (docs/sandbox-design.md, "The codec folder").
+/// (docs/security/sandbox-design.md, "The codec folder").
 fn helper(argument: &str) -> Command {
     let mut command = Command::new("video-decoder");
     command.arg(argument);

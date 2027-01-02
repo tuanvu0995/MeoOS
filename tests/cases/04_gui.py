@@ -586,7 +586,7 @@ def test_several_windows(vm):
 
 
 def test_windows_are_not_a_fixed_number(vm):
-    """There is no window limit but memory (docs/gui.md, "How many windows"): more apps than the old table of 12
+    """There is no window limit but memory (docs/graphics/gui.md, "How many windows"): more apps than the old table of 12
     had room for all get a window, keep working, and all of them go again."""
     for i in range(20):
         vm.sh('counter &', ok=True)

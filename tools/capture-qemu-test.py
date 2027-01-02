@@ -4,7 +4,7 @@
 usage: tools/capture-qemu-test.py [build directory] [--venus]     (default: build-arm64)
 
 Builds a test image in the build directory (make TESTS=1). --venus runs the capture calls again while a
-composer draws the screen (docs/gpu-compositor.md): it needs a QEMU with Venus (MAC_TEST_QEMU or QEMU) and
+composer draws the screen (docs/graphics/gpu-compositor.md): it needs a QEMU with Venus (MAC_TEST_QEMU or QEMU) and
 opens a window on the host. The probe is the C program
 user/tests/captest.c, whose manifest asks for Screen Recording: in the system image it is a system app; the
 same program is packaged as an app of the OS vendor (signed with the build's test vendor key) and of a third

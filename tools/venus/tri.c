@@ -1,5 +1,5 @@
-/* A triangle with a vertex and a fragment shader, drawn off screen: on Venus (docs/gpu-device.md) or on an Intel
- * GPU with ANV (docs/intel-render-design.md).
+/* A triangle with a vertex and a fragment shader, drawn off screen: on Venus (docs/graphics/gpu-device.md) or on an Intel
+ * GPU with ANV (docs/graphics/intel-render-design.md).
  *   tri              draws it once and checks the pixels; ends with "tri: passed"
  *   tri window [s] [width height] [nowait]
  *                    shows it turning in a window for s seconds (default 30) or until the window is closed. Every

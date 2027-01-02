@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the pinned list of the developer tools (docs/developer-tools.md): which Debian packages `devtools install`
+"""Make the pinned list of the developer tools (docs/packages/developer-tools.md): which Debian packages `devtools install`
 downloads to get gcc and make, and which links it makes.
 
     python3 tools/devtools-list.py --snapshot 20261225T000000Z --keyring <keys.gpg> [--cache <dir>] \\
@@ -26,7 +26,7 @@ LEFT_OUT = ("libasan8", "libtsan2", "libhwasan0", "liblsan0", "libubsan1", "libc
 SKIPPED = ("usr/share/doc", "usr/share/man", "usr/share/info", "usr/share/locale", "usr/share/lintian",
            "usr/share/bash-completion", "etc", "var")
 # Debian gives git one name for each built-in command, all links to one file. git runs a built-in by itself, and one
-# folder of senfs cannot hold that many names of one file (docs/developer-tools.md): these are not made.
+# folder of senfs cannot hold that many names of one file (docs/packages/developer-tools.md): these are not made.
 GIT_BUILTIN = ("usr/lib/git-core/git-", "usr/lib/git-core/git")
 # Names that Debian makes when a package is configured, not in its files: (name, what it leads to)
 MADE = (("usr/bin/cc", "usr/bin/gcc"), ("usr/bin/sh", "usr/bin/dash"))

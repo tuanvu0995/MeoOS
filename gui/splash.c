@@ -1,4 +1,4 @@
-/* The boot, shutdown and panic screens (include/splash.h, docs/boot-screen.md). No text in normal operation:
+/* The boot, shutdown and panic screens (include/splash.h, docs/ui/boot-screen.md). No text in normal operation:
  * the logo on a plain background, at boot with a progress bar under it.
  *
  * Machine independent: all it needs is a struct display (include/display.h). Where the CPU can draw on the

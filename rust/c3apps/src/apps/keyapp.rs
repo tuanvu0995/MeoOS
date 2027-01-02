@@ -1,4 +1,4 @@
-//! KeyApp: the system vault for passwords, secure notes and keys (docs/keyapp-design.md).
+//! KeyApp: the system vault for passwords, secure notes and keys (docs/security/keyapp-design.md).
 //! The vault format and all cryptography are in the `keyvault` crate, which runs in this program's own
 //! process; this file is the window, the login-password flow and the seams to the rest of the system
 //! (include/keyapp.h: three system calls that only this program may make).

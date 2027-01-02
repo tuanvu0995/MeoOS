@@ -1,4 +1,4 @@
-/* trackpad.h - multitouch trackpads (docs/pointer.md, "Trackpads").
+/* trackpad.h - multitouch trackpads (docs/ui/pointer.md, "Trackpads").
  *
  * A trackpad driver turns fingers into what they did (struct trackpad_touch) and hands that to
  * hidinput_trackpad(). Its events have the kind VINPUT_TRACKPAD, so the display server can tell them from a

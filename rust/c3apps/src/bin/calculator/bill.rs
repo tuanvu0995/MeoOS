@@ -1,5 +1,5 @@
 //! The bill: committed lines, the running total, the line being typed, undo, and the text that Copy, Copy total
-//! and Export CSV make. No screen and no system calls: tested on the host. docs/calculator.md.
+//! and Export CSV make. No screen and no system calls: tested on the host. docs/apps/calculator.md.
 
 use crate::dec::{Dec, MathError};
 use crate::expr;

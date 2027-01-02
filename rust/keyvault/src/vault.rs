@@ -1,5 +1,5 @@
 //! The vault: header with key slots, one encrypted body, items with individually sealed secrets.
-//! Format and rationale: docs/keyapp-design.md, sections 3 and 4.
+//! Format and rationale: docs/security/keyapp-design.md, sections 3 and 4.
 
 use crate::mono::{self, Secret, KEY_LEN, MAC_LEN, NONCE_LEN};
 use alloc::string::String;
@@ -556,7 +556,7 @@ impl Vault {
         self.open_field(id, FIELD_NOTE, &it.note)
     }
 
-    // ---- web logins of apps (docs/keyapp-design.md, "Web passwords") ----
+    // ---- web logins of apps (docs/security/keyapp-design.md, "Web passwords") ----
     // `owner` must come from the kernel, never from the app.
 
     /// The logins `owner` saved for `origin`, and only those: never a user's item or another app's.

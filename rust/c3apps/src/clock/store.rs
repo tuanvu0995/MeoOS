@@ -12,7 +12,7 @@
 //!
 //! `city`, `alarm` and `lap` lines repeat, in display order. Reading never fails: a line that is not
 //! understood, a value out of range or an entry over a limit is left out, so a damaged file costs the
-//! entries that were damaged and nothing else. The exact fields are in docs/clock.md.
+//! entries that were damaged and nothing else. The exact fields are in docs/apps/clock.md.
 
 use super::alarms::{AlarmItem, MAX_ALARMS};
 use super::mark::Mark;

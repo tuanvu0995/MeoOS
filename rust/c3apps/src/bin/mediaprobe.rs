@@ -1,4 +1,4 @@
-//! TEST PROGRAM, in the image only with `make TESTS=1`: publishes an entry of "what plays" (docs/media-controls.md)
+//! TEST PROGRAM, in the image only with `make TESTS=1`: publishes an entry of "what plays" (docs/ui/media-controls.md)
 //! and prints the commands it is sent.
 //!
 //!     mediaprobe TITLE [SECONDS]

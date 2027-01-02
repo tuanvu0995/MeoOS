@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the MeoOS root CA bundle (docs/https.md) from a PEM file of trusted root certificates.
+"""Build the MeoOS root CA bundle (docs/network/https.md) from a PEM file of trusted root certificates.
 
     tools/mkcabundle.py cacert.pem roots.c3ca               convert a PEM bundle
     tools/mkcabundle.py --fetch data/ca                     download Mozilla's set as published by the curl

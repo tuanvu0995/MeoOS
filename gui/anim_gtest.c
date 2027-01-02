@@ -1,4 +1,4 @@
-/* animtest: window transitions against what must interrupt them (docs/animations.md, "Test"). Only in a test
+/* animtest: window transitions against what must interrupt them (docs/ui/animations.md, "Test"). Only in a test
  * build (make TESTS=1), with a composer attached in "composer mode scene" and a user signed in;
  * tools/anim-qemu-test.py drives it and types the keys.
  *   animtest <change> <prompt>   change: open close minimize restore maximize unmaximize
@@ -202,7 +202,7 @@ static void gone(const char *change)
 }
 
 APP(animtest, "<change> <prompt> [user] | close-during | resize-during | off | many | gone <change>",
-    "test: window transitions and what interrupts them (docs/animations.md)")
+    "test: window transitions and what interrupts them (docs/ui/animations.md)")
 {
     failed = 0;
     if (argc >= 3 && !strcmp(argv[1], "gone")) gone(argv[2]);

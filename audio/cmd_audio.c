@@ -1,4 +1,4 @@
-/* Sound commands: beep, play, record, volume (docs/shell.md, docs/audio-design.md). Each runs as a task of its own
+/* Sound commands: beep, play, record, volume (docs/system/shell.md, docs/system/audio-design.md). Each runs as a task of its own
  * (APP), so Ctrl-C ends a long "play"; the audio task then closes the stream that task left open.
  * Built only with "make AUDIO=1", like the rest of audio/; tools/audio-qemu-test.py runs them in QEMU. */
 #include "c3os.h"

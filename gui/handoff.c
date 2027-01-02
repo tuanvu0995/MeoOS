@@ -1,4 +1,4 @@
-/* handoff.c - handing data from one app to another (include/handoff.h, docs/handoff.md; gui/handoff_server.h).
+/* handoff.c - handing data from one app to another (include/handoff.h, docs/apps/handoff.md; gui/handoff_server.h).
  *
  * The sheet is part of the display server, like the administrator dialog: the sender cannot draw over it, word it
  * or answer it, and injected input is dropped while it is up. It is answered later: the sender's call does not wait

@@ -3,7 +3,7 @@ name = "software"
 version = "0.1.0"
 edition = "2021"
 license = "AGPL-3.0-or-later"
-description = "The Software app of MeoOS and the repository part of the `pkg` command (docs/repositories.md)"
+description = "The Software app of MeoOS and the repository part of the `pkg` command (docs/packages/repositories.md)"
 
 [[bin]]
 name = "software"

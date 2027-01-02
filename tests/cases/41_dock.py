@@ -1,4 +1,4 @@
-"""The top bar's menus and the dock (docs/gui.md, "The top bar"; docs/dock.md)."""
+"""The top bar's menus and the dock (docs/graphics/gui.md, "The top bar"; docs/ui/dock.md)."""
 import re
 from c3test import *
 

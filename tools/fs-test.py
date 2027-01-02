@@ -153,7 +153,7 @@ def test_vfs():
     case("vfs-excl", "cp -n (exclusive create): an existing file is not replaced, a new one is made",
          ok and out.split() == ["cp:", "two:", "File", "exists", "two", "one"], out)
     # two tasks create the same 60 names exclusively at the same time: every name is made by exactly one of them
-    # as two scripts: the shell runs no whole loop in the background (docs/shell.md)
+    # as two scripts: the shell runs no whole loop in the background (docs/system/shell.md)
     for name, source, mark in (("a", "one", "A"), ("b", "two", "B")):
         sh("echo 'i=0; while [ $i -lt 60 ]; do cp -n %s race/f$i && echo %s >> win%s; i=$((i+1)); done' > %s.sh" %
            (source, mark, mark, name))

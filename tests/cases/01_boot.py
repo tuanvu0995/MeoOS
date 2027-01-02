@@ -62,7 +62,7 @@ def test_display_is_up(vm):
     wins, info = vm.wininfo()
     check_eq(wins, [], "windows right after boot")
     check(img.colors(0, 0, img.w, info['bar']) >= 3, "the top bar is blank")
-    # the desktop is one flat color (docs/design-system.md); a black screen there means it was never painted
+    # the desktop is one flat color (docs/ui/design-system.md); a black screen there means it was never painted
     corner = (img.w - 40, img.h - 40, 32, 32)
     check_eq(img.colors(*corner, step=4), 1, "colors in a corner of the empty desktop")
     check(any(img.crop_bytes(*corner)), "the desktop is black")

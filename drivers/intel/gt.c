@@ -1,4 +1,4 @@
-/* gt.h. The numbers are those of Linux i915 v6.12 (NOTICE.md). On hardware: "State" in docs/intel-render-design.md. */
+/* gt.h. The numbers are those of Linux i915 v6.12 (NOTICE.md). On hardware: "State" in docs/graphics/intel-render-design.md. */
 #include <stdbool.h>
 #include <stddef.h>
 #include "gt.h"
@@ -35,7 +35,7 @@ static const struct igd_reg workarounds[] = {
 /* Registers that a batch without privilege may also reach (tgl_whitelist_build); the low bits are the access:
  * bit 28 read only, bit 0 four registers. The last two are the opposite, ours and not i915's: the manual's own list lets
  * a batch write PTBR_PAGE_POOL_SIZE and OVR_CHICKEN2 of the position engine, and the driver cannot take back what one
- * program leaves there (docs/intel-render-design.md, "Denied"). */
+ * program leaves there (docs/graphics/intel-render-design.md, "Denied"). */
 static const uint32_t render_nonpriv[] = { 0x2348 | BIT_(28) | 1, 0x7010, 0x7018, 0x7304,
                                            0x18590 | IGD_NONPRIV_DENY, 0x185a0 | IGD_NONPRIV_DENY };
 static const uint32_t copy_nonpriv[] = { (BCS + 0x3a8) | BIT_(28) };
@@ -96,7 +96,7 @@ _Static_assert(COUNT(render_ctx) <= IGD_CTX_REGS && COUNT(copy_ctx) <= IGD_CTX_R
 #define GPR(reg)            DATA(reg), DATA(reg + 4), DATA(reg + 8), DATA(reg + 12), \
                             DATA(reg + 16), DATA(reg + 20), DATA(reg + 24), DATA(reg + 28)
 
-/* The registers of Intel's manual, TGL vol. 8, "User Mode Non-Privileged Registers" (docs/intel-render-design.md,
+/* The registers of Intel's manual, TGL vol. 8, "User Mode Non-Privileged Registers" (docs/graphics/intel-render-design.md,
  * "What one program leaves behind") */
 static const struct igd_reg client_regs[] = {
     DATA(0x2400), DATA(0x2404), DATA(0x2408), DATA(0x240c), DATA(0x2410), DATA(0x2414), DATA(0x2418),  /* predicate */

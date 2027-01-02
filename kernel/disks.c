@@ -1,4 +1,4 @@
-/* The disks of the machine (include/disks.h, docs/disks-design.md). Every disk is read-only here; the one path
+/* The disks of the machine (include/disks.h, docs/system/disks-design.md). Every disk is read-only here; the one path
  * to a driver's write function is job_write(), inside the one disk job and its declared ranges.
  *
  * Two kinds of lock. 'table' guards the list itself and is never held across a driver call, so that a driver may
@@ -18,12 +18,12 @@
 /* The version of a kernel that may write internal disks carries these marks: tools/c3update.py refuses to make an
  * update package of it. The two flags are two policies over one write path, and neither grants the other's. */
 #ifdef DISK_INTERNAL_GRANT
-#define INTERNAL_GRANT  true            /* docs/disks-design.md 6.2: the installer */
+#define INTERNAL_GRANT  true            /* docs/system/disks-design.md 6.2: the installer */
 #else
 #define INTERNAL_GRANT  false
 #endif
 #ifdef DISK_INTERNAL_ERASE
-#define INTERNAL_ERASE  true            /* docs/disks-design.md 6.3: the Disks app, on a virtual machine only */
+#define INTERNAL_ERASE  true            /* docs/system/disks-design.md 6.3: the Disks app, on a virtual machine only */
 #else
 #define INTERNAL_ERASE  false
 #endif
@@ -339,7 +339,7 @@ void disk_erase_verdict(uint32_t id, const struct disk_scan *s, uint8_t *lock, u
     *warning = warning_of(erase_found(e, s));
 }
 
-/* ---- the one job that writes (docs/disks-design.md 6.2) ---- */
+/* ---- the one job that writes (docs/system/disks-design.md 6.2) ---- */
 
 static struct {
     bool running, ran;

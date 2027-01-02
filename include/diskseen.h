@@ -1,5 +1,5 @@
 /* The disk as it was when somebody was asked about it, and the check that it still is that disk (lib/diskseen.c,
- * docs/disks-design.md 6.2). The identity is asked of the hardware again each time, not of the list. No heap and
+ * docs/system/disks-design.md 6.2). The identity is asked of the hardware again each time, not of the list. No heap and
  * no kernel services: tests/host/diskseen_test.c. */
 #pragma once
 #include "gpt.h"

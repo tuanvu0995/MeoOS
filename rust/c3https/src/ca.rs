@@ -1,4 +1,4 @@
-//! The root CA bundle: which certificate authorities the system trusts (docs/https.md).
+//! The root CA bundle: which certificate authorities the system trusts (docs/network/https.md).
 //!
 //! Every program that uses this crate carries a bundle (data/ca/roots.c3ca, read-only like the program).
 //! A newer one may be installed on the data partition as [`USER_BUNDLE`]; it is used only if it is

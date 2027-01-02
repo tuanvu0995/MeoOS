@@ -1,4 +1,4 @@
-/* The inbound firewall (docs/firewall.md). Every IPv4 packet passes fw_ip4_input() before the stack looks at
+/* The inbound firewall (docs/network/firewall.md). Every IPv4 packet passes fw_ip4_input() before the stack looks at
  * it; while the firewall is enabled, a new TCP connection or UDP datagram gets in only if a rule or an opening
  * of a listening service allows it, or if it answers UDP that this machine sent. Outgoing traffic is free.
  *

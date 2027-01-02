@@ -1,4 +1,4 @@
-/* tests.h: the commands and registers the manual leaves open (docs/intel-render-design.md). Every target is harmless:
+/* tests.h: the commands and registers the manual leaves open (docs/graphics/intel-render-design.md). Every target is harmless:
  * a register write whose mask changes nothing, commands that ask for something the driver takes back.
  *
  * No run on hardware is recorded. */

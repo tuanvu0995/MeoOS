@@ -1,6 +1,6 @@
 /* Orderly shutdown and restart. Every way of switching the system off or restarting it on purpose comes here
  * (the reboot and poweroff commands, the power menu of the display server, the updater, the system call of
- * apps), so that what is in memory reaches the disk first. See docs/reliability.md ("Shutdown and restart"). */
+ * apps), so that what is in memory reaches the disk first. See docs/system/reliability.md ("Shutdown and restart"). */
 #include "kernel.h"
 #include "audio.h"
 #include "hal.h"
@@ -50,7 +50,7 @@ static __attribute__((noreturn)) void power_off(void)
     if (block_shutdown()) kprintf("[power] the disk did not confirm the last flush\n");
     task_to_boot_core();                /* the one that must do what follows: a new kernel starts on it */
     smp_stop_others();                  /* the reset is issued while one core runs. After vfs_shutdown(), and
-                                           with interrupts on: docs/smp.md, "Stopping the other cores" */
+                                           with interrupts on: docs/kernel/smp.md, "Stopping the other cores" */
     task_sleep(100);                    /* let the console print its last characters */
     bool parked = platform_cpus_park();
     if (!parked && !plan.jump) kprintf("[power] not every core stopped: going on\n");

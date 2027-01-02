@@ -1,4 +1,4 @@
-/* Names and paths of helper programs (proc/helper.c, docs/helpers.md) */
+/* Names and paths of helper programs (proc/helper.c, docs/packages/helpers.md) */
 #include <string.h>
 #include "helper.h"
 #include "test.h"

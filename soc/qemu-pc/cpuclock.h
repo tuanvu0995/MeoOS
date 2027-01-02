@@ -1,6 +1,6 @@
 /* The PC's backends of the processor power front (include/cpupower.h): Intel HWP and Enhanced SpeedStep for the
  * clock (cpuclock_hwp.c, cpuclock_eist.c), MWAIT for deep idle (cpuidle_mwait.c) and RAPL for the package energy
- * (rapl.c). The list and the CPUID helpers they share are in cpuclock.c. docs/cpu-power.md. */
+ * (rapl.c). The list and the CPUID helpers they share are in cpuclock.c. docs/platforms/cpu-power.md. */
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>

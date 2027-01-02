@@ -32,7 +32,7 @@ struct fw_rule {
     char     name[FW_NAME_MAX];      /* empty, or the service or app whose openings the rule is about */
 };
 
-/* The user's yes to an app that asked for a port (docs/firewall.md, "Ports of apps"). It opens nothing by
+/* The user's yes to an app that asked for a port (docs/network/firewall.md, "Ports of apps"). It opens nothing by
  * itself: the app asks again each time it runs, and is then not asked a second time. */
 struct fw_grant {
     char     app[FW_NAME_MAX];

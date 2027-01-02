@@ -18,7 +18,7 @@ Environment: the same as tests/run.sh (ARCH, BUILD, C3_KERNEL, C3_MEM, C3_OUT, .
   C3_SOAK_LEAK_LIMIT=65536    bytes the heap may stay above its level after the first round
 Output: one line per round on the terminal, and <out>/soak.csv (seconds, round, heap bytes, heap blocks, tasks).
 
-Checked: 5 minutes on ARM64 with 2 cores under HVF (docs/smp.md).
+Checked: 5 minutes on ARM64 with 2 cores under HVF (docs/kernel/smp.md).
 """
 import os
 import re

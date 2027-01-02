@@ -1,4 +1,4 @@
-/* Starting another kernel without the firmware (docs/kexec.md): "kexec <file> <sha256>" reads a c3os.bin,
+/* Starting another kernel without the firmware (docs/kernel/kexec.md): "kexec <file> <sha256>" reads a c3os.bin,
  * checks it, shuts the system down as for a restart, stops every device's DMA and enters the new kernel at
  * start64 with the boot_info the UEFI stage handed to this one. Nothing is written to the stick's kernel or to
  * the firmware: a power cycle starts the kernel on the stick again.

@@ -1,4 +1,4 @@
-/* keyask.c - web passwords through KeyApp (include/keyapp.h; docs/keyapp-design.md, "Web passwords"). One
+/* keyask.c - web passwords through KeyApp (include/keyapp.h; docs/security/keyapp-design.md, "Web passwords"). One
  * request waits at a time. The app's window is where the dialog goes; the "keyapp ask" task that the system
  * started for the user, and only that one, may read the request, put its window there and answer. That task
  * stays after an answer, holding the vault open for a few minutes (rust/c3apps/src/apps/keyask.rs).

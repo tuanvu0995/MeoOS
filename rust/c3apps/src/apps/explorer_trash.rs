@@ -1,4 +1,4 @@
-//! Files: the Trash. The view of the trash (docs/ui-guide.md, "Files") with Restore, Delete permanently and
+//! Files: the Trash. The view of the trash (docs/ui/ui-guide.md, "Files") with Restore, Delete permanently and
 //! Empty Trash, and moving items of a folder into it. The window, its toolbar and its sidebar are explorer.rs;
 //! what the Trash does on disk is `crate::trash`; texts and checks without drawing are `crate::trash_rules`.
 //!

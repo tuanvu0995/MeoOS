@@ -2,7 +2,7 @@
 name = "c3audio"
 version = "0.1.0"
 edition = "2021"
-description = "Sound for apps: /dev/dsp and /dev/mixer, and an output that is fed decoded samples (no_std; see docs/audio-design.md)"
+description = "Sound for apps: /dev/dsp and /dev/mixer, and an output that is fed decoded samples (no_std; see docs/system/audio-design.md)"
 
 [lib]
 crate-type = ["rlib"]

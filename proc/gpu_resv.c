@@ -1,4 +1,4 @@
-/* The buffers of a submission and the fences on them (docs/gpu-device.md, "Buffer fences"): gpu_fence_hold(),
+/* The buffers of a submission and the fences on them (docs/graphics/gpu-device.md, "Buffer fences"): gpu_fence_hold(),
  * implicit synchronisation between files and programs that share a buffer, and the sync files in and out of a
  * buffer's descriptor.
  *

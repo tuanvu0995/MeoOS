@@ -557,7 +557,7 @@ static void column(char *to, size_t max, const char *s, bool spaces)
 }
 
 /* /proc/procs: a header, then one line per process. The format is an interface (Task Manager, tests): it is
- * specified in docs/syscall-design.md, change both together. fs/proc.c sizes the buffer from the longest
+ * specified in docs/kernel/syscall-design.md, change both together. fs/proc.c sizes the buffer from the longest
  * possible line: a longer line needs a larger size there. Only whole lines are ever written. */
 int proc_gen_procs(char *b, int max)
 {

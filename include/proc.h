@@ -1,7 +1,7 @@
 /* proc.h - user processes: one address space per app, entered through system calls only.
  *
  * A process is a kernel task (struct task) with task->proc set. The task's stack is the process's kernel
- * stack: system calls run on it as ordinary kernel code and may sleep. See docs/syscall-design.md. */
+ * stack: system calls run on it as ordinary kernel code and may sleep. See docs/kernel/syscall-design.md. */
 #pragma once
 #include "kernel.h"
 #include "mm.h"
@@ -212,10 +212,10 @@ struct proc {
     uint32_t   update_version;          /* the updated copy that runs (proc/sysupdate.c), 0: the factory one */
     uint32_t   started_ms;              /* when the program was loaded */
     bool       hw_fault;                /* a fault of the processor that no handler took ended it */
-    bool       helper;                  /* a helper of an installed app, from its libexec/ (docs/helpers.md) */
+    bool       helper;                  /* a helper of an installed app, from its libexec/ (docs/packages/helpers.md) */
     bool       app_task;                /* the loader's input: proc_start.app_task, for the program being loaded */
-    bool       developer;               /* the developer mark: proc_is_developer(), docs/developer-mark.md */
-    bool       composer;                /* the GPU composer's role (docs/gpu-compositor.md, "Who may compose"). Set
+    bool       developer;               /* the developer mark: proc_is_developer(), docs/security/developer-mark.md */
+    bool       composer;                /* the GPU composer's role (docs/graphics/gpu-compositor.md, "Who may compose"). Set
                                            at the start from proc_start.composer; vfork(), fork() and execve()
                                            do not pass it on */
     bool       of_caller;               /* the loader's input: app_id and manifest are set and stay (proc_take_identity) */
@@ -240,7 +240,7 @@ struct proc {
     uint64_t   faults;
 };
 
-/* Does this process carry the developer mark (docs/developer-mark.md)? The one question to ask about it. Only the
+/* Does this process carry the developer mark (docs/security/developer-mark.md)? The one question to ask about it. Only the
  * process layer sets it, when a program is loaded and before perm_proc_start(). false for NULL (a kernel task). */
 static inline bool proc_is_developer(const struct proc *p) { return p && p->developer; }
 
@@ -296,7 +296,7 @@ static inline bool proc_mm_lock(struct proc *p)
 }
 static inline void proc_mm_unlock(struct proc *p, bool locked) { if (locked) rmutex_unlock(&p->mem->lock); }
 
-/* Was this process started without the network (C3_SPAWN_NO_NET, docs/helpers.md)? For the socket layer: it must
+/* Was this process started without the network (C3_SPAWN_NO_NET, docs/packages/helpers.md)? For the socket layer: it must
  * refuse such a process every socket family that leaves the machine. Local sockets stay open to it. */
 static inline bool proc_no_net(const struct proc *p) { return (p->deny & PROC_NO_NET) != 0; }
 
@@ -320,7 +320,7 @@ static inline bool code_trusted_file(const struct vstat *st) { return !st->uid &
  * way? (proc/exec.c) */
 bool proc_file_is_roots(const char *path);
 
-/* Who may be told of whom (docs/sandbox-design.md, "What an app sees of other processes"). Confined: the code of
+/* Who may be told of whom (docs/security/sandbox-design.md, "What an app sees of other processes"). Confined: the code of
  * a package, so an installed app, its helpers and its background tasks, and a system program that runs an outside
  * dynamic linker. System programs, programs run by their path
  * from anywhere else and kernel tasks are not. */
@@ -331,7 +331,7 @@ static inline bool proc_confined(const struct proc *p)
 
 /* May `viewer`, the calling process (NULL: a kernel task), be told of task `t`? A confined process learns of its
  * own app's processes only, those of the same user. One with the developer mark learns of itself and what
- * descends from it (docs/developer-mark.md). The caller keeps t's process alive (arch_irq_save()). */
+ * descends from it (docs/security/developer-mark.md). The caller keeps t's process alive (arch_irq_save()). */
 static inline bool proc_may_see(const struct proc *viewer, const struct task *t)
 {
     if (proc_is_developer(viewer)) return task_descends(task_home(t), viewer->first.task);
@@ -633,7 +633,7 @@ static inline bool confine_hides(const struct proc *p, const char *name)
 
 /* ioctl(FICLONE) on the open file out_kfd (proc/copyrange.c) */
 long  proc_clone_file(struct proc *p, int out_kfd, int in_fd);
-/* How the last name of a path is taken (docs/links-design.md). 0: a link there is followed, the name exists. */
+/* How the last name of a path is taken (docs/system/links-design.md). 0: a link there is followed, the name exists. */
 enum {
     PATH_NOFOLLOW   = 1,    /* a link as the last name is meant itself; with a "/" after it, its target */
     PATH_CREATE     = 2,    /* it may be missing; through a followed dangling link, the target is what is made */
@@ -700,7 +700,7 @@ uint64_t arch_user_hwcap(void);             /* AT_HWCAP: the CPU features a prog
 
 /* ---- shared read-only page and system image ---- */
 void  syspage_init(void);
-/* The atlases and icon masks of the interface sizes 90, 125 and 150 % (proc/atlas.c, docs/ui-scale.md) */
+/* The atlases and icon masks of the interface sizes 90, 125 and 150 % (proc/atlas.c, docs/graphics/ui-scale.md) */
 uint64_t atlas_art_user(void);                  /* the icon art in programs, 0: no memory for it */
 void  atlas_syspage(struct c3_syspage *sp);     /* where programs find them */
 bool  atlas_map(struct proc *p);                /* map their range into a new address space */

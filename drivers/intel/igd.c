@@ -3,7 +3,7 @@
  * is reached through struct igd_host and the four accessors of igd_gen.h, which the host-side test replaces with a
  * mock (IGD_MOCK).
  *
- * On hardware: "Status" in docs/intel-gpu-design.md. */
+ * On hardware: "Status" in docs/graphics/intel-gpu-design.md. */
 #include <string.h>
 #include "igd.h"
 #include "igd_gen.h"

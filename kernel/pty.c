@@ -1,11 +1,11 @@
-/* Pseudo-terminals (see pty.h and docs/pty-design.md).
+/* Pseudo-terminals (see pty.h and docs/system/pty-design.md).
  *
  * Two byte rings per pty. Everything that touches a ring or a pty's state does so with interrupts
  * off, for a few instructions at a time, so the rings can be freed while tasks still hold the slave
  * tty: they find the pty closed and return. The struct pty itself is static and never goes away.
  *
  * Blocking reads and writes wait on three semaphores. For ppoll() the pty's address is the key: it is
- * notified of output, of room for keys, and of the end of the session or of the pty (docs/pty-design.md,
+ * notified of output, of room for keys, and of the end of the session or of the pty (docs/system/pty-design.md,
  * "Waiting for two things"). The slave tty is the first member, so a poll on either end uses the same key. */
 #include "pty.h"
 #include "proc.h"

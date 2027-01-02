@@ -1,4 +1,4 @@
-//! `video-decoder`: the decoder of the codec add-on (docs/video.md, "The codec add-on"). One process per stream,
+//! `video-decoder`: the decoder of the codec add-on (docs/apps/video.md, "The codec add-on"). One process per stream,
 //! started by the front part of Video with the rights mask of a helper:
 //!
 //!     video-decoder CODEC          1 H.264, 2 H.265, 3 AAC
@@ -19,7 +19,7 @@ use video_core::codec::{
     SLOTS, SLOT_BYTES, SOUND_FRAMES_MAX, WIDTH_MAX,
 };
 
-/// Threads of FFmpeg. A restricted program may not make any yet (docs/sandbox-design.md, "Threads").
+/// Threads of FFmpeg. A restricted program may not make any yet (docs/security/sandbox-design.md, "Threads").
 const THREADS: c_int = 1;
 
 /// The descriptors the front part hands over.
@@ -138,7 +138,7 @@ struct Pictures {
 }
 
 /// The last step before the film's data is read: map the picture memory and close its descriptor, then give up the
-/// rights (docs/codecs.md, "Video decoder"). `None` when either fails.
+/// rights (docs/packages/codecs.md, "Video decoder"). `None` when either fails.
 fn secure(pictures: bool) -> Option<*mut u8> {
     const C3_SBX_RESTRICT: c_long = 0x105B;
     const PLAYER: c_long = 2;

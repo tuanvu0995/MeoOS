@@ -12,7 +12,7 @@ bool net_resolve(const char *host, uint32_t *addr);     /* dotted quad or DNS na
 
 /* The per-source connection limit of the firewall (net/firewall.c): call right after accept(). peer_ip is the
  * peer's address in network byte order (sockaddr_in.sin_addr.s_addr). False means: close the connection.
- * Who may connect at all is decided earlier, packet by packet (docs/firewall.md). */
+ * Who may connect at all is decided earlier, packet by packet (docs/network/firewall.md). */
 bool net_allowed(uint32_t peer_ip, uint16_t local_port);
 
 /* The listening socket of a service. Nothing closes the lwIP sockets of a task that was killed, so the

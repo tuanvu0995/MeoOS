@@ -1,4 +1,4 @@
-//! What the Display page works out, apart from the drawing (docs/settings.md, "Display"). Pure logic, tested on
+//! What the Display page works out, apart from the drawing (docs/system/settings.md, "Display"). Pure logic, tested on
 //! the host by `tools/test-input.sh`.
 
 /// The interface sizes with their names, in the order the page shows them.

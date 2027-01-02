@@ -1,4 +1,4 @@
-//! What rust/shtools needs from the system: its `Sys` over the calls of a process. See docs/text-tools.md.
+//! What rust/shtools needs from the system: its `Sys` over the calls of a process. See docs/system/text-tools.md.
 
 use crate::arcfs::{self, Fd};
 use alloc::boxed::Box;

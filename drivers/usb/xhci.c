@@ -1,7 +1,7 @@
 /* xHCI host controller driver (USB 2 and USB 3 root ports, devices behind hubs; no streams, no isochronous).
  * One command ring, one event ring segment on interrupter 0, one transfer ring per endpoint.
  * A transfer is one TD at a time per endpoint; whoever waits for it processes the event ring, so the
- * driver needs no interrupt (the glue may still enable one: it only wakes the usb task). docs/usb.md */
+ * driver needs no interrupt (the glue may still enable one: it only wakes the usb task). docs/drivers/usb.md */
 #include "kernel.h"
 #include "pci.h"                /* dma_alloc */
 #include "usb.h"

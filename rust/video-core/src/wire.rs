@@ -1,4 +1,4 @@
-//! The bytes on the two pipes between the front part of the app and its player (docs/video.md, "Reading strangers'
+//! The bytes on the two pipes between the front part of the app and its player (docs/apps/video.md, "Reading strangers'
 //! files"). The player reads files from anywhere and may have been taken over, so the front trusts nothing it says:
 //! every message has one of a few kinds with a fixed, small length, and carries numbers only. Never a path, a name or
 //! a text that the front would show or open.
@@ -29,7 +29,7 @@ pub enum Failure {
     NotRestricted = 4,
 }
 
-/// How the player draws, for measurements (`video --bench`, docs/frame-timing.md).
+/// How the player draws, for measurements (`video --bench`, docs/graphics/frame-timing.md).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Pacing {
     /// Two window buffers, the next picture as soon as one is free: what a film plays with.

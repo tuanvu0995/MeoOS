@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of loadable driver modules (docs/driver-modules.md) in QEMU.
+"""Test of loadable driver modules (docs/drivers/driver-modules.md) in QEMU.
 
     make SOC=qemu-pc AUDIO=1 MODULES=1 MODULES_ALSO=usb_hid BUILD=<dir> all module-tests
     tools/module-qemu-test.py <dir> [--log file]

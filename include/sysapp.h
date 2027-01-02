@@ -1,4 +1,4 @@
-/* System apps that are updated on their own (docs/app-kernel-split.md): the signed record app.sys, and what the
+/* System apps that are updated on their own (docs/system/app-kernel-split.md): the signed record app.sys, and what the
  * package installer and the loader call. */
 #pragma once
 #include <stdint.h>

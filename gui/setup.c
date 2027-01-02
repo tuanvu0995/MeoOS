@@ -1,4 +1,4 @@
-/* The Setup Assistant: the first start of an installed system (docs/login-lock.md, "First start").
+/* The Setup Assistant: the first start of an installed system (docs/ui/login-lock.md, "First start").
  *
  * It takes the place of the login screen while user_setup_needed() holds, that is while no ordinary account
  * can sign in and none is an administrator, and there is no other way to it: no call, command or setting

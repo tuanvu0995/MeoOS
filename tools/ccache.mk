@@ -1,4 +1,4 @@
-# Compiler cache for the C code (docs/build.md, "Compiler cache"). Used only when ccache is installed; without it
+# Compiler cache for the C code (docs/development/build.md, "Compiler cache"). Used only when ccache is installed; without it
 # the compiler runs exactly as before. CCACHE= turns it off for one build.
 # Two flags let checkouts in different directories share results: -fdebug-prefix-map records the compile
 # directory as "." in the debug information, -fno-working-directory keeps it out of the preprocessed source

@@ -1,5 +1,5 @@
 # Cost of the Linux system calls, measured by one program that runs unmodified on MeoOS and on Linux
-# (docs/syscall-performance.md). Built for aarch64-unknown-linux-musl by tools/syscall-bench.py. Not part of the
+# (docs/kernel/syscall-performance.md). Built for aarch64-unknown-linux-musl by tools/syscall-bench.py. Not part of the
 # system image and of no workspace; no dependencies.
 [package]
 name = "syscall-bench"

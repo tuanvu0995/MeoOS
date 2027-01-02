@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the pinned entry of the App SDK of the developer tools (docs/developer-tools.md): which commit of
+"""Make the pinned entry of the App SDK of the developer tools (docs/packages/developer-tools.md): which commit of
 https://github.com/tuanvu0995/meoos-sdk `devtools install sdk` downloads.
 
     python3 tools/devtools-sdk-list.py [--commit <sha>] [-o devtools/sdk.list]

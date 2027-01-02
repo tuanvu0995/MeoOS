@@ -1,4 +1,4 @@
-//! HTTPS for apps (docs/https.md).
+//! HTTPS for apps (docs/network/https.md).
 //!
 //! * [`Client`]: HTTP/1.1 client for `http://` and `https://` URLs, with downloads to a file.
 //! * [`TlsStream`]: TLS 1.3 / 1.2 on top of any [`Stream`], with certificate verification against the

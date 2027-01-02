@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include "hal.h"
 
-/* C3OS_VERSION and C3OS_SYSVER: the OS build generates them from make's VERSION (docs/updates.md) */
+/* C3OS_VERSION and C3OS_SYSVER: the OS build generates them from make's VERSION (docs/system/updates.md) */
 #ifdef C3OS_VERSION_HEADER
 #include "c3version.h"
 #else
@@ -347,7 +347,7 @@ struct task *sem_pass(sem_t *s);
  * for anything a user or a script asks for (kernel/power.c). */
 void system_shutdown(bool restart) __attribute__((noreturn));
 /* The same asked for by the person at the screen from inside an app (System Settings): the open apps are asked,
- * and the person, if one stays open (docs/lifecycle.md). Returns at once then; the request may be cancelled.
+ * and the person, if one stays open (docs/ui/lifecycle.md). Returns at once then; the request may be cancelled.
  * Without a desktop to ask on it is system_shutdown(). */
 void system_shutdown_request(bool restart);
 /* system_shutdown(), but returns when a shutdown is under way already instead of sleeping with it: for the

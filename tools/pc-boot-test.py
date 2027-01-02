@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Boot the PC stick image as a PC would, and check what it does (docs/pc-boot.md).
+"""Boot the PC stick image as a PC would, and check what it does (docs/platforms/pc-boot.md).
 
     tools/pc-boot-test.py [build dir]          (default: build-amd64; needs `make SOC=qemu-pc pc-image` first)
 
@@ -100,7 +100,7 @@ def scp_from(remote, local):
 
 
 def check_rate(rate, what):
-    """A transfer far below this means received frames wait for a slow poll (docs/e1000e.md)."""
+    """A transfer far below this means received frames wait for a slow poll (docs/drivers/e1000e.md)."""
     floor = float(os.environ.get("SCP_MIN_MBS", "1"))
     check(rate >= floor, f"network: {what} runs at {rate:.1f} MB/s (at least {floor:g})")
 
@@ -207,7 +207,7 @@ class Machine:
 
 
 def build_stick(extents, path):
-    """What the writing tool does on the real stick (docs/stick-layout.md), into a sparse file."""
+    """What the writing tool does on the real stick (docs/system/stick-layout.md), into a sparse file."""
     with open(extents, "rb") as src, open(path, "wb") as dst:
         magic, version, count, total = struct.unpack("<8sIIQ", src.read(24))
         if magic != b"SENOSEXT" or version != 1:

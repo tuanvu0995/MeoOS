@@ -3,8 +3,8 @@
  *
  * Definitions come from the built-in table (kernel/svc_file.c), SERVICE() apps in the image, the files in
  * /etc/services.d, lines of /etc/inittab that root added, and the background tasks that installed packages
- * declare (pkg_tasks). docs/services.md describes the format and the
- * "service" command; docs/services-design.md the design and what later stages add.
+ * declare (pkg_tasks). docs/system/services.md describes the format and the
+ * "service" command; docs/system/services-design.md the design and what later stages add.
  *
  * Rules for this file:
  *  - The init task is the only writer of svc_table. Every other task goes through svc_request().
@@ -224,7 +224,7 @@ static bool requirements_met(struct service *s)
 /* Let a service wait: for a connection ("demand"), or for its time ("timer"; "every" runs at once when the
  * timer was not counting). */
 /* MeoOS's own network servers open their port for the local network while they are enabled; any other
- * service that listens needs a firewall rule (docs/firewall.md) */
+ * service that listens needs a firewall rule (docs/network/firewall.md) */
 static bool opens_port(const struct service *s)
 {
     return s->owner == SO_SYSTEM && (!strcmp(s->def.cmd, "sshd") || !strcmp(s->def.cmd, "httpd"));
@@ -553,7 +553,7 @@ static void load_inittab(char *buf, bool boot)
     }
 }
 
-/* The background tasks a package declares (docs/packages.md), each listed as "<app id>.<task>". They run as
+/* The background tasks a package declares (docs/packages/packages.md), each listed as "<app id>.<task>". They run as
  * the signed-in user with fixed limits: nothing but the program and when to start it comes from the package. */
 static void define_tasks(const char *id)
 {
@@ -1211,7 +1211,7 @@ void init_task(void *arg)
 #endif
     if (!drivers_start(DRIVER_GPU)) gpu_virtio_init();      /* the display server asks for the native display later */
 #ifdef CONFIG_AUDIO
-    audio_init();           /* sound: only in a build with AUDIO=1 until it is tested (docs/audio-design.md) */
+    audio_init();           /* sound: only in a build with AUDIO=1 until it is tested (docs/system/audio-design.md) */
 #endif
     pkg_boot();                                 /* finish or undo an app install that a power cut interrupted */
     splash_step(SPLASH_PACKAGES);

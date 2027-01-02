@@ -16,7 +16,7 @@ ADMIN, ADMIN_PW = 'boss', 'administrator-pw-1'
 
 
 def _ensure_admin(vm):
-    """Where the desktop does not run as root, changing accounts asks for an administrator (docs/login-lock.md)."""
+    """Where the desktop does not run as root, changing accounts asks for an administrator (docs/ui/login-lock.md)."""
     if vm.desktop_user == 'root' or vm.sh('id %s' % ADMIN)[0] == 0:
         return
     vm.out('useradd %s' % ADMIN)

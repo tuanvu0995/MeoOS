@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared libraries and dependencies (docs/packages.md, "Dependencies") on QEMU: install an app with the library it
+"""Shared libraries and dependencies (docs/packages/packages.md, "Dependencies") on QEMU: install an app with the library it
 needs, updates, removal, and power cuts in the middle of an install of two packages.
 
     make BUILD=build-arm64 pkg APP=hello-pkg && make -C senfs tool

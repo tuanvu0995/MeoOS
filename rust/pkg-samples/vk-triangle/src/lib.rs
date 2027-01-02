@@ -1,5 +1,5 @@
 //! A Vulkan program that is a meokit app, all in Rust: `no_std`, `ash` through the crate meovk, linked against
-//! glibc and the Vulkan loader of the package meo-vulkan (docs/vulkan-package.md). The GPU draws a turning
+//! glibc and the Vulkan loader of the package meo-vulkan (docs/graphics/vulkan-package.md). The GPU draws a turning
 //! triangle into the images of a swapchain on the window's surface.
 //!
 //! `vk-triangle [seconds [width height [pause|nowait]]]`: a 320x320 window that stays until it is closed, unless

@@ -42,7 +42,7 @@
  * SPDX-License-Identifier: MIT
  * Copyright (c) Intel Corporation
  *
- * What has run on hardware: "Generations" in docs/intel-gpu-design.md. */
+ * What has run on hardware: "Generations" in docs/graphics/intel-gpu-design.md. */
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>
@@ -154,7 +154,7 @@ static inline bool igd8_match(uint16_t vendor, uint16_t device)
                               { IGD8_VECS_BASE, 0, 0, true } } }
 
 /* The eDP backlight's PWM in the PCH [i915 intel_backlight.c, lpt_*]. The PCH takes the duty from the CPU's
- * register while the CPU PWM is on and the override bit off, else from its own (docs/mbp2015-plan.md, stage G2b). */
+ * register while the CPU PWM is on and the override bit off, else from its own (docs/platforms/mbp2015-plan.md, stage G2b). */
 #define IGD8_BLC_PWM_PCH_CTL1   0xC8250
 #define   IGD8_BLM_PCH_ENABLE   (1u << 31)
 #define   IGD8_BLM_PCH_OVERRIDE (1u << 30)

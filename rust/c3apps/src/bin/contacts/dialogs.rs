@@ -71,7 +71,7 @@ impl App {
         };
     }
 
-    /// Takes what another app handed over until nothing is left or the queue is full (docs/handoff.md). Nothing is
+    /// Takes what another app handed over until nothing is left or the queue is full (docs/apps/handoff.md). Nothing is
     /// written here. What is fetched waits in `self.handed`, in order, for the system drops items it holds.
     pub(super) fn take_handed(&mut self) {
         while self.handed.has_room() {

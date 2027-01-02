@@ -1,4 +1,4 @@
-/* c3os.h - everything an app needs. See docs/apps.md and the examples in apps/.
+/* c3os.h - everything an app needs. See docs/apps/apps.md and the examples in apps/.
  *
  *     #include "c3os.h"
  *

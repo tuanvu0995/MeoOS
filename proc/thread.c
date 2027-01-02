@@ -3,7 +3,7 @@
  * A thread is a kernel task of its own (kernel/sched.c, TF_THREAD) that shares its first task's struct proc.
  * The first task is the process: its id is the pid, it owns the memory, the windows and the children, and it
  * is the one that tears the process down, only after every other thread has been collected. See
- * docs/syscall-design.md, "Threads". */
+ * docs/kernel/syscall-design.md, "Threads". */
 #include "proc.h"
 #include "c3os.h"
 #include "c3os_syscall.h"

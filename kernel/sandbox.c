@@ -1,4 +1,4 @@
-/* Permission sandbox, kernel side (include/sandbox.h, docs/sandbox-design.md): the hooks of the system call
+/* Permission sandbox, kernel side (include/sandbox.h, docs/security/sandbox-design.md): the hooks of the system call
  * gate (include/perm.h), which app a process is, the first-use prompt, saving the grants, the app table at
  * boot, per-user app data folders, and the "sandbox" shell command.
  *
@@ -47,9 +47,9 @@ struct sbx_proc {
     char     deps[SBX_DEPS_MAX][PKG_ID_MAX];
 };
 
-/* Locking (docs/sandbox-design.md, "Locking"):
+/* Locking (docs/security/sandbox-design.md, "Locking"):
  *   - The tables (apps, grants, the question queue: kernel/sandbox_core.c) are only touched with interrupts
- *     masked, which on several cores is the kernel lock (docs/smp.md): TABLE_LOCK .. TABLE_UNLOCK, table work
+ *     masked, which on several cores is the kernel lock (docs/kernel/smp.md): TABLE_LOCK .. TABLE_UNLOCK, table work
  *     only, never a sleep, file access, kprintf or a call into another module in between. Checks on the system
  *     call path take it for one lookup.
  *   - store_lock serializes writing the grant file, so that the newest state is the one that lands. It is
@@ -716,7 +716,7 @@ static struct sbx_caller caller(int uid, int perm)
     return c;
 }
 
-/* Remote development (the SSH server's screenshot and input commands, docs/sdk-design.md): may the remote user
+/* Remote development (the SSH server's screenshot and input commands, docs/sdk/sdk-design.md): may the remote user
  * `uid` see the screen (SBX_SCREEN) or send it input (SBX_INPUT)? Only while the switch in Privacy
  * is on, somebody is signed in and the screen is not locked, and only the user who is signed in on the screen. */
 bool sbx_remote_allowed(int uid, int what)
@@ -803,7 +803,7 @@ static bool ask(int app, int perm, const char *path)
 {
     int uid = current_task->uid;                /* grants belong to the user running the app */
     int r = t_check(app, uid, perm);
-    /* a helper of an app never asks: the app's own window does, before it needs the helper (docs/helpers.md) */
+    /* a helper of an app never asks: the app's own window does, before it needs the helper (docs/packages/helpers.md) */
     /* A third party is never asked for "incoming connections" in general: its question names a port and comes
      * from the call that asks for it (sbx_ask_port). listen() and bind() alone are just refused. */
     if (r == SBX_ASK && !asked_by_port(app, perm) && !proc_is_helper() && !proc_is_developer(proc_current()) && has_window())
@@ -818,7 +818,7 @@ bool sbx_ask(int perm)
     return app == SBX_APP_SYSTEM || ask(app, perm, NULL);
 }
 
-/* ---- the Developer switch (docs/sandbox-design.md, "Developer tools") ---- */
+/* ---- the Developer switch (docs/security/sandbox-design.md, "Developer tools") ---- */
 bool perm_developer_enabled(uint16_t uid)
 {
     ensure();

@@ -1,6 +1,6 @@
 //! `trash-clean`: removes what has been in the user's Trash for more than 30 days, once, and ends. No window.
 //! It runs as the signed-in user and cleans that user's trashes only. The decision is `trash::clean`
-//! (docs/trash.md, "Automatic cleaning"); this file only collects what the system knows.
+//! (docs/system/trash.md, "Automatic cleaning"); this file only collects what the system knows.
 //!
 //! Exit code 0 also when there was nothing to do (the setting is off, the clock is not set or is before
 //! the build date); 1 only when something that should have been removed could not be.

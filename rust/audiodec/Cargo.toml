@@ -2,7 +2,7 @@
 name = "audiodec"
 version = "0.1.0"
 edition = "2021"
-description = "Audio decoding for MeoOS apps: MP3, FLAC, Ogg Vorbis, Opus and WAV to 16-bit stereo (no_std, no OS calls; see docs/audio-decoding.md)"
+description = "Audio decoding for MeoOS apps: MP3, FLAC, Ogg Vorbis, Opus and WAV to 16-bit stereo (no_std, no OS calls; see docs/apps/audio-decoding.md)"
 
 [lib]
 crate-type = ["rlib"]

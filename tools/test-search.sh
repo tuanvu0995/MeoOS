@@ -1,5 +1,5 @@
 #!/bin/sh
-# Host tests of the quick search core (docs/search.md).
+# Host tests of the quick search core (docs/ui/search.md).
 set -e
 cd "$(dirname "$0")/.."
 . tools/hostsdk.sh

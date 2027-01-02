@@ -10,7 +10,7 @@ the programs themselves. `check` compares all of that with the current tree. If 
 programs to <to> and prints "ok <name>..."; otherwise it says what differs and fails.
 
 The sources come from the dependency files of the compilers (GCC -MMD, cargo's dep-info), so a header that only the
-kernel includes does not count. Both commands run in the root of the checkout. docs/build.md."""
+kernel includes does not count. Both commands run in the root of the checkout. docs/development/build.md."""
 import argparse
 import hashlib
 import json

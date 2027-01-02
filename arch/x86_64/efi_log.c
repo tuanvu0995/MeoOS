@@ -1,4 +1,4 @@
-/* The log files of the UEFI stage (docs/pc-boot.md), written through the firmware's file protocol into files
+/* The log files of the UEFI stage (docs/platforms/pc-boot.md), written through the firmware's file protocol into files
  * that tools/mkesp.py made at their full size: nothing is created or grown, so the FAT stays as it is.
  *
  *   \SENOS\LAST.LOG   a copy of KERNEL.LOG as the previous boot left it, taken before this boot writes it

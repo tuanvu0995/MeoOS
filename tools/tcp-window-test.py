@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of TCP window scaling between two MeoOS machines (net/lwipopts.h, docs/network.md, "Buffers and memory").
+"""Test of TCP window scaling between two MeoOS machines (net/lwipopts.h, docs/network/network.md, "Buffers and memory").
 
 usage: tools/tcp-window-test.py [build directory]   (default: build-arm64; build it first)
 

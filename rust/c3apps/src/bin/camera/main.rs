@@ -1,4 +1,4 @@
-//! The `camera` app: the live picture of a camera and photos of it (docs/camera-design.md, "The Camera app").
+//! The `camera` app: the live picture of a camera and photos of it (docs/apps/camera-design.md, "The Camera app").
 //! `window.rs` draws, `session.rs` holds the camera, `photos.rs` writes and reads the photo files.
 #![no_std]
 #![no_main]

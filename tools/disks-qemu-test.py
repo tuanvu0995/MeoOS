@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The internal disks of the amd64 port in QEMU (docs/internal-disks.md).
+"""The internal disks of the amd64 port in QEMU (docs/drivers/internal-disks.md).
 
     tools/disks-qemu-test.py [build dir]       (default: build-amd64; needs `make SOC=qemu-pc` first)
 

@@ -1,5 +1,5 @@
 /* The firewall for System Settings: what its Firewall page shows, and the changes it makes (include/netapi.h,
- * docs/firewall.md). Only that app may call; a change of the rules needs an administrator's consent. */
+ * docs/network/firewall.md). Only that app may call; a change of the rules needs an administrator's consent. */
 #include "firewall.h"
 #include "fw.h"
 #include "netapi.h"

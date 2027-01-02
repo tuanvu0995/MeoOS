@@ -1,4 +1,4 @@
-/* The GPU core (include/gpu.h; docs/gpu-device.md): /dev/gpu0, its open files, handles, buffer lifetimes,
+/* The GPU core (include/gpu.h; docs/graphics/gpu-device.md): /dev/gpu0, its open files, handles, buffer lifetimes,
  * mmap, fences as sync-file descriptors and clean-up. What a buffer or a command is, the driver says.
  * A submission's buffers and the fences on them are in gpu_resv.c.
  *
@@ -661,7 +661,7 @@ static void gpu_task(void *arg)
     }
 }
 
-/* ---- giving the GPU up (docs/gpu-device.md, "Giving up the GPU") ---- */
+/* ---- giving the GPU up (docs/graphics/gpu-device.md, "Giving up the GPU") ---- */
 
 /* Does p still hold a way to the GPU: a descriptor of the device, of a buffer or of a fence, or a mapping? The
  * caller is p's only thread, so what is not there now cannot appear meanwhile. A descriptor of the device counts

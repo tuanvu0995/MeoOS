@@ -1,5 +1,5 @@
 /* What a program asks about the chip before it uses it: I915_GETPARAM and I915_QUERY
- * (docs/intel-render-design.md, "What the chip is"). Software only: no register is read. */
+ * (docs/graphics/intel-render-design.md, "What the chip is"). Software only: no register is read. */
 #pragma once
 #include "render.h"
 

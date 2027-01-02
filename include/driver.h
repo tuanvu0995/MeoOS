@@ -1,5 +1,5 @@
 /* A device driver as the kernel starts it. The same source is linked into the kernel or built as a loadable module
- * (docs/driver-modules.md); DRIVER() is the only thing in it that depends on which.
+ * (docs/drivers/driver-modules.md); DRIVER() is the only thing in it that depends on which.
  *
  *     static const struct driver_device devices[] = { DEVICE_VIRTIO(V_ID_SOUND) };
  *     static bool start(void) { ...find the device, register it with its layer... }

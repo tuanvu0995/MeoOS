@@ -1,4 +1,4 @@
-/* Device firmware that is not part of MeoOS (docs/firmware.md): the user downloads a file and installs it under
+/* Device firmware that is not part of MeoOS (docs/drivers/firmware.md): the user downloads a file and installs it under
  * FIRMWARE_DIR, and a driver reads it from there. Every driver asks through firmware_load(), which also remembers
  * what was asked for, so that Software and `pkg firmware` can say which file a device is missing. */
 #pragma once

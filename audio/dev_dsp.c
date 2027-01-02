@@ -1,5 +1,5 @@
 /* /dev/dsp, /dev/dsp-monitor and /dev/mixer for user processes: sound through file descriptors with the OSS
- * interface (docs/audio-design.md, "Device files"). The request numbers and the kernel-free logic are in
+ * interface (docs/system/audio-design.md, "Device files"). The request numbers and the kernel-free logic are in
  * dsp_core.h.
  *
  * Tested in QEMU from a user process by tools/audio-qemu-test.py (user/apps/dsptest.c), except recording from

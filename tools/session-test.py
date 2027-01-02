@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Login screen, lock screen and log out, tested in QEMU (docs/login-lock.md).
+"""Login screen, lock screen and log out, tested in QEMU (docs/ui/login-lock.md).
 
     make BUILD=build-arm64
     python3 tools/session-test.py [--build build-arm64] [--port 52400] [--shots out/screenshots]
@@ -157,7 +157,7 @@ try:
     vm.sh('date -s "2026-12-24 09:41:00"'); vm.move(700, 300)
     vm.sh("settings set session.autostart counter")     # nothing is started by default: an app to watch
     time.sleep(1.2); vm.shot(f"{OUT}/first-start-light.png")
-    # first start: no ordinary account yet, so the Setup Assistant takes the screen (docs/login-lock.md, "First start").
+    # first start: no ordinary account yet, so the Setup Assistant takes the screen (docs/ui/login-lock.md, "First start").
     # Hello, Region, Time Zone, Keyboard, Network, then the account; errors one at a time, for the first wrong field
     def step(*keys):
         for k in keys: vm.key(k); time.sleep(0.6)
@@ -359,7 +359,7 @@ try:
     t0 = time.time(); out = vm.serial_login("root", "c3os-secret")
     check("serial: correct password accepted", "root@meoos" in out, f"{time.time()-t0:.1f}s")
 
-    # uids are never reused (docs/login-lock.md, "Accounts and uids"); adam has uid 1000, guest 1001
+    # uids are never reused (docs/ui/login-lock.md, "Accounts and uids"); adam has uid 1000, guest 1001
     def useradd(name):
         m = re.search(r"\(uid (\d+)\)", vm.sh(f"useradd {name}")); return int(m.group(1)) if m else None
     a = useradd("anna"); vm.sh("userdel anna"); b = useradd("ben")
@@ -390,7 +390,7 @@ try:
     check("lock wipes a secret clipboard item and keeps a plain one; log out wipes the clipboard",
           [c0, c1, c2, c3, c4, c5] == ["clip 6", "clip 0", "clip 5", "clip 5", "clip 5", "clip 0"], str([c0, c1, c2, c3, c4, c5]))
     calls = re.findall(SVC, vm.sh("dmesg | grep svc_session"))
-    # a log out from the screen asks the apps first (docs/lifecycle.md): the autostart app has closed by then
+    # a log out from the screen asks the apps first (docs/ui/lifecycle.md): the autostart app has closed by then
     check("svc_session_start after sign-in and svc_session_end at log out, once each, not at lock/unlock",
           ok and calls == [("start", "1000", "1", "not running"), ("end", "1000", "0", "not running")], str(calls))
     vm.sh("session login guest -n"); vm.sh("session logout"); time.sleep(3)

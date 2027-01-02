@@ -1,4 +1,4 @@
-/* helper.h - names and paths of the helper programs of installed apps (docs/helpers.md). No kernel types here: the
+/* helper.h - names and paths of the helper programs of installed apps (docs/packages/helpers.md). No kernel types here: the
  * functions (proc/helper.c) are also built and tested on the host (tests/host/helper_test.c). */
 #pragma once
 #include <stdbool.h>

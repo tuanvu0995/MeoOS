@@ -1,7 +1,7 @@
 /* privtest.h. What a batch from a per-process address space may not do is in Intel's DG1 manual, volume 8, "User
  * Mode Privileged Commands"; no such volume is published for Rocket Lake, which is why this is tried on the chip.
  *
- * On hardware: "State" in docs/intel-render-design.md. */
+ * On hardware: "State" in docs/graphics/intel-render-design.md. */
 #include <string.h>
 #include "privtest.h"
 #include "engine_regs.h"

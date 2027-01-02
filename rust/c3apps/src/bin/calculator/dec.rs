@@ -2,7 +2,7 @@
 //!
 //! Every result is kept to 12 places; what falls beyond them is rounded half away from zero (division,
 //! multiplication, numbers typed with more places). Square roots are rounded to the nearest step. A number must
-//! stay below 10^24 in size, or the operation fails with `MathError::TooLarge`. docs/calculator.md, "Numbers".
+//! stay below 10^24 in size, or the operation fails with `MathError::TooLarge`. docs/apps/calculator.md, "Numbers".
 
 use alloc::string::String;
 

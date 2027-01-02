@@ -1,6 +1,6 @@
 //! Notes: the notes of `<home>/Notes` in three panes (folders, list, editor). There is no Save command: a
 //! note is written a second after the last change to it and at once when it is left (another note, another
-//! window, closing). Print (Ctrl+P) prints the open note. See docs/notes.md.
+//! window, closing). Print (Ctrl+P) prints the open note. See docs/apps/notes.md.
 
 use crate::notestate::{match_range, Autosave};
 use crate::notestore::{Entry, Fingerprint, KernelFs, Store, STICKY};

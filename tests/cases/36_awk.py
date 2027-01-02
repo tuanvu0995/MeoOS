@@ -1,4 +1,4 @@
-"""The awk program (docs/awk.md)."""
+"""The awk program (docs/system/awk.md)."""
 from c3test import *
 
 

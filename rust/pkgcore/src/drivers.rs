@@ -1,4 +1,4 @@
-//! Drivers for the devices of this machine that have none (docs/missing-drivers.md). The MeoOS repository offers them,
+//! Drivers for the devices of this machine that have none (docs/drivers/missing-drivers.md). The MeoOS repository offers them,
 //! whose address and key are part of the build (`driver_repo_url`, include/c3os_syscall.h), and after it the
 //! repositories an administrator added, each with its own list signed by its own key.
 //!
@@ -6,7 +6,7 @@
 //! kernel checks a driver file again by itself before it keeps it (signature, processor, interface, version).
 //!
 //! The GPU desktop has a row of its own: its driver is in the system, what is missing is a package (meo-vulkan).
-//! /proc/gpudesktop says where it stands (docs/gpu-compositor.md, "At boot"), and only the MeoOS repository's package
+//! /proc/gpudesktop says where it stands (docs/graphics/gpu-compositor.md, "At boot"), and only the MeoOS repository's package
 //! list (repo.list, beside drivers.list) can offer it.
 
 use crate::reader::{self, unhex, Against};
@@ -108,7 +108,7 @@ pub enum Row {
     Graphics { id: String, kind: String, package: Package },
     /// That package is installed and being tried.
     Starting { id: String, kind: String },
-    /// A driver waits for a firmware file the user has to get (docs/firmware.md).
+    /// A driver waits for a firmware file the user has to get (docs/drivers/firmware.md).
     Firmware { id: String, kind: String, driver: String, file: String },
     /// A file for this device was installed since the system started: firmware, or a driver from a file.
     Added { id: String, kind: String },

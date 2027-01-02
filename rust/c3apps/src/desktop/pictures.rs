@@ -1,7 +1,7 @@
 //! The built-in wallpapers: flat shapes, each picture in a light and a dark palette, drawn at any size row by
 //! row. No image files, no decoder and no buffer of the screen's size: only the height of each piece of land
 //! per column is kept. Integer arithmetic only. The shapes are written for a screen of 1280 x 800
-//! (docs/desktop.md).
+//! (docs/ui/desktop.md).
 
 use super::wallpaper::Position;
 use alloc::vec::Vec;

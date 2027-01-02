@@ -1,4 +1,4 @@
-/* Several CPU cores: per-CPU data, the kernel lock, calls between cores. See docs/smp.md.
+/* Several CPU cores: per-CPU data, the kernel lock, calls between cores. See docs/kernel/smp.md.
  * Included by kernel.h (after struct task); do not include it on its own.
  *
  * Locking model: there is ONE kernel spinlock and a core holds it exactly while it has interrupts

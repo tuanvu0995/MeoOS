@@ -134,7 +134,7 @@ class Vm:
         time.sleep(1.0)
         with self.lock:
             log = self.buf
-        # a signed-in desktop for the checks that look at the screen (docs/login-lock.md, "First start")
+        # a signed-in desktop for the checks that look at the screen (docs/ui/login-lock.md, "First start")
         self.sh("useradd desk; session login desk -n")
         time.sleep(1.0)
         return log
@@ -734,7 +734,7 @@ def as_user(vm, user, cmd):
 
 
 def alarms_follow_the_app(vm):
-    """An app's alarms (docs/alarms.md) stay over an update and go with a removal, for every user, also when the
+    """An app's alarms (docs/system/alarms.md) stay over an update and go with a removal, for every user, also when the
     boot finishes the removal. The second user is never signed in, so nothing but the removal touches its store:
     the check at boot that drops alarms of a missing program reads only the armed user's."""
     other = "keeper"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test HTTPS in QEMU against local servers with test certificates (see docs/https.md).
+"""Test HTTPS in QEMU against local servers with test certificates (see docs/network/https.md).
 
     python3 tools/https-test.py [build dir]        default build dir: build-arm64
     ARCH=amd64 python3 tools/https-test.py [dir]   the amd64 build (default: build-amd64)

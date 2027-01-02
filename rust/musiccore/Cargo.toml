@@ -2,7 +2,7 @@
 name = "musiccore"
 version = "0.1.0"
 edition = "2021"
-description = "The part of the Music app without a screen or sound: library, scan, playlists, queue, saved state (no_std, no OS calls; see docs/music.md)"
+description = "The part of the Music app without a screen or sound: library, scan, playlists, queue, saved state (no_std, no OS calls; see docs/apps/music.md)"
 
 [lib]
 crate-type = ["rlib"]

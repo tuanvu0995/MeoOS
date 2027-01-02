@@ -1,4 +1,4 @@
-//! The installed languages (docs/languages.md): each is a data package at /data/languages/lang-<name>/ with one
+//! The installed languages (docs/apps/languages.md): each is a data package at /data/languages/lang-<name>/ with one
 //! file, language.conf. The files are not trusted; one that cannot be used is left out, and its text is plain.
 
 use alloc::format;

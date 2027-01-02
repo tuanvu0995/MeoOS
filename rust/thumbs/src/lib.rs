@@ -12,7 +12,7 @@
 //! - `driver`: starts the helper and moves the bytes, for a program that does not want to do that itself.
 //! - `server`: what a helper does with a request.
 //!
-//! Design and how to use it: docs/images.md.
+//! Design and how to use it: docs/apps/images.md.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 

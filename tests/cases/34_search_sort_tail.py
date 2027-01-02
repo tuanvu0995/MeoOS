@@ -1,4 +1,4 @@
-"""sort by field, tail -f, and the grep and find programs (docs/text-tools.md, docs/shell-commands.md)."""
+"""sort by field, tail -f, and the grep and find programs (docs/system/text-tools.md, docs/system/shell-commands.md)."""
 import time
 from c3test import *
 

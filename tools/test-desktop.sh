@@ -1,6 +1,6 @@
 #!/bin/sh
 # Host unit tests for the desktop's shortcuts, icon positions and picture scaling (rust/c3apps/src/desktop,
-# docs/desktop.md). Needs rustc for the host. Usage: tools/test-desktop.sh
+# docs/ui/desktop.md). Needs rustc for the host. Usage: tools/test-desktop.sh
 set -e
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)

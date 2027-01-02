@@ -1,6 +1,6 @@
 #!/bin/sh
 # Check that a change in the C library reaches every program in the image and in an app package: cargo does
-# not track the library itself (docs/build.md). The source file that is changed is put back at the end; its
+# not track the library itself (docs/development/build.md). The source file that is changed is put back at the end; its
 # copy and the build log stay in the build directory.
 #
 #   tools/relink-test.sh [build directory]      (default: build-relink)

@@ -1,4 +1,4 @@
-/* The composer that draws with the GPU (docs/gpu-compositor.md): it asks the display server for frames on
+/* The composer that draws with the GPU (docs/graphics/gpu-compositor.md): it asks the display server for frames on
  * /dev/compose, has a compute shader (composer.comp) mix the layers, and hands the result back in a buffer of
  * /dev/gpu0 that the screen reads.
  *   composer             composes until /dev/compose ends it (the CPU path then has the screen)
@@ -12,7 +12,7 @@
  * it writes a buffer of Vulkan's and the CPU copies the rectangles over.
  *
  * Under the same condition the pictures that programs draw with the GPU are taken in too, and the shader reads them
- * where they are (docs/gpu-window-buffers.md). */
+ * where they are (docs/graphics/gpu-window-buffers.md). */
 #include <errno.h>
 #include <fcntl.h>
 #include <stdbool.h>

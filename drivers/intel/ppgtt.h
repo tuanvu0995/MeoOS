@@ -1,5 +1,5 @@
 /* The per-process GPU page tables of Gen12: 48 bits, four levels of 512 entries, 4 KB pages
- * (docs/intel-render-design.md, "Page tables"). An address nothing is bound to reaches a scratch page, never
+ * (docs/graphics/intel-render-design.md, "Page tables"). An address nothing is bound to reaches a scratch page, never
  * other memory. Not locked: the caller serialises the calls on one struct ppgtt. */
 #pragma once
 #include <stdbool.h>

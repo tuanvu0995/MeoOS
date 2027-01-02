@@ -1,4 +1,4 @@
-//! Packages and system updates for programs (docs/packages.md, docs/updates.md): what the Software app, System
+//! Packages and system updates for programs (docs/packages/packages.md, docs/system/updates.md): what the Software app, System
 //! Settings and the `pkg` command share, so that each does it in one way.
 //!
 //! - `pkg`: installed apps, bindings to the one installer in the kernel (kernel/pkg.c)

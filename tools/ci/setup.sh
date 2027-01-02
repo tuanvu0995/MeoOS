@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prepare an Ubuntu x86-64 CI machine to build and test MeoOS (docs/ci.md): QEMU, the Rust toolchain, <arch>-elf
+# Prepare an Ubuntu x86-64 CI machine to build and test MeoOS (docs/development/ci.md): QEMU, the Rust toolchain, <arch>-elf
 # toolchains and the sdk and senfs submodules. For a throw-away machine: it installs packages with sudo.
 #     tools/ci/setup.sh amd64 [arm64]
 set -eu

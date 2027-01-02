@@ -1,4 +1,4 @@
-//! The "Share" dialog of Files and System Settings (docs/sharing.md): access and password, then the address of
+//! The "Share" dialog of Files and System Settings (docs/network/sharing.md): access and password, then the address of
 //! the folder with its QR code. Design: share-flow-light.png, share-flow-dark.png.
 
 use alloc::format;

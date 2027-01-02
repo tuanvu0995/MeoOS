@@ -1,13 +1,13 @@
 # QEMU "virt" machine, AArch64 (Cortex-A53/A57), 2 cores, 128MB RAM, PL011 console, GICv2 or v3, generic timer,
 # ramfb framebuffer and virtio-input keyboard/tablet. Build: make SOC=qemu-virt   Run: make SOC=qemu-virt qemu
-# On an Apple Silicon Mac, make qemu-hvf runs it on the real CPU instead (docs/arm64-qemu.md).
+# On an Apple Silicon Mac, make qemu-hvf runs it on the real CPU instead (docs/platforms/arm64-qemu.md).
 ARCH     := arm64
 CROSS    ?= aarch64-elf-
 LDSCRIPT := soc/qemu-virt/link.ld
 
 .DEFAULT_GOAL := $(BUILD)/c3os.elf
 
-# Disk, network, input and entropy are virtio-mmio devices; virtio-pci is for the optional GPU (docs/virtio-gpu.md)
+# Disk, network, input and entropy are virtio-mmio devices; virtio-pci is for the optional GPU (docs/graphics/virtio-gpu.md)
 SOC_SRCS := drivers/bus/virtio_mmio.c drivers/bus/virtio_pci.c
 
 QEMU     ?= qemu-system-aarch64
@@ -41,12 +41,12 @@ QEMU_NET  ?= -netdev user,id=n0,hostfwd=tcp:127.0.0.1:$(SSH_PORT)-:22,hostfwd=tc
              -device virtio-net-device,netdev=n0
 # Entropy for the kernel random number generator (the host's RNG). Without it ssh and passwords do not work.
 QEMU_RNG  ?= -device virtio-rng-device
-# Sound, for an image built with AUDIO=1 (docs/audio-design.md). Empty by default: no sound device. Examples:
+# Sound, for an image built with AUDIO=1 (docs/system/audio-design.md). Empty by default: no sound device. Examples:
 #   QEMU_AUDIO="-audiodev wav,id=a0,path=out.wav -device virtio-sound-device,audiodev=a0"   record to a file
 #   QEMU_AUDIO="-audiodev coreaudio,id=a0 -device virtio-sound-device,audiodev=a0"         the Mac's speakers
 QEMU_AUDIO ?=
 
-# The screen. QEMU_SCREEN="-device virtio-gpu-pci" shows the desktop through virtio-gpu (docs/virtio-gpu.md).
+# The screen. QEMU_SCREEN="-device virtio-gpu-pci" shows the desktop through virtio-gpu (docs/graphics/virtio-gpu.md).
 QEMU_SCREEN ?= -device ramfb
 
 QEMU_ARGS = $(QEMU_MACH) -smp $(QEMU_SMP) -m $(QEMU_MEM) -kernel $(BUILD)/c3os.elf \
@@ -73,7 +73,7 @@ qemu-hvf:
 
 .PHONY: qemu qemu-nographic qemu-hvf
 
-# The desktop with a virtio-gpu that offers Vulkan (Venus) on an Apple Silicon Mac: docs/virtio-gpu.md. Needs a
+# The desktop with a virtio-gpu that offers Vulkan (Venus) on an Apple Silicon Mac: docs/graphics/virtio-gpu.md. Needs a
 # QEMU and virglrenderer built with Venus, which stock QEMU on macOS is not: VENUS_QEMU is that binary,
 # VENUS_LIBS the directory of its Vulkan loader, VENUS_ICD the MoltenVK ICD file. hostmem must stay at 256M:
 # the guest maps PCI memory below 1 GB only. The desktop is shown by the same GPU (no ramfb, one window).
@@ -82,7 +82,7 @@ VENUS_LIBS    ?=
 VENUS_ICD     ?=
 VENUS_DISPLAY ?= cocoa,gl=es
 qemu-venus: $(BUILD)/c3os.elf $(DISK)
-	@test -n "$(VENUS_QEMU)" || { echo "qemu-venus: set VENUS_QEMU (and VENUS_LIBS, VENUS_ICD), see docs/virtio-gpu.md"; exit 1; }
+	@test -n "$(VENUS_QEMU)" || { echo "qemu-venus: set VENUS_QEMU (and VENUS_LIBS, VENUS_ICD), see docs/graphics/virtio-gpu.md"; exit 1; }
 	DYLD_FALLBACK_LIBRARY_PATH="$(VENUS_LIBS)" VK_DRIVER_FILES="$(VENUS_ICD)" $(MAKE) ACCEL=hvf QEMU_MEM=$(HVF_MEM) \
 	    QEMU="$(VENUS_QEMU)" QEMU_SCREEN= QEMU_WINDOW= QEMU_GPU="-device virtio-gpu-gl-pci,hostmem=256M,blob=true,venus=true -display $(VENUS_DISPLAY)" qemu
 .PHONY: qemu-venus
@@ -90,7 +90,7 @@ qemu-venus: $(BUILD)/c3os.elf $(DISK)
 # A/B system slots, signed updates, stage loader
 include soc/qemu-virt/update.mk
 
-# ---- USB (docs/usb.md): the same machine, but keyboard, mouse and the system disk are USB devices on an xHCI
+# ---- USB (docs/drivers/usb.md): the same machine, but keyboard, mouse and the system disk are USB devices on an xHCI
 # controller and there is no virtio disk or input device.
 #   make BUILD=build-arm64 qemu-usb                 (qemu-usb-nographic: no window)
 #   make BUILD=build-arm64 usb-stick                a boot-stick shaped image: GPT, EFI system partition (empty),

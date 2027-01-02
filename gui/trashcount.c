@@ -1,4 +1,4 @@
-/* trashcount.c - see trashcount.h. Only the Trash of the home volume is counted (docs/trash.md, "Layout on
+/* trashcount.c - see trashcount.h. Only the Trash of the home volume is counted (docs/system/trash.md, "Layout on
  * disk"): the one that needs no walk over the volumes. */
 #include "kernel.h"
 #include "dock.h"

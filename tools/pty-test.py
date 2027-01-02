@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression test of the pty system calls and of the Terminal app in QEMU (docs/pty-design.md, docs/terminal.md).
+"""Regression test of the pty system calls and of the Terminal app in QEMU (docs/system/pty-design.md, docs/apps/terminal.md).
 
 usage: tools/pty-test.py [build directory [test build directory]]
 

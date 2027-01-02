@@ -1,6 +1,6 @@
-//! Contacts: the people the user knows, one vCard file each. docs/contacts.md describes the app and its files.
+//! Contacts: the people the user knows, one vCard file each. docs/apps/contacts.md describes the app and its files.
 //!
-//! The format, order and search are the `vcard` crate (docs/vcard.md). `book.rs` (tiles, duplicates), `form.rs`
+//! The format, order and search are the `vcard` crate (docs/apps/vcard.md). `book.rs` (tiles, duplicates), `form.rs`
 //! (the edit form) and `incoming.rs` (what another app hands over) need no screen and are tested on the host
 //! (`hosttest.rs`), as is `outgoing.rs` (what "Write email" hands to Mail); `store.rs` keeps the files; `list.rs`, `detail.rs` and `edit.rs` draw the window,
 //! `dialogs.rs` asks and `menus.rs` has the menus.

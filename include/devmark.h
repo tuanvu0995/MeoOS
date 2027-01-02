@@ -1,4 +1,4 @@
-/* devmark.h - the developer mark inside the process layer (docs/developer-mark.md). Who only asks about the mark
+/* devmark.h - the developer mark inside the process layer (docs/security/developer-mark.md). Who only asks about the mark
  * needs proc.h: proc_is_developer(), task_developer().
  *
  * The first part is pure and also built on the host (tests/host/devmark_test.c). */

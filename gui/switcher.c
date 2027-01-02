@@ -1,4 +1,4 @@
-/* switcher.c - see switcher.h and docs/window-switcher.md. Integer math only; built into the display server and
+/* switcher.c - see switcher.h and docs/ui/window-switcher.md. Integer math only; built into the display server and
  * on the development computer (tools/test_switcher.c). */
 #include "switcher.h"
 #include <string.h>

@@ -1,12 +1,12 @@
 # MeoOS - a small portable OS. Pick the target with SOC=<name> (see soc/): qemu-virt (ARM64, the default)
-# or qemu-pc (amd64). See docs/arch-porting.md.
+# or qemu-pc (amd64). See docs/development/arch-porting.md.
 SOC     ?= qemu-virt
 BUILD   ?= build
 OPT     ?= -O2
 
 all: $(BUILD)/c3os.bin
 
-# TEST_IMAGE=1: the one image a test round runs on (tools/test-round.py, docs/testing.md): every test switch at
+# TEST_IMAGE=1: the one image a test round runs on (tools/test-round.py, docs/development/testing.md): every test switch at
 # once. Never set for a release.
 ifeq ($(TEST_IMAGE),1)
 override TEST := 1
@@ -17,7 +17,7 @@ override SYSAPP_TEST := 1
 endif
 
 # The desktop's window on macOS: full-grab gives the guest the key combinations that macOS would keep, such as
-# Cmd+Space and Cmd+Tab, while the window has the input (docs/arm64-qemu.md). QEMU_WINDOW= turns it off.
+# Cmd+Space and Cmd+Tab, while the window has the input (docs/platforms/arm64-qemu.md). QEMU_WINDOW= turns it off.
 ifeq ($(shell uname -s),Darwin)
 QEMU_WINDOW ?= -display cocoa,full-grab=on
 endif
@@ -53,24 +53,24 @@ override SOC_CFLAGS += -DCOMPOSER_TEST_NOFLIP
 endif
 
 # TEST=1 adds the hooks the automated tests use (wininfo, uidump: gui/test_hooks.c; `gtest inj`, which the
-# prompt order tests need: INPUT_INJECT_TEST, docs/gui.md). Never set in a normal or release build;
+# prompt order tests need: INPUT_INJECT_TEST, docs/graphics/gui.md). Never set in a normal or release build;
 # tests/run.sh builds its own image with it in a separate BUILD directory.
 ifeq ($(TEST),1)
 override SOC_CFLAGS += -DC3OS_TEST -DINPUT_INJECT_TEST
 endif
-# CAMERA_FAKE=1 adds a camera that only exists in software (kernel/camera_fake.c, docs/camera-design.md). For
+# CAMERA_FAKE=1 adds a camera that only exists in software (kernel/camera_fake.c, docs/apps/camera-design.md). For
 # tests; never set in a normal or release build. Use a BUILD directory of its own.
 ifeq ($(CAMERA_FAKE),1)
 override SOC_CFLAGS += -DCAMERA_FAKE
 endif
 
-# Test builds only (docs/usb.md): no interrupt is requested for USB controllers, which are then polled as on a
+# Test builds only (docs/drivers/usb.md): no interrupt is requested for USB controllers, which are then polled as on a
 # PC whose interrupt line cannot be routed.
 ifeq ($(USB_NO_IRQ),1)
 override SOC_CFLAGS += -DUSB_NO_IRQ
 endif
 # MSI=0 (amd64): no message-signalled interrupts, as on a machine that cannot have them: every device uses its
-# INTx line or polls (docs/drivers.md).
+# INTx line or polls (docs/drivers/overview.md).
 ifeq ($(MSI),0)
 override SOC_CFLAGS += -DNO_MSI
 endif
@@ -82,7 +82,7 @@ SIZE    := $(CROSS)size
 # Compiler cache shared by all checkouts, used only when ccache is installed
 include tools/ccache.mk
 
-# The file system on the disk (docs/filesystem.md): one driver from fs/ is linked, FS=senfs (default, library in
+# The file system on the disk (docs/system/filesystem.md): one driver from fs/ is linked, FS=senfs (default, library in
 # senfs/) or FS=littlefs; use a build directory per choice.
 FS ?= senfs
 ifeq ($(FS),littlefs)
@@ -112,14 +112,14 @@ CFLAGS  += $(if $(TESTS),-DC3_TESTS)
 CFLAGS  += $(if $(filter 1,$(LOCKSTAT)),-DCONFIG_LOCKSTAT) $(if $(filter 1,$(TRACE)),-DCONFIG_TRACE)
 # TEST_DEFS: further -D flags of a test build (tools/session-test.py)
 CFLAGS  += $(TEST_DEFS)
-# Writing internal disks, for the installer (docs/disks-design.md 6.2). Off by default; never for a stick image
+# Writing internal disks, for the installer (docs/system/disks-design.md 6.2). Off by default; never for a stick image
 # but the install stick.
 # kernel/disk_*.c format and mount other disks with the SenFS library, where it is linked
 ifeq ($(FS),senfs)
 CFLAGS  += -DCONFIG_SENFS
 endif
 # MEOOS_INSTALL_STICK=1: the one stick image that may be built with DISK_INTERNAL_GRANT and DISK_INTERNAL_ROOT
-# (docs/installer-design.md, "The install stick").
+# (docs/system/installer-design.md, "The install stick").
 ifeq ($(MEOOS_INSTALL_STICK),1)
 ifneq ($(filter pc-image usb-stick,$(MAKECMDGOALS)),)
 ifneq ($(strip $(EXTRA_SRCS)$(TESTS)$(TEST_DEFS)),)
@@ -136,7 +136,7 @@ $(error DISK_INTERNAL_GRANT=1 is not allowed for a stick image)
 endif
 CFLAGS  += -DDISK_INTERNAL_GRANT
 endif
-# Erasing internal disks from the Disks app, on a virtual machine only (docs/disks-design.md 6.3). A policy of its
+# Erasing internal disks from the Disks app, on a virtual machine only (docs/system/disks-design.md 6.3). A policy of its
 # own: it does not let the installer write, and DISK_INTERNAL_GRANT does not let the Disks app erase.
 ifeq ($(DISK_INTERNAL_ERASE),1)
 ifneq ($(filter pc-image usb-stick qemu-usb qemu-usb-nographic,$(MAKECMDGOALS)),)
@@ -144,7 +144,7 @@ $(error DISK_INTERNAL_ERASE=1 is not allowed for a stick image)
 endif
 CFLAGS  += -DDISK_INTERNAL_ERASE
 endif
-# The system on an installed internal disk writes its own data partition (docs/installer-design.md). Not for a
+# The system on an installed internal disk writes its own data partition (docs/system/installer-design.md). Not for a
 # stick image, and no PC build before the safety review has approved it.
 ifeq ($(DISK_INTERNAL_ROOT),1)
 ifneq ($(if $(filter 1,$(MEOOS_INSTALL_STICK)),,$(filter pc-image usb-stick qemu-usb qemu-usb-nographic,$(MAKECMDGOALS))),)
@@ -160,8 +160,8 @@ TP_SRCS := $(FS_SRCS) \
            $(wildcard $(LWIP)/core/*.c $(LWIP)/core/ipv4/*.c $(LWIP)/api/*.c) $(LWIP)/netif/ethernet.c \
            sdk/third_party/monocypher/monocypher.c sdk/third_party/monocypher/monocypher-ed25519.c
 
-# Apps: every .c file in apps/ is built in (see docs/apps.md)
-# Shared code, then the two hardware-specific directories (docs/arch-porting.md). SOC_SRCS: the bus drivers
+# Apps: every .c file in apps/ is built in (see docs/apps/apps.md)
+# Shared code, then the two hardware-specific directories (docs/development/arch-porting.md). SOC_SRCS: the bus drivers
 # from drivers/bus/ that this platform uses.
 SRCS := $(filter-out $(filter-out $(FS_DRV),$(FS_DRIVERS)),$(wildcard kernel/*.c proc/*.c fs/*.c shell/*.c lib/*.c lib/ssh/*.c lib/bt/*.c lib/wifi/*.c lib/*.S net/*.c apps/*.c gui/*.c drivers/*.c drivers/usb/*.c)) \
         $(wildcard arch/$(ARCH)/*.c arch/$(ARCH)/*.S soc/$(SOC)/*.c) $(SOC_SRCS)
@@ -173,7 +173,7 @@ SRCS += $(addprefix sdk/,lib/appicon.c lib/avatars.c lib/driver_list.c lib/md5.c
 SRCS += $(if $(filter x86_64,$(ARCH)),$(wildcard drivers/wifi/*.c))
 
 # SSHD=0 leaves the SSH server (and the server side of scp) out of the image: a release image has no SSH
-# server unless the user installs one (docs/ssh-server-package.md). The default keeps it, for development
+# server unless the user installs one (docs/network/ssh-server-package.md). The default keeps it, for development
 # images, the SDK and the tests. The SSH client and the SSH library are always built.
 SSHD ?= 1
 ifeq ($(SSHD),0)
@@ -181,7 +181,7 @@ SRCS   := $(filter-out net/sshd.c net/sshd_auth.c net/scp.c,$(SRCS))
 CFLAGS += -DCONFIG_NO_SSHD
 endif
 
-# Sound (audio/ and its drivers) is built only with AUDIO=1 (docs/audio-design.md).
+# Sound (audio/ and its drivers) is built only with AUDIO=1 (docs/system/audio-design.md).
 AUDIO ?=
 AUDIO_SRCS := $(wildcard audio/*.c) drivers/vsnd.c $(wildcard drivers/hda*.c)
 SRCS := $(filter-out $(AUDIO_SRCS),$(SRCS))
@@ -190,7 +190,7 @@ SRCS   += $(AUDIO_SRCS)
 CFLAGS += -DCONFIG_AUDIO
 endif
 
-# MODULES=1: these drivers are signed files of their own instead of a part of the kernel (docs/driver-modules.md).
+# MODULES=1: these drivers are signed files of their own instead of a part of the kernel (docs/drivers/driver-modules.md).
 # The default on amd64; MODULES= links them into the kernel.
 # A driver directory other than drivers/ is named with the driver: KMOD_PATH_<name>. A driver whose files do not
 # carry its name lists them, the one with DRIVER() first: KMOD_LIST_<name>.
@@ -251,7 +251,7 @@ $(BUILD)/%.S.o: %.S
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-# System version X.Y.Z (docs/updates.md, "Version numbers"): the one place it is set. It becomes C3OS_VERSION
+# System version X.Y.Z (docs/system/updates.md, "Version numbers"): the one place it is set. It becomes C3OS_VERSION
 # (uname, About, the boot screen) and, as a number, the version of the update image, which a device compares to
 # refuse an older one. Both reach C through a generated header, so that a changed VERSION rebuilds what shows it.
 VERSION ?= 0.1.0
@@ -270,7 +270,7 @@ $(VERSION_H): FORCE
 CFLAGS += -DC3OS_VERSION_HEADER
 $(OBJS): | $(VERSION_H)
 
-# Build number (docs/updates.md, "Build numbers"): the UTC date and time, YYYYMMDDHHMM, kept apart from VERSION.
+# Build number (docs/system/updates.md, "Build numbers"): the UTC date and time, YYYYMMDDHHMM, kept apart from VERSION.
 # It is stamped again only when something else was rebuilt, so a make that changes nothing keeps it. The kernel
 # shows it (lib/build_number.c) and the update image's name carries it. BUILD_NUMBER=<digits> sets it instead.
 BUILD_H           := $(BUILD)/gen/c3build.h
@@ -285,7 +285,7 @@ $(BUILD_H): $(filter-out $(BUILD_OBJ),$(OBJS)) $(if $(BUILD_NUMBER),FORCE)
 $(BUILD_OBJ): $(BUILD_H)
 $(BUILD_OBJ): CFLAGS += -I$(BUILD)/gen
 
-# The installer's copy of the owner's public key (docs/installer-design.md): only a kernel that installs onto
+# The installer's copy of the owner's public key (docs/system/installer-design.md): only a kernel that installs onto
 # internal disks, built with SSH_KEY, holds one. Every other build gets an empty string.
 INSTALL_KEY_H    := $(BUILD)/gen/install_key.h
 INSTALL_KEY_FILE := $(if $(filter 1,$(DISK_INTERNAL_GRANT)),$(SSH_KEY))
@@ -296,7 +296,7 @@ $(INSTALL_KEY_H): FORCE tools/pc-data.py $(INSTALL_KEY_FILE)
 $(BUILD)/kernel/disk_install.c.o: $(INSTALL_KEY_H)
 $(BUILD)/kernel/disk_install.c.o: CFLAGS += -I$(BUILD)/gen
 
-# Time zone table (docs/clock.md): built from the vendored tzdata, no network needed, and linked in as
+# Time zone table (docs/apps/clock.md): built from the vendored tzdata, no network needed, and linked in as
 # read-only data by lib/tz_data.S, which finds it through -I$(BUILD)/gen.
 PYTHON   ?= python3
 TZ_TABLE := $(BUILD)/gen/tzdata.bin
@@ -305,7 +305,7 @@ $(TZ_TABLE): tools/mktz.py tools/tz-cities.txt third_party/tzdata/tzdata.zi
 	$(PYTHON) tools/mktz.py -o $@
 $(BUILD)/lib/tz_data.S.o: $(TZ_TABLE)
 
-# Root certificates (docs/https.md): lib/ca_data.S links in data/ca/cacert.pem. The bundle that c3https carries,
+# Root certificates (docs/network/https.md): lib/ca_data.S links in data/ca/cacert.pem. The bundle that c3https carries,
 # data/ca/roots.c3ca, is made from that file: a build in which the two differ fails.
 CA_CHECKED := $(BUILD)/gen/ca.checked
 $(CA_CHECKED): data/ca/cacert.pem data/ca/roots.c3ca tools/mkcabundle.py
@@ -366,7 +366,7 @@ ifeq ($(TEST),1)
 USER_CFLAGS += -DC3OS_TEST
 CFLAGS      += -DC3OS_TEST_PROC
 endif
-# Installable apps: signed .c3pkg files (docs/packages.md)
+# Installable apps: signed .c3pkg files (docs/packages/packages.md)
 include tools/c3pkg/c3pkg.mk
 include tools/kmod.mk
 # make check: the type check before a push, and in CI
@@ -391,7 +391,7 @@ clean:
 senfs-test:
 	$(MAKE) -C senfs test
 
-# The documentation site from the Markdown files, in build-docs/site (docs/docs-site.md). Needs the tools of
+# The documentation site from the Markdown files, in build-docs/site (docs/development/docs-site.md). Needs the tools of
 # `make docs-tools` and Python 3; no part of the OS build uses them.
 docs-tools:
 	$(PYTHON) tools/docs.py tools
@@ -399,7 +399,7 @@ docs-tools:
 docs:
 	$(PYTHON) tools/docs.py build
 
-# the generated tables of docs/sdk-api.md, from the doc comments of the SDK
+# the generated tables of docs/sdk/sdk-api.md, from the doc comments of the SDK
 docs-api:
 	$(PYTHON) tools/apidoc.py write
 

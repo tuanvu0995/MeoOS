@@ -1,4 +1,4 @@
-//! The sharing server: one thread, one `poll`, at most [`CLIENTS`] connections (docs/sharing.md).
+//! The sharing server: one thread, one `poll`, at most [`CLIENTS`] connections (docs/network/sharing.md).
 
 mod conn;
 mod digest;

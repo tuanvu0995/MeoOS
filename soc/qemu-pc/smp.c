@@ -1,4 +1,4 @@
-/* The other processors of a PC (docs/smp.md, "amd64"): which there are (the ACPI MADT), and how one is started
+/* The other processors of a PC (docs/kernel/smp.md, "amd64"): which there are (the ACPI MADT), and how one is started
  * with INIT and SIPI through a page below 1 MB (arch/x86_64/start.S, ap_trampoline). One core at a time, only
  * to APIC IDs the MADT lists as enabled, never a broadcast; a core that does not arrive is put back to sleep
  * and left out. */

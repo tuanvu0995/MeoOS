@@ -1,4 +1,4 @@
-"""One instance per app (docs/apps.md, "One instance"): the Start menu brings a running app forward and hands it
+"""One instance per app (docs/apps/apps.md, "One instance"): the Start menu brings a running app forward and hands it
 the argument; Terminal, Files and Editor may run several times, but Editor shows one file in one window."""
 import re
 import time

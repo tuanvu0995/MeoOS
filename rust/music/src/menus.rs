@@ -1,4 +1,4 @@
-//! The menus of the window (docs/music.md). An item carries out the same action as its button; one that could do
+//! The menus of the window (docs/apps/music.md). An item carries out the same action as its button; one that could do
 //! nothing now is disabled.
 
 use alloc::vec::Vec;

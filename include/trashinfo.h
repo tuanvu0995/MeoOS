@@ -1,7 +1,7 @@
 /* The Trash, the part that puts an item in: names, the info file text and the refusal rules, as pure
  * functions over strings (lib/trashinfo.c). No VFS, no tasks, no allocation: the system call that trashes
  * an item is built from these, and they are tested on the host (tools/test-trash.sh). The layout follows
- * the freedesktop.org Trash specification 1.0; see docs/trash.md and change both together. */
+ * the freedesktop.org Trash specification 1.0; see docs/system/trash.md and change both together. */
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

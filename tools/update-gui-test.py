@@ -22,7 +22,7 @@ partly filled progress bar. If the machine is so fast that none does, the case i
 ("NOT VERIFIED in this run") and left out of the count: it is never passed without that evidence.
 
 The window is found in each screenshot by the page's button, the only box in the accent color that has the
-height of a button; every control is then taken relative to it, from the sizes of docs/design-system.md
+height of a button; every control is then taken relative to it, from the sizes of docs/ui/design-system.md
 (see Page). The file is chosen with the arrow keys. Every click is checked by what it changed on the screen
 or in the kernel log, so a layout change fails a step instead of passing unnoticed. What the text on the
 page says cannot be read by the script: look at the screenshots for that. The colors are read from
@@ -31,7 +31,7 @@ sdk/include/uitheme.h; the test expects the light theme, the default.
 Exit status as tools/update-test.py: 0 every case passed, 1 a case failed, 2 the run could not be set
 up or had to stop early ("SETUP FAILED: <step>").
 
-Uses no network ports (QMP is a Unix socket in a fresh temporary directory). See docs/updates.md."""
+Uses no network ports (QMP is a Unix socket in a fresh temporary directory). See docs/system/updates.md."""
 import importlib.util, json, os, re, socket, struct, sys, tempfile, time, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -297,7 +297,7 @@ def make_administrator(q):
         T.abort("make %s an administrator" % USER, T.lines(q.buf[-2000:], "passwd", "admin"))
 
 def open_page(q):
-    q.cmd("session login %s -n" % USER)     # past the login screen (docs/login-lock.md)
+    q.cmd("session login %s -n" % USER)     # past the login screen (docs/ui/login-lock.md)
     q.send("su " + USER)                    # the page runs as that user, not as root
     time.sleep(1)
     q.cmd("prefs Updates &")

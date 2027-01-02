@@ -1,6 +1,6 @@
 //! The system-wide Trash, as apps use it: put an item in, list what is there, restore, delete for good,
 //! empty, and remove what is older than a limit. The layout on disk follows the freedesktop.org Trash
-//! specification 1.0 and is described in docs/trash.md together with the order of every step; change both
+//! specification 1.0 and is described in docs/system/trash.md together with the order of every step; change both
 //! together.
 //!
 //! Putting an item in is done by the kernel in one system call (`trash`), so that an installed app can

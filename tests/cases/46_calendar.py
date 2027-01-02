@@ -1,6 +1,6 @@
 """The Calendar app under the pointer: the hover and pressed fills of days, events and calendar rows, and `.ics`
 files dragged from Files onto its window, updates and cancellations by `UID`, and a new event filled from a file
-(docs/calendar.md)."""
+(docs/apps/calendar.md)."""
 import time
 
 from c3test import *

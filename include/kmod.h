@@ -1,4 +1,4 @@
-/* A loadable driver module: the file that tools/kmod.py makes and kernel/module.c loads (docs/driver-modules.md).
+/* A loadable driver module: the file that tools/kmod.py makes and kernel/module.c loads (docs/drivers/driver-modules.md).
  *
  *   header | text | rodata | data | imports | relocations | signature (64 bytes)
  *

@@ -1,5 +1,5 @@
 //! What rust/archive needs from the system: its `Fs`, `Source` and `Sink` over the file calls. Shared by the
-//! archive commands (apps/arctool) and, later, the Archiver app. See docs/archive-commands.md.
+//! archive commands (apps/arctool) and, later, the Archiver app. See docs/system/archive-commands.md.
 
 use crate::arcpath;
 use alloc::format;

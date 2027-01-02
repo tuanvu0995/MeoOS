@@ -3,7 +3,7 @@
  *
  * The outputs are the line-out and the headphone jack where each has a path, and a built-in speaker where there
  * is no line-out (a laptop's). No amplifier is ever set above 0 dB.
- * See docs/audio-design.md, "Intel HDA". */
+ * See docs/system/audio-design.md, "Intel HDA". */
 #pragma once
 #include "hda_codec.h"
 

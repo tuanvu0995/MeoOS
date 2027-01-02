@@ -1,18 +1,18 @@
 # QEMU "q35" PC, x86-64: 16550 console on COM1, 8259 interrupt controller, PIT tick, TSC clock, ramfb
 # framebuffer, virtio-pci disk, keyboard, tablet, network and entropy device. Build: make SOC=qemu-pc BUILD=build-amd64
-# Run: make SOC=qemu-pc BUILD=build-amd64 qemu          See docs/amd64-qemu.md.
+# Run: make SOC=qemu-pc BUILD=build-amd64 qemu          See docs/platforms/amd64-qemu.md.
 ARCH     := x86_64
 CROSS    ?= x86_64-elf-
 LDSCRIPT := soc/qemu-pc/link.ld
 # Cores the kernel can use (include/smp.h): hyper-threads count, and a mask of cores is one 32-bit word.
 SOC_CFLAGS += -DMAX_CPUS=32
 SOC_SRCS := drivers/bus/virtio_pci.c drivers/video/bootfb.c
-# The internal disks, read only (docs/internal-disks.md)
-# A MacBook's sensor chip, read only (docs/pc-boot.md, "Temperatures and fans"); silent on other machines
+# The internal disks, read only (docs/drivers/internal-disks.md)
+# A MacBook's sensor chip, read only (docs/platforms/pc-boot.md, "Temperatures and fans"); silent on other machines
 SOC_SRCS += drivers/apple/smc.c
 SOC_SRCS += drivers/storage/report.c drivers/storage/nvme.c drivers/storage/ahci.c
 # The native Intel display driver writes to the graphics hardware and is not cleared for a real PC yet
-# (docs/pc-boot.md): it is linked only when asked for. tools/pc-boot-test.py checks that it is not.
+# (docs/platforms/pc-boot.md): it is linked only when asked for. tools/pc-boot-test.py checks that it is not.
 IGD ?= 0
 INTEL_GPU_SRCS :=
 ifeq ($(IGD),1)
@@ -25,7 +25,7 @@ INTEL_GEN8_SRCS := $(addprefix drivers/intel/,intel_gen8.c igd.c igd_c3os.c igd_
 SOC_CFLAGS += -DCONFIG_IOMMU_QUERY
 endif
 # IGD_RENDER_TEST=1 is IGD_RENDER=1 for the first runs on a real PC: the program gpurender is in the image, and
-# the engine runs the kernel's own batch in place of the program's (docs/intel-render-design.md, "The first
+# the engine runs the kernel's own batch in place of the program's (docs/graphics/intel-render-design.md, "The first
 # experiment")
 IGD_RENDER_TEST ?= 0
 ifeq ($(IGD_RENDER_TEST),1)
@@ -34,7 +34,7 @@ override IGD_RENDER_GUARD := 1
 IGD_LOST_RESTART ?= 1
 SOC_CFLAGS += -DIGD_RENDER_TEST=1
 endif
-# IGD_RENDER=1: the render side of the Intel GPU as the driver behind /dev/gpu0 (docs/intel-render-design.md,
+# IGD_RENDER=1: the render side of the Intel GPU as the driver behind /dev/gpu0 (docs/graphics/intel-render-design.md,
 # "On a PC"). It writes to the GPU from the first submission on.
 IGD_RENDER ?= 0
 ifeq ($(IGD_RENDER),1)
@@ -55,19 +55,19 @@ ifeq ($(IGD_RENDER_GUARD),1)
 SOC_CFLAGS += -DIGD_RENDER_GUARD=1
 endif
 # IGD_CLOCK=1: the render side asks for the GT clock: the highest for work, the lowest after a pause. Off until the
-# PC has shown that the clock is the cause of slow work (docs/intel-render-design.md, "The GT clock").
+# PC has shown that the clock is the cause of slow work (docs/graphics/intel-render-design.md, "The GT clock").
 IGD_CLOCK ?= 0
 ifeq ($(IGD_CLOCK),1)
 SOC_CFLAGS += -DIGD_CLOCK=1
 endif
 # IGD_LOST_RESTART=1, for test kernels: a lost GPU restarts the machine after 60 s. Without it the machine stays up
-# and restarts by itself only if the GPU is not quiet (docs/intel-render-design.md, "A lost GPU").
+# and restarts by itself only if the GPU is not quiet (docs/graphics/intel-render-design.md, "A lost GPU").
 IGD_LOST_RESTART ?= 0
 ifeq ($(IGD_LOST_RESTART),1)
 SOC_CFLAGS += -DIGD_LOST_RESTART=1
 endif
 endif
-# IGD_DUMP=1: a kernel that only reads an Intel GPU and logs what it holds, listed or not (docs/intel-gpu-design.md,
+# IGD_DUMP=1: a kernel that only reads an Intel GPU and logs what it holds, listed or not (docs/graphics/intel-gpu-design.md,
 # "Register dump"). It is built with nothing that writes to the chip, so every switch that would add such code is
 # refused; the sound driver, which talks to the GPU's codec, is off.
 IGD_DUMP ?= 0
@@ -84,7 +84,7 @@ endif
 ifneq ($(filter drivers/intel/igd_c3os.c drivers/intel/render_c3os.c,$(INTEL_GPU_SRCS)),)
 SOC_CFLAGS += -DCONFIG_IOMMU_QUERY
 endif
-# IGD_AUDIO=1: the graphics side of HDMI sound (include/igd_audio.h, docs/intel-gpu-design.md "HDMI sound"), with
+# IGD_AUDIO=1: the graphics side of HDMI sound (include/igd_audio.h, docs/graphics/intel-gpu-design.md "HDMI sound"), with
 # or without the display driver. On in a PC image, like AUDIO; IGD_AUDIO= turns it off.
 ifneq ($(filter pc-image,$(MAKECMDGOALS)),)
 ifneq ($(IGD_DUMP),1)
@@ -99,15 +99,15 @@ endif
 INTEL_GPU_SRCS += $(addprefix drivers/intel/,hdmi_audio.c hdmi_audio_c3os.c eld.c)
 SOC_CFLAGS += -DCONFIG_IGD_AUDIO
 endif
-# The parts chosen above are one driver, intel_gpu: a module with MODULES=1 (docs/gpu-driver-module.md)
+# The parts chosen above are one driver, intel_gpu: a module with MODULES=1 (docs/drivers/gpu-driver-module.md)
 ifneq ($(INTEL_GPU_SRCS),)
 INTEL_GPU_SRCS := drivers/intel/intel_gpu.c $(INTEL_GPU_SRCS)
 SOC_SRCS += $(INTEL_GPU_SRCS)
 SOC_CFLAGS += -DCONFIG_INTEL_GPU
 endif
 # A PC booted by UEFI goes straight to the desktop; BOOTCON_HOLD=1 keeps the kernel log on screen until a key is
-# pressed, on every boot (docs/pc-boot.md)
-# KEXEC=1 builds the command that starts another kernel without the firmware (docs/kexec.md). Development
+# pressed, on every boot (docs/platforms/pc-boot.md)
+# KEXEC=1 builds the command that starts another kernel without the firmware (docs/kernel/kexec.md). Development
 # builds only.
 KEXEC ?= 0
 ifeq ($(KEXEC),1)
@@ -182,7 +182,7 @@ qemu-uefi-nographic: $(ESP)/EFI/BOOT/BOOTX64.EFI $(DISK)
 
 .PHONY: qemu qemu-nographic qemu-uefi qemu-uefi-nographic
 
-# The PC's image has sound (docs/audio-design.md); other goals keep the Makefile's default. AUDIO= turns it off.
+# The PC's image has sound (docs/system/audio-design.md); other goals keep the Makefile's default. AUDIO= turns it off.
 ifneq ($(filter pc-image,$(MAKECMDGOALS)),)
 AUDIO ?= 1
 endif
@@ -191,7 +191,7 @@ ifeq ($(AUDIO),1)
 SOC_CFLAGS += -DCONFIG_IOMMU_QUERY
 endif
 
-# The boot stick of a real PC (docs/pc-boot.md, docs/stick-layout.md), for a stick of PC_DISK_SECTORS sectors:
+# The boot stick of a real PC (docs/platforms/pc-boot.md, docs/system/stick-layout.md), for a stick of PC_DISK_SECTORS sectors:
 #   senos-pc.img  a sparse image of the whole stick: GPT, a 64 MB FAT32 system partition with the system as
 #                 \EFI\BOOT\BOOTX64.EFI and the log files, and one SenFS volume on the rest
 #   senos-pc.ext  what has to be on the stick, taken from that image (tools/pc-extents.py): this file is given
@@ -203,13 +203,13 @@ PC_IMAGE        := $(BUILD)/senos-pc.img
 PC_EXTENTS      := $(BUILD)/senos-pc.ext
 PC_DISK_SECTORS ?= 240328704
 # The firmware partition is small, as the one a real PC is known to start from; the rest of the first 4 GB is
-# reserved for the system (docs/stick-layout.md)
+# reserved for the system (docs/system/stick-layout.md)
 PC_ESP_MB       := 64
 PC_SYSTEM_MB    := 4032
 PC_IDS          ?=
 SSH_KEY         ?=
 # SYSTEM_IMAGE: the signed image the stick's installer writes, another build's system.upd; it goes to the system
-# partition as SENOS/SYSTEM.UPD (docs/installer-design.md, "The install stick")
+# partition as SENOS/SYSTEM.UPD (docs/system/installer-design.md, "The install stick")
 SYSTEM_IMAGE    ?=
 PC_LAYOUT        = --disk-sectors $(PC_DISK_SECTORS) --esp-mb $(PC_ESP_MB) --system-mb $(PC_SYSTEM_MB)
 pc-image: $(PC_IMAGE)
@@ -225,7 +225,7 @@ $(PC_IMAGE): $(BUILD)/c3os.bin tools/mkgpt.py tools/mkesp.py tools/pc-data.py to
 	mv $@.tmp $@
 .PHONY: pc-image
 
-# System updates (docs/updates.md): the shared code needs the public key that updates are signed with.
+# System updates (docs/system/updates.md): the shared code needs the public key that updates are signed with.
 # Same variables as soc/qemu-virt/update.mk; the stage loader and A/B disk targets are not ported yet.
 PYTHON          ?= python3
 UPDATE_TEST_KEY := .test-keys/update-test-key
@@ -247,7 +247,7 @@ $(PUBKEY_H): $(UPDATE_PUBFILE) $(UPDATE_SPARE_PUBKEY) tools/c3update.py FORCE
 SOC_CFLAGS += -I$(BUILD)/gen
 $(BUILD)/lib/ab.c.o: $(PUBKEY_H)
 $(BUILD)/kernel/update.c.o: CFLAGS += $(UPDATE_DEFS)
-# The signed system image: what the installer writes (docs/installer-design.md). A kernel that writes internal
+# The signed system image: what the installer writes (docs/system/installer-design.md). A kernel that writes internal
 # disks of others (DISK_INTERNAL_GRANT, _ERASE) is never made into one (tools/c3update.py).
 $(BUILD)/system.upd: $(BUILD)/c3os.bin tools/c3update.py tools/c3version.py $(UPDATE_SIGN_KEY)
 	@test -n "$(UPDATE_SIGN_KEY)" || { echo "set UPDATE_SIGN_KEY=<private key file> to sign the system image"; exit 1; }

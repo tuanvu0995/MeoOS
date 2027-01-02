@@ -1,5 +1,5 @@
 /* The log of one boot: a header and a ring of text, every kernel log line with its uptime in front
- * (docs/pc-boot.md, "The log area in RAM"). On a UEFI PC the area is a fixed piece of RAM outside the image,
+ * (docs/platforms/pc-boot.md, "The log area in RAM"). On a UEFI PC the area is a fixed piece of RAM outside the image,
  * started by the EFI stage and found again by the next boot after a warm restart. Everywhere else it is a
  * small buffer of the kernel's own.
  *

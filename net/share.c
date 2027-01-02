@@ -1,4 +1,4 @@
-/* Folders shared on the local network (include/share.h, docs/sharing.md): the list, who may change it, and the
+/* Folders shared on the local network (include/share.h, docs/network/sharing.md): the list, who may change it, and the
  * server's service around it. The list is in /etc/shares, for root only, because the hash of a password is as good
  * as the password for who reads it:
  *

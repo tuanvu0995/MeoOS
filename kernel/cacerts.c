@@ -1,7 +1,7 @@
 /* /etc/ssl/certs/ca-certificates.crt: the system's root certificates for programs that bring their own TLS and
  * read PEM, such as GnuTLS. The file is the system's: every boot makes it equal to the copy in the running
  * image, so that an update or a rollback takes its certificates along and local changes do not stay.
- * c3https does not read it (rust/c3https/src/ca.rs). docs/https.md, "Root certificates". */
+ * c3https does not read it (rust/c3https/src/ca.rs). docs/network/https.md, "Root certificates". */
 #include "cacerts.h"
 #include "kernel.h"
 #include "vfs.h"

@@ -1,5 +1,5 @@
 /* trashcount.h - how many items are in the signed-in user's Trash, for the size of its icon in the dock
- * (docs/dock.md). A task of its own looks every two seconds, so that the display server never waits for a disk. */
+ * (docs/ui/dock.md). A task of its own looks every two seconds, so that the display server never waits for a disk. */
 #pragma once
 
 void trash_count_start(void);

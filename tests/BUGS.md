@@ -71,7 +71,7 @@ Status words: **reproduced** (seen in a run of the test), **by reading the code*
   (`08_protect.test_permd_started_on_demand_is_protected` passes), but `permd` is still in `essential_names`
   (`kernel/sched.c`). The entry does nothing on the on-demand path; a `permd` line in `/etc/inittab`, or a call
   of `task_mark_essential()` on it, would still make it unkillable.
-- **Fix:** remove it from the list, from the comment above it and from the list in `docs/kernel.md`.
+- **Fix:** remove it from the list, from the comment above it and from the list in `docs/kernel/overview.md`.
 
 ## PC (amd64)
 

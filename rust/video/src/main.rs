@@ -6,9 +6,9 @@
 //!
 //!     video --previews
 //!
-//! `--stats` prints how many pictures were shown and dropped when the film ends (docs/video.md, "Cost").
+//! `--stats` prints how many pictures were shown and dropped when the film ends (docs/apps/video.md, "Cost").
 //!
-//! The program runs as two processes, because a film is a stranger's file (docs/video.md, "Reading strangers'
+//! The program runs as two processes, because a film is a stranger's file (docs/apps/video.md, "Reading strangers'
 //! files"). `front` is the one that was started: it opens files and parses none of them. It starts `player`, which
 //! gives up its rights and only then reads; `video_core::wire` is all they say to each other.
 //!

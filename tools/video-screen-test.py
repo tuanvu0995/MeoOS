@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Test of the Video app's full screen and of remembering where a film was left, in the running system
-(docs/video.md), with the screenshots of full screen for the design check.
+(docs/apps/video.md), with the screenshots of full screen for the design check.
 
 usage: python3 tools/video-screen-test.py [--dir DIR] [--shots DIR] BUILD
 

@@ -3,7 +3,7 @@
 //! A pty (include/pty.h) carries the session: what the shell prints is parsed by `terminal_vt` into a
 //! character grid, and this file draws the grid in the system font and turns key presses into the
 //! bytes a terminal sends. Only the rows that changed are drawn; when the screen scrolls, the pixels
-//! are moved instead of drawn again. Look: docs/design-system.md, section 9 "Terminal".
+//! are moved instead of drawn again. Look: docs/ui/design-system.md, section 9 "Terminal".
 
 use super::terminal_vt::{Cell, Vt, BOLD, DEF_BG, DEF_FG, PAD, REVERSE, UNDERLINE, WIDE, WIDE_REST};
 use meokit::gfx::{self, Font, Surface};
@@ -22,7 +22,7 @@ extern "C" {
     fn win_set_resizable(id: c_int);
 }
 
-/// The window, drawn in real pixels at every interface size (docs/ui-scale.md): the grid is laid out in logical
+/// The window, drawn in real pixels at every interface size (docs/graphics/ui-scale.md): the grid is laid out in logical
 /// pixels, and the drawing library puts the glyphs of the size into it. Dropping it closes the window.
 struct Window(i32);
 
@@ -399,7 +399,7 @@ impl Term {
         (self.tabs.len() < TABS_MAX && x >= left && x < left + TAB_NEW_W).then_some(Hit::New)
     }
 
-    /// The strip of the design (docs/design-system.md, "Tab strip"): 22 high and a 1 px line, the shown
+    /// The strip of the design (docs/ui/design-system.md, "Tab strip"): 22 high and a 1 px line, the shown
     /// tab on BG with a mark on top.
     fn draw_strip(&self, surf: &mut Surface) {
         let p = self.palette;
@@ -833,7 +833,7 @@ impl Term {
                 last = r;
             }
         }
-        // The scroll bar (docs/design-system.md, "Scroll bar") lies in the right padding, which is as wide
+        // The scroll bar (docs/ui/design-system.md, "Scroll bar") lies in the right padding, which is as wide
         // as its track, and is shown only while the view is scrolled back.
         let bar = self.thumb().map(|(top, len)| (top, len, self.bar_hot || self.bar_grab.is_some()));
         let bar_x = surf.w - tk::DS_SCROLL_W;

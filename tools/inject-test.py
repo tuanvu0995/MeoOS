@@ -699,7 +699,7 @@ def test_image():
     real_click(*POWER)
     real_click(*QUICK_POWER)
     real_click(*RESTART)
-    # the test windows do not close when asked, so the system waits and lists them (docs/lifecycle.md)
+    # the test windows do not close when asked, so the system waits and lists them (docs/ui/lifecycle.md)
     time.sleep(2.5)
     before = dropped()
     r = inj_click(*ANYWAY)

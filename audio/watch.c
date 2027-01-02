@@ -3,7 +3,7 @@
  * stream has played, so the audio task must not stop with it: it then moves the streams by the monotonic
  * clock and drops the sound ("null output") until the device takes samples again. This file is the decision
  * and the arithmetic; audio.c does the work. Part of the mixer core: no kernel dependency. All times are
- * milliseconds of a clock that may wrap around. See docs/audio-design.md, "A device that stops". */
+ * milliseconds of a clock that may wrap around. See docs/system/audio-design.md, "A device that stops". */
 #include "mixer.h"
 
 #define PERIOD_MS   (AUDIO_PERIOD_FRAMES * 1000 / AUDIO_RATE)

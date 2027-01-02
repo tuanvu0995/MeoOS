@@ -22,7 +22,7 @@ five-minute ring timeout.
 
 Exit status: 0 only if every case passed; 1 if a case failed; 2 if the run could not be set up
 ("SETUP FAILED: <step>"). Needs qemu-system-aarch64, the cross compiler and python3. Uses no network port.
-See docs/alarms.md."""
+See docs/system/alarms.md."""
 import atexit, os, re, subprocess, sys, threading, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

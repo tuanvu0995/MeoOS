@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Is this build fit to be released? (docs/testing.md, "Before a release")
+"""Is this build fit to be released? (docs/development/testing.md, "Before a release")
 
     tools/release-check.py [--no-boot] BUILD
 

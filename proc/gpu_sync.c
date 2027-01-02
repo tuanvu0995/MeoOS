@@ -1,4 +1,4 @@
-/* Synchronisation of the GPU core (docs/gpu-device.md, "Syncobjs and sync files"): sync files and DRM syncobjs,
+/* Synchronisation of the GPU core (docs/graphics/gpu-device.md, "Syncobjs and sync files"): sync files and DRM syncobjs,
  * binary and timeline, on top of the core's fences. A driver only signals fences.
  *
  * A syncobj is a list of points in rising order, each with a fence that has not signalled yet. What has

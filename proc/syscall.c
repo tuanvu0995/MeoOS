@@ -90,7 +90,7 @@ long syscall_dispatch(struct proc *p, uint64_t nr, const uint64_t *frame) { retu
 long syscall_call(struct proc *p, uint64_t nr, const uint64_t *args) { return dispatch(p, nr, args, false); }
 
 /* May a process without the files right use abs? 0: no. ALLOWED: its codec folder, which the sandbox is not asked
- * about (it is closed to every app there). JUDGE: what came in its own package and its libraries (docs/helpers.md),
+ * about (it is closed to every app there). JUDGE: what came in its own package and its libraries (docs/packages/helpers.md),
  * under the usual rules. */
 enum { REFUSED, ALLOWED, JUDGE };
 static int without_files(struct proc *p, const char *abs, int access)
@@ -182,7 +182,7 @@ static bool from_folder(int dirfd, const char *path)
 static bool link_closed(void *ctx, const char *link) { return perm_link_closed(ctx, link); }
 
 /* Every path from a program becomes the path that is checked and used here, and nowhere below: the file system
- * follows no link, so a link put in afterwards gives an error, never another file (docs/links-design.md). */
+ * follows no link, so a link put in afterwards gives an error, never another file (docs/system/links-design.md). */
 long proc_realpath(struct proc *p, const char *cwd, const char *path, unsigned flags, char *abs)
 {
     const struct vfs_closed closed = { link_closed, p };
@@ -192,7 +192,7 @@ long proc_realpath(struct proc *p, const char *cwd, const char *path, unsigned f
     /* the system image is not in the file system: its programs have no entry to walk to */
     if (r == VE_NOENT && !strncmp(abs, "/system/apps/", 13)) r = 0;
     /* /bin lists the commands of the system, but the shell of other programs (system(), make) is an ordinary program:
-     * /bin/sh leads to the one of the developer tools where that is installed (docs/developer-tools.md) */
+     * /bin/sh leads to the one of the developer tools where that is installed (docs/packages/developer-tools.md) */
     struct vstat st;
     if (!r && (flags & VFS_FOLLOW_LAST) && !strcmp(abs, "/bin/sh") && !vfs_stat("/usr/bin/sh", &st))
         strlcpy(abs, "/usr/bin/sh", VPATH_MAX);
@@ -370,7 +370,7 @@ long proc_passed_stat(const struct pfd *f, struct vstat *st, uint64_t *ino)
 }
 
 /* SQLite and realpath() stat every folder of a path, so an app may stat the ones above its own folders
- * (docs/sandbox-design.md, "Path rule"). Only for a path of written_folder(): it never goes through the walk, whose
+ * (docs/security/sandbox-design.md, "Path rule"). Only for a path of written_folder(): it never goes through the walk, whose
  * success or failure could tell what else exists. abs is the plain form of the path. */
 static bool stat_ancestor(struct proc *p, const char *abs, struct vstat *st, uint64_t *ino)
 {
@@ -618,7 +618,7 @@ static long sys_openat(struct proc *p, const uint64_t *a)
 }
 SYSCALL(SYS_openat, PERM_NONE, sys_openat);
 
-/* openat2(): openat() that can be told to meet no link and to stay below its folder (docs/links-design.md) */
+/* openat2(): openat() that can be told to meet no link and to stay below its folder (docs/system/links-design.md) */
 struct open_how { uint64_t flags, mode, resolve; };
 enum { RESOLVE_NO_SYMLINKS = 0x04, RESOLVE_BENEATH = 0x08 };
 /* The flags it takes: what openat() here knows, and those that change nothing here. O_LARGEFILE, like
@@ -1078,7 +1078,7 @@ static long rename_paths(struct proc *p, const uint64_t *a, char *from, char *to
 }
 
 /* rename() for renameat and renameat2, the paths already checked. A program in the sandbox cannot bring a file into
- * its data folder or take a second name of one out of it (docs/sandbox-design.md, "Second names of a file"): EXDEV,
+ * its data folder or take a second name of one out of it (docs/security/sandbox-design.md, "Second names of a file"): EXDEV,
  * on which mv and libraries copy instead. */
 static long rename_by(struct proc *p, const char *from, const char *to, int flags)
 {
@@ -1114,7 +1114,7 @@ static long sys_renameat2(struct proc *p, const uint64_t *a)
 }
 SYSCALL(SYS_renameat2, PERM_NONE, sys_renameat2);
 
-/* linkat(olddirfd, oldpath, newdirfd, newpath, flags): a hard link (docs/links-design.md, section 6). A program in
+/* linkat(olddirfd, oldpath, newdirfd, newpath, flags): a hard link (docs/system/links-design.md, section 6). A program in
  * the sandbox (installed or run by its path) links only inside its own data folder, where WebKit's disk cache keeps a second name for each
  * record: a path rule cannot see a second name, so a link anywhere else could carry a file out of a folder the
  * app was allowed into. AT_SYMLINK_FOLLOW is accepted and does nothing: a link itself is never linked. */
@@ -1136,7 +1136,7 @@ static long sys_linkat(struct proc *p, const uint64_t *a)
 SYSCALL(SYS_linkat, PERM_NONE, sys_linkat);
 
 /* symlinkat(target, dirfd, path): the target text is stored as given and gives nothing by itself: what opens the
- * link is checked at the file it leads to (docs/links-design.md). Making the name needs write permission there. */
+ * link is checked at the file it leads to (docs/system/links-design.md). Making the name needs write permission there. */
 static long sys_symlinkat(struct proc *p, const uint64_t *a)
 {
     PATH_BUF(target);

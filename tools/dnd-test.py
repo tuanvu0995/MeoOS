@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of drag and drop in the running system (docs/gui.md, "Drag and drop"), with the test program
+"""Test of drag and drop in the running system (docs/graphics/gui.md, "Drag and drop"), with the test program
 user/tests/dndtest.c: a files drag between two windows, a change of modifier without a move, Esc, a silent
 window, the pointer's shape, the source or the target ending during a drag, private drags, a sandboxed app and a
 program run by a path (names only, no peek), the files a sandboxed target may open and a sandboxed source may

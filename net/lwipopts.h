@@ -25,7 +25,7 @@
 #define LWIP_TCP                    1
 #define LWIP_DHCP                   1
 /* Use a leased address at once and look for a conflict beside it: waiting for the check costs about 8 s after
- * every lease (docs/netif.md). */
+ * every lease (docs/drivers/netif.md). */
 #define LWIP_DHCP_ACD_BESIDE        1
 #define LWIP_DNS                    1
 #define LWIP_IGMP                   0
@@ -72,7 +72,7 @@
 #define PBUF_POOL_SIZE              12
 #define TCP_LISTEN_BACKLOG          1
 /* TIME_WAIT lasts 2*MSL and every closed connection costs a ~176 byte pcb in it: with the default 60 s a flood of
- * short connections ate the whole heap (docs/ssh-security.md). 3 s is plenty on a LAN or behind a router. */
+ * short connections ate the whole heap (docs/security/ssh-security.md). 3 s is plenty on a LAN or behind a router. */
 #define TCP_MSL                     3000UL
 /* How long a connect() waits for a peer that does not answer: lwIP sends the SYN again every 3 s (no back-off)
  * and gives up after this many times, about 36 s (about a minute for a local address that does not answer ARP); slow servers and lossy links get through. 12 is the most lwIP

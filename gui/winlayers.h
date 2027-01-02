@@ -1,5 +1,5 @@
 /* winlayers.h - where the picture of each window lies in the composer's window room, when every window is a
- * layer of its own (docs/gpu-compositor.md, "A layer per window"). Only the arithmetic: it draws nothing and
+ * layer of its own (docs/graphics/gpu-compositor.md, "A layer per window"). Only the arithmetic: it draws nothing and
  * knows nothing about struct win. */
 #pragma once
 #include <stdbool.h>

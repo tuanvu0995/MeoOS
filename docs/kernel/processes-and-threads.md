@@ -1,13 +1,13 @@
 # Processes and threads
 
 How a process and its threads are made, how they end, and how the parent learns about it. It describes ARM64.
-What differs on amd64 is in [arch-porting.md](../arch-porting.md#user-processes).
+What differs on amd64 is in [arch-porting.md](../development/arch-porting.md#user-processes).
 
 **Covers:** `proc/proc.c` (release), `proc/exec.c` (`proc_exec`, `proc_spawn`), `proc/spawn.c` (`C3_spawn`,
 `wait4`), `proc/thread.c` (`clone`, exit), `proc/execve.c` (`fork`, `vfork`, `execve`), `include/proc.h`, and the task functions of `kernel/sched.c`
 (exit, reaping, children). Change this page together with those files.
 
-The interface of the calls (flags, rules, limits) is in [syscall-design.md](../syscall-design.md). Task states
+The interface of the calls (flags, rules, limits) is in [syscall-design.md](syscall-design.md). Task states
 and picking are in [scheduler.md](scheduler.md). Address spaces and the ELF loader get their own page
 (**Planned**).
 
@@ -141,7 +141,7 @@ A process with a restriction level or started without the right to start program
 child gets `-EINVAL` before its `execve`. The limit of children is the same as for every way of starting one
 (`-EAGAIN`), and a system that is down to its memory reserve answers `-ENOMEM`; a `fork` that fails leaves the
 caller as it was. An installed app's forks count against the app as a whole
-([syscall-design.md](../syscall-design.md), "Waiting").
+([syscall-design.md](syscall-design.md), "Waiting").
 
 **Limits:** pages that are pinned when the process forks (the target of a `read` another thread is doing, say) are
 copied at once, without a look at the memory reserve. A `read` of one thread, an `mprotect` and a `fork` of others on
@@ -153,7 +153,7 @@ again); two processes that share an open file share its position, but no kernel 
 ## Making a thread
 
 `clone` (`sys_clone`, `proc/thread.c`) accepts only the flags of `pthread_create`
-([syscall-design.md](../syscall-design.md#threads)).
+([syscall-design.md](syscall-design.md#threads)).
 
 1. It checks the limits, allocates a `struct uthread`, the FP state and a 16 KB kernel stack (page pool).
 2. `arch_thread_frame` copies the caller's registers. The new thread gets `x0 = 0` and the given stack, at any alignment, as on Linux (musl's x86-64 `clone` passes 16n+8; ARM64 faults on a misaligned SP only when it is used).
@@ -161,7 +161,7 @@ again); two processes that share an open file share its position, but no kernel 
 4. `task_thread_start` makes it ready. It starts in `thread_main`, which calls `arch_user_start`.
 
 The number of threads is looked at again in the step that takes the slot (3), so the limit per process is exact.
-A player may make threads too ([sandbox-design.md](../sandbox-design.md#threads)).
+A player may make threads too ([sandbox-design.md](../security/sandbox-design.md#threads)).
 
 ## Ending
 
@@ -182,7 +182,7 @@ continues and calls `proc_destroy`. From another thread, `proc_group_exit` recor
 ends the other threads, and `task_process_exit` sends the first task out of `user_run`.
 
 A task that holds a kernel lock is not ended inside it: the end waits until it leaves
-([kernel.md](../kernel.md#a-task-is-never-torn-down-while-it-holds-a-kernel-lock)).
+([kernel.md](overview.md#a-task-is-never-torn-down-while-it-holds-a-kernel-lock)).
 
 **`proc_destroy`** releases, in this order: the other threads (when the task itself runs it, it ends them and
 waits), what the threads held, the address space from the cores, the children (`task_children_drop`), sandbox
@@ -224,6 +224,6 @@ sequenceDiagram
 - The status follows Linux (`wait_status`): a normal exit gives `code << 8`, a fault 11, a kill the signal
   number (9 for `task_kill`), a memory limit 9.
 - Kernel code learns of an end with `task_wait` or `task_exit_hook`
-  ([kernel.md](../kernel.md#tasks)).
+  ([kernel.md](overview.md#tasks)).
 
 A task is named by id **and** `serial`: a slot is used again, a serial is not.

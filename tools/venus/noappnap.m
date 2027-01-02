@@ -1,5 +1,5 @@
 // Keeps macOS from napping the process this is loaded into, for measurements with QEMU
-// (docs/vulkan-package.md, "Frames a second"). Without it a QEMU window that is behind others or hidden gets its
+// (docs/graphics/vulkan-package.md, "Frames a second"). Without it a QEMU window that is behind others or hidden gets its
 // timers coalesced after about a minute, and a guest's 8 ms sleep takes 25 ms or more. Nothing is written to the
 // Mac's settings: the activity ends with the process.
 //

@@ -1,4 +1,4 @@
-/* TEST PROGRAM (make TESTS=1, tests/cases/47_no_gpu.py): giving the GPU up with C3_drop_gpu (docs/gpu-device.md,
+/* TEST PROGRAM (make TESTS=1, tests/cases/47_no_gpu.py): giving the GPU up with C3_drop_gpu (docs/graphics/gpu-device.md,
  * "Giving up the GPU"). No GPU is needed: without one a process that still has the right gets -ENODEV from open()
  * and one that gave it up -EACCES. What a held descriptor or mapping refuses is tried by gputest.
  *

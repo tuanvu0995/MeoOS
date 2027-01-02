@@ -1,4 +1,4 @@
-/* May a disk be reinstalled with its files kept (lib/installkeep.c, docs/installer-design.md, "Keeping the
+/* May a disk be reinstalled with its files kept (lib/installkeep.c, docs/system/installer-design.md, "Keeping the
  * files")? Only reads. No kernel services: tests/host/installkeep_test.c. */
 #pragma once
 #include "diskscan.h"

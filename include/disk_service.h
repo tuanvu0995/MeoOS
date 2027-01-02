@@ -15,7 +15,7 @@ int disk_install_files(const struct blockdev *part, const char *keys);     /* in
 struct senfs_mem;
 const struct senfs_mem *disk_senfs_mem(void);       /* the library's memory, from the kernel's heap */
 
-/* ---- installing (kernel/disk_install.c, docs/installer-design.md) ---- */
+/* ---- installing (kernel/disk_install.c, docs/system/installer-design.md) ---- */
 struct c3_install;
 struct c3_disk_report;
 /* Can this disk be installed onto? 0 with *out filled, or -ENODEV (-19). */

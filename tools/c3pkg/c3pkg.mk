@@ -1,4 +1,4 @@
-# Installable apps (docs/packages.md). Included by the top-level Makefile.
+# Installable apps (docs/packages/packages.md). Included by the top-level Makefile.
 #
 #   make BUILD=<dir> pkg APP=<name>        build rust/pkg-samples/<name> (or APP_DIR=<any app dir>) into
 #                                          $(BUILD)/pkgs/<id>.c3pkg, signed with the package key
@@ -42,7 +42,7 @@ else
 endif
 $(BUILD)/kernel/pkg_keys.c.o: $(PKG_KEYINC)
 
-# The MeoOS repository, the only one drivers are offered from (docs/missing-drivers.md): its address, an https one or,
+# The MeoOS repository, the only one drivers are offered from (docs/drivers/missing-drivers.md): its address, an https one or,
 # for tests, a folder of the machine; and the public key of its driver list, by default the vendor's.
 DRIVER_REPO        ?=
 DRIVER_REPO_PUBKEY ?= $(PKG_PUBKEY)
@@ -77,7 +77,7 @@ $(BUILD)/syspkg.o: $(BUILD)/syspkg.S
 $(BUILD)/c3os.elf: $(BUILD)/syspkg.o
 SOC_LIBS += $(BUILD)/syspkg.o
 
-# ---- the pinned lists of the codec add-on (docs/codecs.md), compiled into the kernel: kernel/pkg_codecs.c ----
+# ---- the pinned lists of the codec add-on (docs/packages/codecs.md), compiled into the kernel: kernel/pkg_codecs.c ----
 # Only names and checksums of Debian's files; nothing of Debian is in the repository or in the image. An
 # architecture without a list gets an empty one: the add-on is then not offered.
 CODECS_ARCH := $(if $(findstring x86_64,$(RUST_TARGET)),amd64,arm64)

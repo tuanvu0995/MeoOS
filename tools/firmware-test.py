@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of installing device firmware (docs/firmware.md) in QEMU, on amd64.
+"""Test of installing device firmware (docs/drivers/firmware.md) in QEMU, on amd64.
 
     make SOC=qemu-pc MODULES=1 TEST=1 TESTS=1 BUILD=<dir> all module-tests
     tools/firmware-test.py <dir>

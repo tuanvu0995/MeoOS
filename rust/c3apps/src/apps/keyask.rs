@@ -1,5 +1,5 @@
 //! "keyapp ask": the question KeyApp puts over another app that wants a web password saved or filled
-//! (include/keyapp.h; docs/keyapp-design.md, "Web passwords"). The system starts it for the first request and
+//! (include/keyapp.h; docs/security/keyapp-design.md, "Web passwords"). The system starts it for the first request and
 //! hands it every following one. After the user has unlocked the vault here, it stays, without a window, for
 //! `ASK_UNLOCKED_MIN` so that the next request takes one click; then, or at once when the system says so (lock,
 //! log out, Lock in KeyApp), it ends and the key is gone. The app gets only what it saved itself.

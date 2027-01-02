@@ -2,7 +2,7 @@
 //! them itself: it starts a helper without file rights and talks to it through `thumbs::Client` with
 //! `Kind::Media`. The helper program calls [`serve`] and does nothing else.
 //!
-//! A panic in here costs the client one file. Design: docs/audio-decoding.md, protocol: docs/images.md.
+//! A panic in here costs the client one file. Design: docs/apps/audio-decoding.md, protocol: docs/apps/images.md.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 

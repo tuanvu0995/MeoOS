@@ -82,7 +82,7 @@ bool perm_drop_closed(const struct proc *p, const char *abs_path);
  * followed. Asked under the file system's lock: it takes no lock and asks nobody. */
 bool perm_link_closed(const struct proc *p, const char *link);
 /* Has this user's Developer switch been turned on? The sandbox keeps the switch; the process layer asks each time
- * a program that could get the developer mark starts, and never keeps the answer (docs/developer-mark.md). Called
+ * a program that could get the developer mark starts, and never keeps the answer (docs/security/developer-mark.md). Called
  * from a task that may sleep and read files. */
 bool perm_developer_enabled(uint16_t uid);
 void perm_proc_start(struct proc *p);       /* a process was created: app_id, is_system and manifest are set */

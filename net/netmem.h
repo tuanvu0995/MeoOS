@@ -1,6 +1,6 @@
 /* The memory of the network stack: every allocation of lwIP (frames, queued and unacknowledged data, control
  * blocks) is counted against one limit, so that no number of connections can take the kernel heap. The limit
- * scales with the RAM; nothing is reserved. See docs/network.md, "Buffers and memory". */
+ * scales with the RAM; nothing is reserved. See docs/network/network.md, "Buffers and memory". */
 #pragma once
 #include <stddef.h>
 #include <stdbool.h>

@@ -1,6 +1,6 @@
 /* Buffers as large as the screen (include/page.h): the scene of the display server, the backing of the display
  * device and of the boot screen. 8 MB each at 1920x1080, so they are pages of the pool, which grows with the
- * installed RAM, and not blocks of the kernel heap, which does not (docs/kernel.md, "Memory"). */
+ * installed RAM, and not blocks of the kernel heap, which does not (docs/kernel/overview.md, "Memory"). */
 #include "kernel.h"
 #include "page.h"
 #include "pci.h"

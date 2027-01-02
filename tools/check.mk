@@ -1,4 +1,4 @@
-# The check to run before every push, and the first step of CI (docs/ci.md): `make check`.
+# The check to run before every push, and the first step of CI (docs/development/ci.md): `make check`.
 # It compiles and type checks without linking an image, for amd64 with every test switch on, into its own build
 # directory. make and cargo redo only what changed, so after the first run it takes seconds.
 CHECK_SOC   ?= qemu-pc

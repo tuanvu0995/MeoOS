@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure the MeoOS display server in QEMU (see docs/compositor-perf.md).
+"""Measure the MeoOS display server in QEMU (see docs/graphics/compositor-perf.md).
 
     tools/guiperf.py measure [--runs 3] [--icount 1] [--out DIR]   run the scenarios, print a table
     tools/guiperf.py idle    [--runs 3] [--icount 0]                four apps open and untouched for 30 s
@@ -147,7 +147,7 @@ class VM:
         return int(re.search(r"@@(\d+)@@", self.sh(line + "; echo @@$?@@")).group(1))
 
     def sign_in(self):
-        """Past the first-boot and login screens (docs/login-lock.md), without a password, as only the console's
+        """Past the first-boot and login screens (docs/ui/login-lock.md), without a password, as only the console's
         root may; as tests/c3test/vm.py does it. Where the desktop may not run as root, an ordinary account
         `tester` is made for it. The serial shell stays root."""
         if self.status("session login root -n") == 0:
@@ -878,7 +878,7 @@ def cmd_soak(args):
         stuck = []
 
         def cycle_or_recover(k):
-            """A step without effect (seen with and without the changes of docs/compositor-perf.md: input that
+            """A step without effect (seen with and without the changes of docs/graphics/compositor-perf.md: input that
             does not arrive) must not end the test: note it, end the Hello app from the shell and go on."""
             try:
                 cycle()

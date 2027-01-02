@@ -4,4 +4,4 @@ not downloaded from https://www.iana.org/time-zones; the release's own tzdata.zi
 but that was not compared. SHA-256: d1ff834c282ae649b0811a397d2996bedae453c009f55db88d9cdcef82bfccfa
 
 Public domain (the file says so in its third line). Read by tools/mktz.py to build the time zone table;
-see docs/clock.md for how to update it.
+see docs/apps/clock.md for how to update it.

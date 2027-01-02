@@ -124,7 +124,7 @@ static uint64_t *next_page(const struct mm *mm, uint64_t *va, uint64_t end, bool
 
 /* x86 keeps the instruction caches coherent, but a core that is to run code another one has written must pass
  * a serialising instruction first. A load of CR3 and the return from an interrupt are such, a return by sysret is
- * not: one round makes every other core take an interrupt (docs/smp.md, "amd64"). */
+ * not: one round makes every other core take an interrupt (docs/kernel/smp.md, "amd64"). */
 void mm_sync_code(const void *page)
 {
     (void)page;

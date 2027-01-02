@@ -1,7 +1,7 @@
 //! What Files shows of a folder, as pure rules (host test: tools/test_files_rules.rs): hidden files, names
 //! without their extension, and the saved form of the sort order.
 
-/// Settings keys (docs/settings.md); saved per user by the settings system.
+/// Settings keys (docs/system/settings.md); saved per user by the settings system.
 use alloc::format;
 use alloc::string::String;
 

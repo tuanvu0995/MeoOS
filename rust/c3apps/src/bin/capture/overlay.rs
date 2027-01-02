@@ -2,7 +2,7 @@
 //! outside the window under the pointer or the area being drawn. The bar and its menu are drawn on top.
 //!
 //! The picture, the windows on it and the selection are in real pixels, so that an area is exactly what is saved;
-//! the bar, the menu and the label are laid out in logical ones, and so are the events (docs/ui-scale.md).
+//! the bar, the menu and the label are laid out in logical ones, and so are the events (docs/graphics/ui-scale.md).
 
 use super::controls::{menu_draw, menu_height, menu_hit, Action, Bar, BAR_GAP, BAR_H, MENU_W};
 use super::{common, explain, failed, menus, pixel, Choices, Mode, Shot, Step, Window, EV_SCALE};

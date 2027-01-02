@@ -1,5 +1,5 @@
 /* Several CPU cores: the kernel lock, starting the other cores, calls between cores, per-core times.
- * The model and the rules are in include/smp.h and docs/smp.md. */
+ * The model and the rules are in include/smp.h and docs/kernel/smp.md. */
 #include "kernel.h"
 #include "igd_guard.h"
 #include "schedstat.h"

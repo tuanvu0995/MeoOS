@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of what the Intel HDA driver does around a start and a stop of the machine (docs/audio-design.md,
+"""Test of what the Intel HDA driver does around a start and a stop of the machine (docs/system/audio-design.md,
 "Intel HDA"), on the PC in QEMU.
 
 usage: tools/hda-stop-test.py BUILD        (BUILD is a PC image made with `make SOC=qemu-pc AUDIO=1 BUILD=<dir>`)

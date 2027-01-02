@@ -6,7 +6,7 @@
  * An unknown key or a bad value makes the whole file invalid (the caller marks the service failed).
  *
  * Keys that only later stages act on (a unix socket) are checked here so that a file
- * written today stays valid; see docs/services-design.md for what they will do. */
+ * written today stays valid; see docs/system/services-design.md for what they will do. */
 #include "svc.h"
 #include "lwip/ip4_addr.h"
 

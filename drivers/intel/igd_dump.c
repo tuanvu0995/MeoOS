@@ -1,5 +1,5 @@
 /* A read-only look at the Intel GPU as the firmware left it, for the first runs on a real machine
- * (docs/intel-gpu-design.md, "Register dump"). A build with IGD_DUMP=1 contains this file in place of the
+ * (docs/graphics/intel-gpu-design.md, "Register dump"). A build with IGD_DUMP=1 contains this file in place of the
  * driver (igd.c, igd_c3os.c): its intel_igd_open() starts the dump and takes over nothing.
  *
  * It looks at any Intel GPU at 00:02.0. Of one the driver does not list it reads less, by family (kind_of()), and

@@ -1,4 +1,4 @@
-/* The kernel functions a driver module may use (docs/driver-modules.md). Nothing else can be reached from a module:
+/* The kernel functions a driver module may use (docs/drivers/driver-modules.md). Nothing else can be reached from a module:
  * one that needs a name that is not here is refused.
  *
  * This file is also the interface itself: its preprocessed text, with every header it includes, is hashed into
@@ -63,7 +63,7 @@
     X(igd_audio_connected) X(igd_audio_info) X(igd_audio_enable) X(igd_audio_disable) X(igd_audio_halt) \
     X(snddev_register) X(snddev_wake)
 
-/* For a GPU driver: only in a build that has one as a module (docs/gpu-driver-module.md gives the reason for each).
+/* For a GPU driver: only in a build that has one as a module (docs/drivers/gpu-driver-module.md gives the reason for each).
  * Every module of such a kernel can use them. */
 #define GPU_EXPORTS(X) \
     X(gpu_register) X(gpu_driver_is_lost) X(gpu_page_alloc) X(gpu_page_free) X(gpu_from_user) X(gpu_to_user) \

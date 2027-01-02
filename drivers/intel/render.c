@@ -1,4 +1,4 @@
-/* render.h. On hardware: "State" in docs/intel-render-design.md. */
+/* render.h. On hardware: "State" in docs/graphics/intel-render-design.md. */
 #include <stddef.h>
 #include <string.h>
 #include "render.h"
@@ -219,7 +219,7 @@ static long gem_create_ext(struct gpu_file *f, const struct drm_i915_gem_create_
 
 /* The mmap type is also the buffer's caching kind, which is chosen once: GEM_CREATE leaves it open, and this call
  * or the first mapping (write-back) fixes it. The GPU's own page table entries stay write-back either way: the CPU's
- * accesses are coherent with the shared cache (docs/intel-render-design.md, "Caching"). */
+ * accesses are coherent with the shared cache (docs/graphics/intel-render-design.md, "Caching"). */
 static long gem_mmap_offset(struct gpu_file *f, struct drm_i915_gem_mmap_offset *m)
 {
     if (m->pad || m->extensions) return -C3_EINVAL;

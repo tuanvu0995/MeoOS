@@ -1,4 +1,4 @@
-/* session.h - the graphical session: login screen, lock screen, log out. See docs/login-lock.md.
+/* session.h - the graphical session: login screen, lock screen, log out. See docs/ui/login-lock.md.
  *
  * The display server owns the session. While nobody is signed in, or while the session is locked, it
  * draws a shield over the whole screen (windows and the top bar are not drawn at all) and keeps every key
@@ -34,7 +34,7 @@ int session_user(struct user *out);     /* the signed-in user (name, uid, gid, h
 int session_lock(void);                 /* 0, or -1 when nobody is signed in */
 
 /* The screen locks by itself after session.idle_lock_min minutes without input of a person (injected input does
- * not count; docs/login-lock.md, "Idle lock"). A program that is watched without being touched, a film, holds
+ * not count; docs/ui/login-lock.md, "Idle lock"). A program that is watched without being touched, a film, holds
  * that off for one of its windows: the caller's own, or one of a direct child of it. It lasts until it is turned
  * off, the window is minimised or closed, or its program ends. It delays nothing but the idle lock. 0, or -1
  * (no such window of yours, or minimised). Processes: system apps only, not restricted ones. */
@@ -51,7 +51,7 @@ int session_login(const char *user, int autostart);
  *                           SESSION_ACTIVE and SESSION_EV_LOGIN was sent, before the autostart program
  *   svc_session_end(uid)    once per session, at log out, after SESSION_EV_LOGOUT and before any window is
  *                           asked to close or any task of the session is ended. A log out from the screen has
- *                           asked the apps before all this (docs/lifecycle.md): most are gone by then
+ *                           asked the apps before all this (docs/ui/lifecycle.md): most are gone by then
  * Neither is called at lock or unlock. Both are called without the display server's lock, start in the task
  * that signs in and end in the "session" task, and may block for a short time: the log out waits until
  * svc_session_end() returns, so it must return within 2 seconds. */

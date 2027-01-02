@@ -1,4 +1,4 @@
-/* cursor_anim.h - how the pointer moves at a given moment (docs/pointer.md, "Shapes and motion"). Pure logic
+/* cursor_anim.h - how the pointer moves at a given moment (docs/ui/pointer.md, "Shapes and motion"). Pure logic
  * without drawing or clocks of its own, tested on the host by tools/test_cursor.c. All times are in
  * milliseconds of one clock that may wrap. The display server is the only caller (gui/cursor.c). */
 #pragma once

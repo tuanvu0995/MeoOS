@@ -1,5 +1,5 @@
 //! Disks: the drives of the machine, their partitions, and what uses the space of the system volume; mount and
-//! eject volumes and erase disks: external ones, and internal ones where the build allows (docs/disks-design.md). Every rule is enforced by the kernel; the app
+//! eject volumes and erase disks: external ones, and internal ones where the build allows (docs/system/disks-design.md). Every rule is enforced by the kernel; the app
 //! only greys out what would be refused and says why, in the status bar. A disk is never refused for what it holds:
 //! the dialog and the question at the machine say what will be lost.
 #![no_std]

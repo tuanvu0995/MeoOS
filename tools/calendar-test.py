@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QEMU test of the Calendar app (docs/calendar.md, "Testing on the system").
+"""QEMU test of the Calendar app (docs/apps/calendar.md, "Testing on the system").
 
 usage: tools/calendar-test.py [build directory]     (default: build-arm64; needs `make BUILD=<dir>` first)
 

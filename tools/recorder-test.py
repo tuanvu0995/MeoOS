@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Voice Recorder's window in the running system (docs/audio-design.md, "Voice Recorder").
+"""Voice Recorder's window in the running system (docs/system/audio-design.md, "Voice Recorder").
 
 usage: tools/recorder-test.py BUILD      (BUILD: an amd64 image made with
        `make SOC=qemu-pc AUDIO=1 TESTS=1 TEST=1 BUILD=<dir>`)

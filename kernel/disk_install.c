@@ -1,4 +1,4 @@
-/* Install onto a disk (docs/installer-design.md): the work of one disk job (kernel/disks.c), which alone can
+/* Install onto a disk (docs/system/installer-design.md): the work of one disk job (kernel/disks.c), which alone can
  * write, checks the consent and asks at the machine. What is installed is the signed system image that the
  * running system carries: SENOS/SYSTEM.UPD on the system partition it was started from. */
 #include "kernel.h"

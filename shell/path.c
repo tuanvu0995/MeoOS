@@ -1,6 +1,6 @@
 /* Paths as the shell's commands take them. The commands are part of the kernel and call the VFS, which neither
  * follows a symbolic link nor knows what ".." means behind one; these resolve a path as a system call of a
- * program does (docs/links-design.md, section 7). Only "cd" works on the text first. */
+ * program does (docs/system/links-design.md, section 7). Only "cd" works on the text first. */
 #include "cmdio.h"
 #include "proc.h"
 #include "pathbuf.h"

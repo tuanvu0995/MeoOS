@@ -1,4 +1,4 @@
-//! Software's Drivers tab (docs/missing-drivers.md): the devices of this computer that have no driver, and the
+//! Software's Drivers tab (docs/drivers/missing-drivers.md): the devices of this computer that have no driver, and the
 //! installed drivers that wait for a restart or did not start; and the graphics card whose GPU desktop needs a
 //! package. One state and at most one button for each, and "Add file" for a driver or firmware file of one's own. The work
 //! is pkgcore's (`drivers`), in a thread as for the repositories; this file is only what is shown.

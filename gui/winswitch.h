@@ -1,5 +1,5 @@
 /* winswitch.h - the window switcher inside the display server: when Leader+Tab opens it, what it lists, what the
- * keys and the pointer do, and when it goes away (docs/window-switcher.md). The panel itself is gui/switcher.h.
+ * keys and the pointer do, and when it goes away (docs/ui/window-switcher.md). The panel itself is gui/switcher.h.
  *
  * gui/winswitch.c keeps the state of the one switcher; compositor.c calls the winswitch_* functions below from
  * the places where it handles input and draws, and provides the winswitch_host_* functions. Everything here is

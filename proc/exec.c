@@ -125,7 +125,7 @@ const char *proc_cmd_name(int n)
     return i < sizeof(aliases) / sizeof(aliases[0]) ? aliases[i].name : NULL;
 }
 
-/* The installer belongs to the install stick (docs/installer-design.md). One image serves the stick and the
+/* The installer belongs to the install stick (docs/system/installer-design.md). One image serves the stick and the
  * installed disk, so this asks where the system was started from: disk_root_data() is true only when its data is
  * on an internal disk. */
 bool proc_app_absent(const char *name)
@@ -147,7 +147,7 @@ bool proc_resolve(const char *name, char *path, int max)
         if (!valid_id(name) && !task_developer()) return false;
         ksnprintf(path, max, "/data/apps/%s/app.elf", name);
         if (vfs_stat(path, &st) == 0 && st.type == VT_FILE) return true;
-        /* for who carries the developer mark, the tools too (docs/developer-tools.md) */
+        /* for who carries the developer mark, the tools too (docs/packages/developer-tools.md) */
         if (!task_developer()) return false;
         ksnprintf(path, max, "/usr/bin/%s", name);
         return vfs_stat(path, &st) == 0 && st.type == VT_FILE;
@@ -205,7 +205,7 @@ static void set_identity(struct proc *p, const char *path, bool system, bool app
 }
 
 /* A program under an app's libexec/ runs as that app, and only when the app itself asked for it (st->helper,
- * docs/helpers.md): not by path from the shell, a service or a system app */
+ * docs/packages/helpers.md): not by path from the shell, a service or a system app */
 static bool load_allowed(const char *path, const struct proc_start *st)
 {
     /* the folder of data packages holds nothing that is ever a program, whatever it contains */
@@ -492,7 +492,7 @@ static void img_close(struct image *im, struct pgfile **held)
 
 /* ---- a system program with a dynamic linker from outside the system ----
  * A program of the system image has a standing that no file of the disk may borrow, so it names no dynamic
- * linker. The one exception (docs/security.md): it was started with every right of the mask taken away and
+ * linker. The one exception (docs/security/security.md): it was started with every right of the mask taken away and
  * perm_loader_allowed() says yes. It then runs without that standing (load_program()), and the linker and every
  * folder above it must be root's alone, with no link on the way. */
 #ifdef C3_TESTS

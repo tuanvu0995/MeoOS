@@ -1,17 +1,17 @@
 # Contributing to MeoOS
 
 Thank you for looking. MeoOS began as a project for learning and fun, and it is now aiming to be a system you can
-really use ([use at your own risk](README.md#use-at-your-own-risk), [roadmap](docs/roadmap.md)). It aims to be
+really use ([use at your own risk](README.md#use-at-your-own-risk), [roadmap](docs/project/roadmap.md)). It aims to be
 complete, light, compact, stable and fast, and **those five come before new features**: a change that makes the
 system heavier or less predictable needs a good reason, however useful the feature.
 
 ## Ways to help
 
-- Try it in QEMU ([docs/build.md](docs/build.md)) and report what breaks.
+- Try it in QEMU ([docs/development/build.md](docs/development/build.md)) and report what breaks.
 - Improve the docs: a wrong statement, a missing step, something that was hard to understand.
-- Pick a finding from [docs/code-audit.md](docs/code-audit.md); each lists the files and a proposed fix.
+- Pick a finding from [docs/project/code-audit.md](docs/project/code-audit.md); each lists the files and a proposed fix.
 - Test on a configuration nobody has tried, and say what happened.
-- Add support for another Intel GPU ([docs/adding-an-intel-gpu.md](docs/adding-an-intel-gpu.md)).
+- Add support for another Intel GPU ([docs/graphics/adding-an-intel-gpu.md](docs/graphics/adding-an-intel-gpu.md)).
 
 ## Reporting a bug
 
@@ -21,7 +21,7 @@ Open an issue with:
 - **Machine:** the exact `make` or QEMU command line, the host system and the QEMU version.
 - **Steps:** the shortest sequence that shows the problem, what you expected, what happened.
 - **Serial log:** the console output from boot to the problem, as text. Include any `*** EXCEPTION` lines
-  and the output of `cat /proc/reset` after a restart ([docs/reliability.md](docs/reliability.md)).
+  and the output of `cat /proc/reset` after a restart ([docs/system/reliability.md](docs/system/reliability.md)).
 - A screenshot for anything on the desktop.
 
 Search existing issues first; add to one rather than open a duplicate.
@@ -30,7 +30,7 @@ Search existing issues first; add to one rather than open a duplicate.
 
 Open a public issue, like any other bug. Say what is affected, how to reproduce it and what an attacker
 gains; leave out real passwords, keys and personal data. The known limits are listed in
-[docs/security.md](docs/security.md). See also [SECURITY.md](SECURITY.md).
+[docs/security/security.md](docs/security/security.md). See also [SECURITY.md](SECURITY.md).
 
 ## Before you write a larger change
 
@@ -46,25 +46,25 @@ taken. Small fixes need no discussion.
 
 ## Technical rules
 
-The full rules are in [docs/coding-style.md](docs/coding-style.md). The ones that decide whether a change
+The full rules are in [docs/development/coding-style.md](docs/development/coding-style.md). The ones that decide whether a change
 can be taken:
 
 - **Languages:** the kernel, the drivers and the display server are C. Apps are Rust. No new C apps.
 - **English only:** code, comments, docs, commit messages, text on screen.
 - **Dependencies** are avoided by default. An external crate or C/C++ library needs a stated reason, a pinned
   version, a size figure and an entry in the third-party notes
-  ([section 4](docs/coding-style.md#4-rust-style)).
+  ([section 4](docs/development/coding-style.md#4-rust-style)).
 - **Docs in the same change:** what you change in behaviour, you change in the doc that describes it
-  ([table](docs/coding-style.md#9-what-each-change-must-document)). Anything not built is marked **Planned**.
+  ([table](docs/development/coding-style.md#9-what-each-change-must-document)). Anything not built is marked **Planned**.
   Whoever changes behaviour, an interface or a structure updates the matching page **and its diagram** before
   asking for a merge. `python3 tools/docmap.py main` warns about changed folders whose page did not change
-  ([which page](docs/coding-style.md#which-page-describes-which-source)); it warns only, since a pure refactoring
+  ([which page](docs/development/coding-style.md#which-page-describes-which-source)); it warns only, since a pure refactoring
   needs no new text. `python3 tools/docmap.py --check` checks the table itself against the tree.
 - **Checked before every push:** `make check` passes. It type checks what changed, in seconds after its first
-  run, and CI runs the same command ([docs/ci.md](docs/ci.md), with an optional pre-push hook).
+  run, and CI runs the same command ([docs/development/ci.md](docs/development/ci.md), with an optional pre-push hook).
 - **Builds clean:** `make SOC=qemu-virt BUILD=build-<name>` from a clean directory with no new warning.
 - **Tested in QEMU:** it boots to the login prompt and the thing you changed works. Say in the change what
-  you ran and what you could not test ([docs/build.md](docs/build.md#check-a-change)).
+  you ran and what you could not test ([docs/development/build.md](docs/development/build.md#check-a-change)).
 - **No personal data or secrets** in files: no names, e-mail addresses, private network addresses, keys.
 - **No licence headers** in source files for now (see "Licence" below).
 
@@ -74,11 +74,11 @@ The project is published as open source, so check before you add a new file form
 font, icon, picture, data table, copied code or product name:
 
 - **Licence:** what it is, and whether it fits AGPL-3.0-or-later, also MIT for code that the App SDK publishes and
-  LGPL-2.1-or-later for code in `senfs/` ([docs/licensing.md](docs/licensing.md)).
+  LGPL-2.1-or-later for code in `senfs/` ([docs/project/licensing.md](docs/project/licensing.md)).
 - **Patents:** any known patents that cover it.
 - **Trademarks:** whether a name or mark belongs to someone else.
 
-Record the source and licence in the [third-party notes](docs/third-party-notes.md). If the answer is unclear,
+Record the source and licence in the [third-party notes](docs/project/third-party-notes.md). If the answer is unclear,
 ask before it is merged. Do not imitate another product's logos, icons or distinctive look.
 
 ## Commits
@@ -136,17 +136,17 @@ The rule applies to new commits; existing history is not rewritten.
   hyphens: `feat/chat-ui`, `fix/usb-unplug`, `docs/install`.
 - One topic per branch. Start it from the newest `main`, merge it through a pull request and delete it after the
   merge.
-- Releases are tags such as `v0.1.3`; see [docs/releases.md](docs/releases.md).
+- Releases are tags such as `v0.1.3`; see [docs/project/releases.md](docs/project/releases.md).
 - In the public repository the only working branch pushed is `main`.
 
 ## Versions and releases
 
 How releases are numbered, branched and tagged, and what a fix release may contain:
-[docs/releases.md](docs/releases.md).
+[docs/project/releases.md](docs/project/releases.md).
 
 The version number changes only when the project owner creates a tag and a release. Test builds keep it and are
 told apart by their build number, made from the date, which `make` sets by itself
-([docs/updates.md](docs/updates.md#build-numbers)). Do not raise `VERSION` in a pull request.
+([docs/system/updates.md](docs/system/updates.md#build-numbers)). Do not raise `VERSION` in a pull request.
 
 ## Pull requests
 
@@ -166,7 +166,7 @@ The flow:
 3. Follow the commit rules above: signed commits, no co-author or tool attribution lines.
 4. Build from a clean directory with no new warning, boot it in QEMU and try what you changed.
 5. Rebase onto the newest `main`, run `make check`, push and open the pull request against it. CI runs on it
-   ([docs/ci.md](docs/ci.md)).
+   ([docs/development/ci.md](docs/development/ci.md)).
 6. In the description say: what changes and why; how you checked it (commands, what you saw); what you could
    not test; any cost in image size, memory or boot time; the issue it answers, if any.
 
@@ -189,15 +189,15 @@ in the [App SDK](https://github.com/tuanvu0995/meoos-sdk). The SenFS
 library in `senfs/` is under the GNU LGPL, version 2.1 or later ([senfs/LICENSE](https://github.com/tuanvu0995/senfs/blob/main/LICENSE)). It is a git
 submodule: send a change to its files to <https://github.com/tuanvu0995/senfs>. The App SDK in `sdk/` is a submodule
 too: send a change to its files to <https://github.com/tuanvu0995/meoos-sdk>.
-[docs/licensing.md](docs/licensing.md) says which file is under which. Third-party code keeps its own notices
-([NOTICE.md](NOTICE.md), [docs/third-party-notes.md](docs/third-party-notes.md)).
+[docs/project/licensing.md](docs/project/licensing.md) says which file is under which. Third-party code keeps its own notices
+([NOTICE.md](NOTICE.md), [docs/project/third-party-notes.md](docs/project/third-party-notes.md)).
 
 **Contribution terms.** When you send a contribution:
 
 - You keep the copyright in it, and your name stays on your commits.
 - You license it to everyone under the licence of the files it changes; a new file takes the licence that
-  docs/licensing.md gives for its folder.
-- If it changes or adds a file that docs/licensing.md lists as not in the SDK yet, you license
+  docs/project/licensing.md gives for its folder.
+- If it changes or adds a file that docs/project/licensing.md lists as not in the SDK yet, you license
   that contribution to everyone under the MIT licence as well (SPDX `MIT`), so that it can move to the SDK and
   no user of the SDK is bound by the AGPL through it.
 - You also give Pixalab Team and the maintainer, [@tuanvu0995](https://github.com/tuanvu0995), a perpetual,

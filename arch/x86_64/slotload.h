@@ -1,4 +1,4 @@
-/* The system slots of an installed disk, found in its partition table (slotload.c, docs/installer-design.md, "How
+/* The system slots of an installed disk, found in its partition table (slotload.c, docs/system/installer-design.md, "How
  * the installed disk starts"). Used by the UEFI stage, which starts a slot, and by the kernel, which updates the
  * other one. The disk is the read callback, so this is tested on the build host (tests/host/installwrite_test.c).
  * What lies in a slot is checked by lib/ab.c, and which slot starts is chosen by lib/abboot.c. */

@@ -1,6 +1,6 @@
 /* lrc.h. The layout and the command encodings are those of Linux i915 v6.12, restated (NOTICE.md):
  * gt/intel_lrc.c, gt/intel_lrc.h, gt/intel_gpu_commands.h, gt/intel_engine_regs.h, gt/gen8_engine_cs.c and .h.
- * On hardware: "State" in docs/intel-render-design.md. */
+ * On hardware: "State" in docs/graphics/intel-render-design.md. */
 #include <stddef.h>
 #include "lrc.h"
 #include "gt.h"
@@ -275,7 +275,7 @@ uint32_t lrc_request(uint32_t *ring, enum lrc_engine engine, uint64_t batch, uin
         *cs++ = MI_ARB_ON_OFF;
         *cs++ = MI_NOOP;
     }
-    /* what a batch may have left switched on that outlives it (docs/intel-render-design.md): a held back power
+    /* what a batch may have left switched on that outlives it (docs/graphics/intel-render-design.md): a held back power
      * flush, and on the copy engine a request to keep power wells awake */
     *cs++ = MI_SUSPEND_FLUSH_OFF;
     if (engine == LRC_COPY) *cs++ = MI_FORCE_WAKEUP, *cs++ = FORCE_WAKEUP_NONE;

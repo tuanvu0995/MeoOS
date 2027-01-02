@@ -3,8 +3,8 @@
  *
  * Two things narrow a process, and a call must pass both:
  *   - its level: a level is not "more" or "less" than another one, each has its own entries. A process moves once,
- *     from unrestricted to one level, and stays there (docs/sandbox-design.md, "Restricted processes");
- *   - its rights mask: rights taken away when it was started, inherited by its children (docs/helpers.md). */
+ *     from unrestricted to one level, and stays there (docs/security/sandbox-design.md, "Restricted processes");
+ *   - its rights mask: rights taken away when it was started, inherited by its children (docs/packages/helpers.md). */
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

@@ -2,7 +2,7 @@
 name = "video"
 version = "0.1.0"
 edition = "2021"
-description = "The Video app of MeoOS: the window around video-core and videodec (docs/video.md)"
+description = "The Video app of MeoOS: the window around video-core and videodec (docs/apps/video.md)"
 
 [[bin]]
 name = "video"

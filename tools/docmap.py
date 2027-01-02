@@ -4,7 +4,7 @@
     tools/docmap.py <base> [<head>]   compare <head> (default: the working tree) with where it left <base>
     tools/docmap.py --check           check the table: pages exist, every top-level source folder has a row
 
-The only source is the table "Which page describes which source" in docs/coding-style.md. Warnings exit 0;
+The only source is the table "Which page describes which source" in docs/development/coding-style.md. Warnings exit 0;
 --check exits 1 on a broken table. Needs git and Python 3.
 """
 import fnmatch
@@ -13,7 +13,7 @@ import re
 import subprocess
 import sys
 
-TABLE = "docs/coding-style.md"
+TABLE = "docs/development/coding-style.md"
 
 
 def git(*args):
@@ -31,7 +31,7 @@ def table():
     for line in block.splitlines():
         m = re.match(r"\| `([^`]+)` \| (.*) \|$", line)
         if m:
-            pages = [os.path.normpath(os.path.join("docs", p)) for p in re.findall(r"\]\(([^)]+)\)", m.group(2))]
+            pages = [os.path.normpath(os.path.join(os.path.dirname(TABLE), p)) for p in re.findall(r"\]\(([^)]+)\)", m.group(2))]
             rows.append((m.group(1), pages))
     return rows
 

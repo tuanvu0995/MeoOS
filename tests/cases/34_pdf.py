@@ -28,7 +28,7 @@ LINES = ['%PDF-1.7',
 
 def _need_renderer(vm):
     if vm.arch.SOC == 'qemu-pc':
-        raise Skip("no PDF renderer on amd64 yet (docs/pdf.md)")
+        raise Skip("no PDF renderer on amd64 yet (docs/apps/pdf.md)")
 
 
 def _setup(vm):

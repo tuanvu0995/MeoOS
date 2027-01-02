@@ -1,4 +1,4 @@
-/* instances.h - what the display server remembers to keep one instance of an app (docs/apps.md, "One instance").
+/* instances.h - what the display server remembers to keep one instance of an app (docs/apps/apps.md, "One instance").
  *
  * An entry stands for an instance of a single-instance app that is starting (launched, no window yet) or has files
  * waiting to be opened. A running instance with a window and nothing waiting needs no entry: its windows say who

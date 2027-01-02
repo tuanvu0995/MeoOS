@@ -1,4 +1,4 @@
-/* What lets a program start another and talk to it (docs/syscall-design.md, "Starting programs"): pipe2(),
+/* What lets a program start another and talk to it (docs/kernel/syscall-design.md, "Starting programs"): pipe2(),
  * C3_spawn and wait4(). */
 #include "compose_gate.h"
 #include "devmark.h"
@@ -259,7 +259,7 @@ long proc_may_start(const struct proc *p, const char *path, struct proc_start *s
     return 0;
 }
 
-/* What an installed app may ask for (docs/helpers.md): a helper of its own package, by its bare name. The name in
+/* What an installed app may ask for (docs/packages/helpers.md): a helper of its own package, by its bare name. The name in
  * the request becomes its path. A helper of a library it depends on is named by its whole path. A helper gets no
  * working directory or label of the caller's choice, and never more memory than the caller may have. */
 static long helper_request(struct proc *p, const struct c3_spawn *q, struct spawn_request *r, struct proc_start *st)

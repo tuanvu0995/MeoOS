@@ -1,5 +1,5 @@
 //! The awk language (POSIX awk with the usual additions). Everything it needs from the system is the trait
-//! [`Os`], so it runs and is tested on any computer. See docs/awk.md.
+//! [`Os`], so it runs and is tested on any computer. See docs/system/awk.md.
 #![no_std]
 
 extern crate alloc;

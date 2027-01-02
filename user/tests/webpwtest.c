@@ -1,7 +1,7 @@
 /* TEST PROGRAM (user/tests): built into the image only with `make TESTS=1`. Not an app; apps are Rust.
  *
  * webpwtest: one window that asks KeyApp to save and to fill a web password and prints how each request ended,
- * for tools/keyapp-web-test.py (docs/keyapp-design.md, "Web passwords"). The test installs it as a package
+ * for tools/keyapp-web-test.py (docs/security/keyapp-design.md, "Web passwords"). The test installs it as a package
  * signed by the vendor, because only such a program may ask.
  * Typed:  s  save sam / hunter2       u  save a new password for sam     f  fill, any account
  *         o  fill for the http origin x  a bad origin                    l  fill 1.5 s after the key press

@@ -1,4 +1,4 @@
-/* Clock and idle of the processor cores, for every architecture (docs/cpu-power.md). One front, in
+/* Clock and idle of the processor cores, for every architecture (docs/platforms/cpu-power.md). One front, in
  * kernel/cpupower.c, holds what does not depend on the chip: the governor that asks for a performance level by
  * load, the idle policy and the setting cpu.idle, the package energy count, /proc/power and the [cpu] lines.
  * The platform offers backends for its chips; the front probes them once on the boot core, takes the first

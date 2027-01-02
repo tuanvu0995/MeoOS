@@ -1,4 +1,4 @@
-/* The pty as seen by processes: the master end is a file descriptor (see docs/pty-design.md).
+/* The pty as seen by processes: the master end is a file descriptor (see docs/system/pty-design.md).
  *
  *   fd = syscall(SYS_PTY_OPEN)                          a new pty ("system" permission)
  *   syscall(SYS_PTY_READ, fd, buf, n, timeout_ms)       output of the session, with a timeout

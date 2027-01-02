@@ -1,4 +1,4 @@
-"""Show in Files (C3_show_in_files, docs/sandbox-design.md): a sandboxed app has Files open at a path it may read,
+"""Show in Files (C3_show_in_files, docs/security/sandbox-design.md): a sandboxed app has Files open at a path it may read,
 and is refused everything else. The app is the test program showprobe, installed like any app."""
 import shlex
 import time

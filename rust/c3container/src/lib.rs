@@ -8,7 +8,7 @@
 //!
 //! Every file is treated as hostile: sizes are checked against the file length before memory is reserved, the
 //! limits are named constants, and a damaged file ends in an `Error` or an early end, never in a panic.
-//! See docs/media-containers.md.
+//! See docs/apps/media-containers.md.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 

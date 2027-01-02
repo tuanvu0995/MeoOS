@@ -1,4 +1,4 @@
-"""Error cases and the remaining commands of shtools (docs/text-tools.md)."""
+"""Error cases and the remaining commands of shtools (docs/system/text-tools.md)."""
 from c3test import *
 
 

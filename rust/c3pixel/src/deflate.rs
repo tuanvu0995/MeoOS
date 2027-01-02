@@ -3,7 +3,7 @@
 //! One block with the fixed Huffman codes; matches are found greedily through hash chains over the usual
 //! 32 KiB window. Fixed codes keep the code small (no code-length tables to build) and cost little on screen
 //! content, where almost all of the gain comes from long matches. Dynamic Huffman codes would make photos
-//! noticeably smaller and are the first thing to add if that matters (docs/capture-design.md, "PNG").
+//! noticeably smaller and are the first thing to add if that matters (docs/apps/capture-design.md, "PNG").
 //!
 //! The input is streamed: `write` as often as needed, then `finish`. Memory: two tables of 32768 `u32`
 //! (256 KiB) plus a sliding buffer of at most about 130 KiB, whatever the size of the input.

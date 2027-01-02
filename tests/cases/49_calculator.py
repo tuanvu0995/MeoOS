@@ -2,7 +2,7 @@
 and Undo, Copy and Copy total, Export CSV, a long bill that scrolls, the menus.
 
 With C3_SHOTS=<folder> every state is also saved there as a picture, in the dark and the light theme
-(docs/calculator.md, "Pictures")."""
+(docs/apps/calculator.md, "Pictures")."""
 import os
 import time
 from c3test import *

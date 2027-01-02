@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of the Video app's sound in the running system (docs/video.md, "Tests").
+"""Test of the Video app's sound in the running system (docs/apps/video.md, "Tests").
 
 Makes short clips with ffmpeg, serves them to a QEMU machine, plays them there and listens to what QEMU writes to a
 .wav file, so nothing is heard on this computer. The offset between picture and sound is measured from outside: a clip

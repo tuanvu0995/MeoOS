@@ -1,4 +1,4 @@
-/* Notification rules and the queue of live entries (gui/notify_core.h, docs/notifications.md). */
+/* Notification rules and the queue of live entries (gui/notify_core.h, docs/ui/notifications.md). */
 #include "notify_core.h"
 #include <string.h>
 

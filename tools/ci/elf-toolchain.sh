@@ -1,6 +1,6 @@
 #!/bin/sh
 # Make a bare-metal <arch>-elf toolchain out of the distribution's Linux GCC, for build machines such as CI that
-# have no <arch>-elf cross compiler to install (docs/ci.md).
+# have no <arch>-elf cross compiler to install (docs/development/ci.md).
 #     tools/ci/elf-toolchain.sh x86_64|aarch64 <dir>      then put <dir> on PATH
 set -eu
 usage="usage: tools/ci/elf-toolchain.sh x86_64|aarch64 <dir>"

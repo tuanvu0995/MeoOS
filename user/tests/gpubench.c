@@ -1,4 +1,4 @@
-/* TEST PROGRAM (make TESTS=1): what the calls cost that libdrm makes for every frame (docs/libdrm.md, "Speed").
+/* TEST PROGRAM (make TESTS=1): what the calls cost that libdrm makes for every frame (docs/graphics/libdrm.md, "Speed").
  * Runs on a virtio-gpu with Venus and on the fake GPU of tests/kmod/fakegpu/share.c.
  *   gpubench [n]     n times each (default 20000); nanoseconds per call, also with many buffers open */
 #include "c3os.h"

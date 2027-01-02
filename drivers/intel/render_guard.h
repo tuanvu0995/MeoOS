@@ -1,5 +1,5 @@
 /* What the engine back end does to the GPU happens behind the guard of include/igd_guard.h, in normal or guarded mode;
- * as the first command experiment did (docs/intel-render-design.md, "The first experiment"). */
+ * as the first command experiment did (docs/graphics/intel-render-design.md, "The first experiment"). */
 #pragma once
 #include "execlists.h"
 

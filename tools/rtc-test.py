@@ -10,7 +10,7 @@ with the console lines that decided it; console logs are in <build dir>/rtc-test
 
 Exit status: 0 only if every case passed; 1 if a case failed; 2 if the run could not be set up
 ("SETUP FAILED: <step>"). Needs qemu-system-aarch64 and python3; the kernel must be built already.
-Uses no network port. See docs/time.md."""
+Uses no network port. See docs/system/time.md."""
 import atexit, calendar, os, re, subprocess, sys, threading, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

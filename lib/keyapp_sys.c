@@ -1,7 +1,7 @@
 /* keyapp_sys.c - the kernel's part of KeyApp (rust/c3apps/src/apps/keyapp.rs): which account it runs for, the
  * check of the login password, and the vault folder. KeyApp reaches these through proc/sys_keyapp.c, and where
  * apps are still linked into the kernel, directly. No cryptography and no vault content is handled here.
- * See docs/keyapp-design.md, section 6. */
+ * See docs/security/keyapp-design.md, section 6. */
 #include "kernel.h"
 #include "keyapp.h"
 #include "ksync.h"

@@ -1,4 +1,4 @@
-/* Erase an external disk into a GPT with one SenFS volume (docs/disks-design.md 4.5): the work of one disk job
+/* Erase an external disk into a GPT with one SenFS volume (docs/system/disks-design.md 4.5): the work of one disk job
  * (kernel/disks.c), which alone can write, checks the consent and the lock rule, and ends the grant. */
 #include "kernel.h"
 #include "ksync.h"

@@ -1,5 +1,5 @@
 //! Sound: the output and its volume and balance, the microphone where there is one, and alert sounds
-//! (docs/audio-design.md, "The sound control"). The outputs are read from /proc/audio; choosing one writes the
+//! (docs/system/audio-design.md, "The sound control"). The outputs are read from /proc/audio; choosing one writes the
 //! setting `sound.output.device`.
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -117,7 +117,7 @@ fn output_panel(ui: &mut Ui, list: &[Output]) {
             if ui.choice_rows(&rows, &mut selected) {
                 if let Some(o) = selected.and_then(|i| list.get(i)) {
                     if o.kind == "monitor" {
-                        settings::set_bool("sound.output.hdmi", true); // chosen by hand (docs/audio-design.md)
+                        settings::set_bool("sound.output.hdmi", true); // chosen by hand (docs/system/audio-design.md)
                     }
                     settings::set_string(OUTPUT_KEY, &o.kind);
                 }

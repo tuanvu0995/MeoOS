@@ -1,5 +1,5 @@
 # Cities offered by the Clock app's "Add city" search: City;Country;Zone (an IANA name in the table).
-# ASCII only. tools/mktz.py sorts the list and puts it in the time zone table; see docs/clock.md.
+# ASCII only. tools/mktz.py sorts the list and puts it in the time zone table; see docs/apps/clock.md.
 Abu Dhabi;United Arab Emirates;Asia/Dubai
 Accra;Ghana;Africa/Accra
 Addis Ababa;Ethiopia;Africa/Addis_Ababa

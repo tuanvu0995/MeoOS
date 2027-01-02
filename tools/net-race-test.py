@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Races and endings in the network code, in QEMU (docs/network.md, "Ending a task that is using the network").
+"""Races and endings in the network code, in QEMU (docs/network/network.md, "Ending a task that is using the network").
 
 usage: tools/net-race-test.py [build directory]
        (default build directory: build-arm64; the test builds its image in <build directory>-tests with
@@ -9,7 +9,7 @@ usage: tools/net-race-test.py [build directory]
   b. a process writes and exits at once: the other side receives all of it, no netclose task stays
   c. two tasks accept on one socket: one is ended while it waits, and the one that lost a connection can be
   d. with a task that never lets the system idle, close() ends the stream within 1 s while the process runs on
-  e. the same when the process exits instead: the delay is reported (a known gap, docs/network.md)
+  e. the same when the process exits instead: the delay is reported (a known gap, docs/network/network.md)
 
 Needs OpenSSH on this computer and free ports on 127.0.0.1 from NET_TEST_PORT (default 52240): ssh, the port of
 `sockrace`, and one listener of the test."""

@@ -1,4 +1,4 @@
-/* Ending the session or the system: ask the apps first (docs/lifecycle.md).
+/* Ending the session or the system: ask the apps first (docs/ui/lifecycle.md).
  *
  * From the screen (menu, shortcut, System Settings) the request is a state of the display server, never a wait inside it:
  * every window gets WIN_EV_CLOSE with the reason, and the desktop stays usable. When all windows are gone the
@@ -23,7 +23,7 @@
 #define POLL_WAIT_MS   50
 #define ROWS           4        /* apps named in the panel; more are counted */
 
-/* A window of the design system, the size of the administrator dialog (docs/design-system.md) */
+/* A window of the design system, the size of the administrator dialog (docs/ui/design-system.md) */
 #define PANEL_W        360
 #define EDGE           8        /* from the frame to text, icons and buttons, inside the frame at the sides */
 #define SIDE           (UI_DS_BORDER + EDGE)

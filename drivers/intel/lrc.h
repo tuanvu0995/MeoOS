@@ -1,6 +1,6 @@
 /* What the Gen12 command streamer reads to run a submission: the register state of a context image, the commands
  * of one request in its ring, and the descriptor that names the context to the execlist port. Words in memory
- * only: nothing here touches a register, and no engine back end uses it yet (docs/intel-render-design.md,
+ * only: nothing here touches a register, and no engine back end uses it yet (docs/graphics/intel-render-design.md,
  * "Context image and ring"). Addresses of the image, the ring and the status page are global GTT addresses,
  * which the back end has to map. */
 #pragma once

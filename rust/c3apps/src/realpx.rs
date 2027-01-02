@@ -1,5 +1,5 @@
 //! Pictures of an app's own in the real pixels of its window, so that they are sharp at every interface size
-//! (docs/ui-scale.md). An app lays out in logical pixels; what it computes itself (a photo, a page) it computes
+//! (docs/graphics/ui-scale.md). An app lays out in logical pixels; what it computes itself (a photo, a page) it computes
 //! for the real area and draws here.
 
 use meokit::gfx::{Color, Surface};

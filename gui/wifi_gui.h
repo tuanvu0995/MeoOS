@@ -1,5 +1,5 @@
 /* wifi_gui.h - the Wi-Fi control of the bar, inside the kernel (gui/wifi.c): the cell and the popup under it.
- * See docs/wifi.md, "In the bar". The display server owns the popup's place and input; what is shown comes from
+ * See docs/drivers/wifi.md, "In the bar". The display server owns the popup's place and input; what is shown comes from
  * the Wi-Fi service's last round (include/wifi_service.h), so nothing here waits for the adapter.
  *
  * Without an adapter there is no Wi-Fi control: wifi_gui_present() is false. */

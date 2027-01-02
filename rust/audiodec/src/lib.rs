@@ -1,6 +1,6 @@
 //! Audio decoding for MeoOS apps. MP3, FLAC, Vorbis, Opus and WAV become 16-bit interleaved stereo, the
 //! format `/dev/dsp` takes. The crate has no OS calls: it builds for the host (`cargo test`) and for MeoOS
-//! unchanged. Design, limits, licences and measurements are in docs/audio-decoding.md.
+//! unchanged. Design, limits, licences and measurements are in docs/apps/audio-decoding.md.
 //!
 //! | Type | For |
 //! |---|---|

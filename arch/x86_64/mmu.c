@@ -1,5 +1,5 @@
 /* Kernel page tables for x86-64 (the layout is in layout.h). start64 enters on the tables early_paging()
- * built; mmu_init() gives them their final shape (docs/immutable.md). Nothing is both writable and
+ * built; mmu_init() gives them their final shape (docs/system/immutable.md). Nothing is both writable and
  * executable:
  *   lower half                                 not mapped: a NULL pointer faults, user processes get it later
  *   image: code (_start.._text_end)            read-only, executable

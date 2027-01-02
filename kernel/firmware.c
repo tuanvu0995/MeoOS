@@ -1,4 +1,4 @@
-/* Device firmware from the data partition (include/firmware.h, docs/firmware.md). */
+/* Device firmware from the data partition (include/firmware.h, docs/drivers/firmware.md). */
 #include "kernel.h"
 #include "firmware.h"
 #include "ksync.h"

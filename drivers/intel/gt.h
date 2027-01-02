@@ -4,7 +4,7 @@
  *
  * Restated from Linux v6.12 drivers/gpu/drm/i915 (MIT, NOTICE.md): gt/intel_workarounds.c, gt/intel_mocs.c,
  * gt/intel_sseu.c, gt/intel_gt_regs.h. Data only: execlists.c writes the registers, lrc.c puts the context's
- * part into its image and ring. On hardware: "State" in docs/intel-render-design.md. */
+ * part into its image and ring. On hardware: "State" in docs/graphics/intel-render-design.md. */
 #pragma once
 #include <stdint.h>
 

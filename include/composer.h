@@ -1,4 +1,4 @@
-/* The kernel's side of composing on the GPU (proc/composer.c; docs/gpu-compositor.md). */
+/* The kernel's side of composing on the GPU (proc/composer.c; docs/graphics/gpu-compositor.md). */
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>

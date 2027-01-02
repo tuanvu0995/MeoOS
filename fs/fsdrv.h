@@ -1,6 +1,6 @@
 /* The file system on the disk, as the VFS (fs/vfs.c) sees it. Exactly one implementation is linked:
  * fs/lfs_drv.c (littlefs, the default) or fs/senfs_drv.c (SenFS), chosen with FS= at build time
- * (docs/filesystem.md).
+ * (docs/system/filesystem.md).
  *
  * Every function is called with the VFS lock held, so an implementation needs no lock of its own and must
  * not take one. Paths are absolute and normalised ("/" or "/a/b"), and permission checks are done by the

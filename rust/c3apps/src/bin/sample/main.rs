@@ -1,4 +1,4 @@
-//! The `sample` app: shows that an app folder is all a new app needs (docs/app-layout.md).
+//! The `sample` app: shows that an app folder is all a new app needs (docs/development/app-layout.md).
 #![no_std]
 #![no_main]
 extern crate alloc;

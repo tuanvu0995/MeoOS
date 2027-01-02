@@ -1,5 +1,5 @@
 /* The apps found in app folders, for the display server. The table is generated at build time
- * (tools/genapps.py, docs/app-layout.md); it may be empty. */
+ * (tools/genapps.py, docs/development/app-layout.md); it may be empty. */
 #pragma once
 
 struct discovered_app {

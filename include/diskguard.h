@@ -1,5 +1,5 @@
 /* What is on a disk that is about to be erased, and which disk must be kept (lib/diskguard.c,
- * docs/disks-design.md 6). Nothing here refuses a disk for what it holds: it is what the warnings are made of.
+ * docs/system/disks-design.md 6). Nothing here refuses a disk for what it holds: it is what the warnings are made of.
  * No heap and no kernel services: the disk is the read callback of struct gpt_io, so every case is tested on the
  * build host (tests/host/diskguard_test.c). Only reads; write and sync may be NULL. */
 #pragma once
@@ -19,7 +19,7 @@ enum erase_lock guard_erase_lock(const struct disk_scan *s, uint32_t sector_size
  * signatures and unknown data warn. s is disk_scan()'s of the same disk; buf: GUARD_BUF bytes. Sectors of 512
  * bytes, else the answer of guard_erase_lock(). */
 enum erase_lock guard_erase_check(const struct gpt_io *io, const struct disk_scan *s, void *buf);
-/* ---- the disk that must be kept (docs/disks-design.md 6.3) ---- */
+/* ---- the disk that must be kept (docs/system/disks-design.md 6.3) ---- */
 struct guard_disk_id {
     bool system;                        /* its driver marked it: the system runs from it */
     bool has_guid;                      /* it has a readable GPT */

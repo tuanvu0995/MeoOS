@@ -3,7 +3,7 @@
  * as a wl interface (DHCP once joined), joins the networks the user chose and, once one worked, joins it again by
  * itself: after a start, after the link is lost, whenever it is in range. Remembered networks and their passwords
  * are in a file only root can read. The "wifi" command, the bar (gui/wifi.c), and System Settings through the
- * C3_wifi_* calls. See docs/wifi.md. */
+ * C3_wifi_* calls. See docs/drivers/wifi.md. */
 #include "kernel.h"
 #include "ksync.h"
 #include "c3os.h"

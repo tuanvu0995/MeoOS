@@ -36,7 +36,7 @@ static const struct def defs[] = {
     { "time.auto",            S_BOOL, 1, 0, 1,  NULL },       /* set the clock from the time server (net/ntp.c) */
     { "time.city",            S_STR,  0, 0, 0,  "" },         /* which city of that zone was chosen (System Settings) */
     { "input.method",         S_STR,  0, 0, 0,  "en" },       /* id of the active input method (include/inputmethod.h) */
-    { "trash.autoclean",      S_BOOL, 1, 0, 1,  NULL },       /* remove items from the Trash after 30 days (docs/trash.md) */
+    { "trash.autoclean",      S_BOOL, 1, 0, 1,  NULL },       /* remove items from the Trash after 30 days (docs/system/trash.md) */
     { "keyboard.leader_alt",  S_BOOL, 0, 0, 1,  NULL },       /* Alt is the Leader key, the logo key is Alt */
     /* Key repeat, the Caps Lock key (0 Caps Lock, 1 Ctrl, 2 Esc, 3 nothing) and the user's shortcuts
      * (include/hotkeys.h): applied by the display server */
@@ -45,8 +45,8 @@ static const struct def defs[] = {
     { "keyboard.repeat_rate", S_INT,  30, 2, 50, NULL },      /* characters a second */
     { "keyboard.caps_lock",   S_INT,  0, 0, 3,  NULL },
     { "keyboard.shortcuts",   S_STR,  0, 0, 0,  "" },
-    { "cpu.idle",             S_STR,  0, 0, 0,  "auto" },     /* auto, deep or light: how idle cores wait (docs/cpu-power.md) */
-    /* Mouse (include/pointer.h, docs/pointer.md): applied by the display server */
+    { "cpu.idle",             S_STR,  0, 0, 0,  "auto" },     /* auto, deep or light: how idle cores wait (docs/platforms/cpu-power.md) */
+    /* Mouse (include/pointer.h, docs/ui/pointer.md): applied by the display server */
     { PTR_KEY_SPEED,          S_INT,  PTR_SPEED_DEF,  PTR_MOVE_MIN,   PTR_SPEED_MAX,  NULL },   /* percent, relative pointers only */
     { PTR_KEY_ACCEL,          S_BOOL, PTR_ACCEL_DEF, 0, 1,  NULL },
     { PTR_KEY_SCROLL_SPEED,   S_INT,  PTR_SPEED_DEF,  PTR_SPEED_MIN,  PTR_SPEED_MAX,  NULL },   /* percent */
@@ -57,7 +57,7 @@ static const struct def defs[] = {
     { TRACKPAD_KEY_SPEED,     S_INT,  TRACKPAD_SPEED_DEF, TRACKPAD_SPEED_MIN, TRACKPAD_SPEED_MAX, NULL },   /* percent */
     { TRACKPAD_KEY_NATURAL,   S_BOOL, 1, 0, 1,  NULL },
     { TRACKPAD_KEY_TAP,       S_BOOL, 1, 0, 1,  NULL },
-#ifdef CONFIG_AUDIO                                           /* read by audio/audio.c (docs/audio-design.md) */
+#ifdef CONFIG_AUDIO                                           /* read by audio/audio.c (docs/system/audio-design.md) */
     { "sound.output.volume",  S_INT,  AUDIO_DEFAULT_VOLUME, 0, 100, NULL },
     { "sound.output.mute",    S_BOOL, 0, 0, 1,  NULL },
     { "sound.output.balance", S_INT,  0, -50, 50, NULL },     /* negative: to the left */
@@ -68,13 +68,13 @@ static const struct def defs[] = {
     { "sound.output.hdmi",    S_BOOL, 1, 0, 1,  NULL },     /* off: the graphics unit is never asked for sound */
     { "sound.input.device",   S_STR,  0, 0, 0,  "auto" },     /* "test": /dev/dsp records the kernel's 440 Hz tone */
 #endif
-    { "wifi.on",              S_BOOL, 1, 0, 1,  NULL },       /* the Wi-Fi switch (docs/wifi.md) */
+    { "wifi.on",              S_BOOL, 1, 0, 1,  NULL },       /* the Wi-Fi switch (docs/drivers/wifi.md) */
     { "wifi.ask",             S_BOOL, 1, 0, 1,  NULL },       /* 0: join open networks by itself */
-    { "dock.edge",            S_INT,  1, 0, 2,  NULL },       /* 0 left, 1 bottom, 2 right (docs/dock.md) */
+    { "dock.edge",            S_INT,  1, 0, 2,  NULL },       /* 0 left, 1 bottom, 2 right (docs/ui/dock.md) */
     { "dock.size",            S_INT,  1, 0, 1,  NULL },       /* 0 small, 1 normal */
     { "dock.hide",            S_INT,  1, 0, 2,  NULL },       /* 0 never, 1 while a window is maximised, 2 always */
     { "dock.apps",            S_STR,  0, 0, 0,  "explorer,terminal,prefs,taskmgr" },   /* kept apps: ids, comma separated */
-    { "desktop.icon_size",    S_INT,  0, 0, 2,  NULL },       /* 0 small, 1 normal, 2 large (docs/desktop.md) */
+    { "desktop.icon_size",    S_INT,  0, 0, 2,  NULL },       /* 0 small, 1 normal, 2 large (docs/ui/desktop.md) */
     { "desktop.show_icons",   S_BOOL, 1, 0, 1,  NULL },
     { "desktop.sort",         S_INT,  0, 0, 2,  NULL },       /* name, type, size */
     { "desktop.wallpaper",    S_INT,  0, 0, 5,  NULL },       /* 0-3 built-in pictures, 4 none, 5 own file */

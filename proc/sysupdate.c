@@ -1,4 +1,4 @@
-/* System apps updated on their own (docs/app-kernel-split.md, include/sysapp.h).
+/* System apps updated on their own (docs/system/app-kernel-split.md, include/sysapp.h).
  *
  * A system app runs without the sandbox and the data partition is writable, so nothing there is trusted for having
  * been installed: every start checks the signature of app.sys, and every page read from app.elf is checked against

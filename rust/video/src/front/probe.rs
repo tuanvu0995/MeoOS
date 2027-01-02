@@ -1,4 +1,4 @@
-//! The size of a film, asked of this program's preview helper, which has no rights (docs/images.md, "Previews"). The
+//! The size of a film, asked of this program's preview helper, which has no rights (docs/apps/images.md, "Previews"). The
 //! front part reads the ranges that the helper asks for and understands none of them.
 
 use alloc::string::String;

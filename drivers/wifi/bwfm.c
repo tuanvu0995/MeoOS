@@ -2,7 +2,7 @@
  * uploads the firmware, sets up the rings in host memory and hands the adapter to the Wi-Fi service
  * (include/wifi_service.h). The firmware scans, joins and encrypts; the Wi-Fi core does the WPA2 handshake over
  * the Ethernet frames that pass here. The byte layouts are in bwfm_chip.c and bwfm_msg.c (bwfm.h).
- * Written from OpenBSD's bwfm(4) (ISC licence, NOTICE.md). See docs/wifi.md.
+ * Written from OpenBSD's bwfm(4) (ISC licence, NOTICE.md). See docs/drivers/wifi.md.
  *
  * Tasks: the Wi-Fi service's task calls the operations (one at a time, under the service's lock); it is the only
  * one that sends commands and waits for their answers. The network stack's task calls tx. The driver's own task

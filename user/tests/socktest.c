@@ -58,7 +58,7 @@ int main(int argc, char **argv)
         return 0;
     }
     if (argc == 4 && !strcmp(argv[1], "loopback")) {        /* 127.0.0.1:port: this machine gets through, then
-                                                               for some seconds nobody else may (docs/firewall.md) */
+                                                               for some seconds nobody else may (docs/network/firewall.md) */
         struct sockaddr_in lo = { 2, htons((uint16_t)atoi(argv[2])), parse_ip("127.0.0.1"), { 0 } };
         int64_t wait[2] = { atoi(argv[3]), 0 };
         int l = (int)SC3(SYS_socket, 2, 1, 0), c = (int)SC3(SYS_socket, 2, 1, 0), u = (int)SC3(SYS_socket, 2, 2, 0);

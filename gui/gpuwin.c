@@ -1,4 +1,4 @@
-/* The GPU picture of a window (gpuwin.h; docs/gpu-window-buffers.md). */
+/* The GPU picture of a window (gpuwin.h; docs/graphics/gpu-window-buffers.md). */
 #include "gpuwin.h"
 #include <stddef.h>
 #include <string.h>

@@ -1,5 +1,5 @@
-# The full test rounds of both architectures (docs/testing.md, "A test round"): on a release tag, or by hand
-# from the Actions tab. Without KVM; it takes hours (docs/ci.md).
+# The full test rounds of both architectures (docs/development/testing.md, "A test round"): on a release tag, or by hand
+# from the Actions tab. Without KVM; it takes hours (docs/development/ci.md).
 name: full
 
 on:

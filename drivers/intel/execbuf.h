@@ -1,4 +1,4 @@
-/* I915_GEM_EXECBUFFER2 (docs/intel-render-design.md, "Submission"): everything about a submission that is software.
+/* I915_GEM_EXECBUFFER2 (docs/graphics/intel-render-design.md, "Submission"): everything about a submission that is software.
  * The hardware is behind struct igd_engine. */
 #pragma once
 #include "context.h"

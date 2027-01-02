@@ -41,7 +41,7 @@ static bool probe(char *what, int max, bool *tried)
     ksnprintf(what, (size_t)max, "MWAIT hint 0x%02x%s", hint,
               c.arat && c.invariant_tsc ? "" : " (C1: the APIC timer or the TSC stops deeper)");
     /* Processors without HWP (Broadwell and older) use it from the start; those with HWP once it has been
-     * measured on one (docs/cpu-power.md). */
+     * measured on one (docs/platforms/cpu-power.md). */
     *tried = !(leaf6 & CPUID6_EAX_HWP);
     return true;
 }

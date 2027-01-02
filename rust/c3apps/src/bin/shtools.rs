@@ -1,5 +1,5 @@
 //! The `shtools` program (a process of its own) behind diff, patch, cmp, expr and the other small commands
-//! (proc/exec.c, aliases): see rust/shtools and docs/text-tools.md.
+//! (proc/exec.c, aliases): see rust/shtools and docs/system/text-tools.md.
 #![no_std]
 #![no_main]
 

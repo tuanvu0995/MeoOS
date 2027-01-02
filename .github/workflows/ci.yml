@@ -1,6 +1,6 @@
 # Every pull request: `make check`, then the amd64 test image boots in QEMU and runs a short set of cases
-# (docs/ci.md). A change to documentation alone is not built. A push to main builds and saves the cache that pull
-# requests start from (docs/ci.md, "Cache").
+# (docs/development/ci.md). A change to documentation alone is not built. A push to main builds and saves the cache that pull
+# requests start from (docs/development/ci.md, "Cache").
 name: ci
 
 on:

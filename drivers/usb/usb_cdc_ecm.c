@@ -1,6 +1,6 @@
 /* USB Ethernet adapters of the CDC Ethernet class (ECM 1.2): Ethernet frames, without CRC, one per bulk
  * transfer in each direction; the adapter's MAC address is a string descriptor; link changes come as
- * notifications on an interrupt endpoint of the communication interface. See docs/usb.md.
+ * notifications on an interrupt endpoint of the communication interface. See docs/drivers/usb.md.
  *
  * The network side runs in the "usb-ecm" task: the USB lock is never held while the network stack's lock is
  * taken, so frames that arrive (under the USB lock) are copied into a ring that the task hands to netdev_rx(),

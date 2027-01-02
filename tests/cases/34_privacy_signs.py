@@ -1,4 +1,4 @@
-"""The privacy signs of the top bar and the lock screen (docs/privacy-indicator.md). Nothing in a test machine
+"""The privacy signs of the top bar and the lock screen (docs/ui/privacy-indicator.md). Nothing in a test machine
 records, so the state is set with the hook `privsign` of a TEST=1 build."""
 import time
 from c3test import *

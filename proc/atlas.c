@@ -1,4 +1,4 @@
-/* atlas.c - the atlases and icon masks of the interface sizes 90, 125 and 150 % (docs/ui-scale.md). The image
+/* atlas.c - the atlases and icon masks of the interface sizes 90, 125 and 150 % (docs/graphics/ui-scale.md). The image
  * holds them packed (gui/atlas_data.c). A block is unpacked into pool pages the first time it is needed and stays
  * until restart, so nobody can be left with a pointer to memory that is gone. Every program has the whole range
  * mapped as a shared object at USER_ATLAS_BASE: its first read of a block unpacks it. */

@@ -1,4 +1,4 @@
-/* Time zone table reader (include/tz.h). The table layout is in docs/clock.md and is written by
+/* Time zone table reader (include/tz.h). The table layout is in docs/apps/clock.md and is written by
  * tools/mktz.py; rust/meokit/src/tz.rs reads the same bytes, so a change here is a change there.
  *
  * Freestanding: no allocation, no kernel calls, no state. tz_open() checks every offset once, so the

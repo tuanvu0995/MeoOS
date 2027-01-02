@@ -1,5 +1,5 @@
 /* The Trash, kernel side: move one item into the trash of its volume (fs/trash.c). The layout on disk and
- * the order of the steps are in docs/trash.md; the names and the info file text come from trashinfo.h. */
+ * the order of the steps are in docs/system/trash.md; the names and the info file text come from trashinfo.h. */
 #pragma once
 #include "kernel.h"
 

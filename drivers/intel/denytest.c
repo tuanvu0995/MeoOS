@@ -1,5 +1,5 @@
 /* tests.h: does the deny bit of a FORCE_TO_NONPRIV slot keep a batch from a register the manual's own list lets it write?
- * (docs/intel-render-design.md, "The deny test"). It is tried on IGD_DENY_PROBE, a general purpose register of the
+ * (docs/graphics/intel-render-design.md, "The deny test"). It is tried on IGD_DENY_PROBE, a general purpose register of the
  * position engine that is harmless to write. 0x18590 and 0x185a0, which the driver denies, are only read here: no line
  * of this file may write them.
  *

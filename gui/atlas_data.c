@@ -1,5 +1,5 @@
 /* atlas_data.c - the packed atlases of the interface sizes and how they become the drawing library's tables
- * (include/gfx_atlas.h, docs/ui-scale.md). Kernel only, and not in the font section: programs see the unpacked
+ * (include/gfx_atlas.h, docs/graphics/ui-scale.md). Kernel only, and not in the font section: programs see the unpacked
  * blocks (proc/atlas.c). The host test builds it too. */
 #include "gfx_atlas.h"
 #include "lzunpack.h"

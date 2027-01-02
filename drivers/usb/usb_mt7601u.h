@@ -2,7 +2,7 @@
  * usb_mt7601u.c). This header has the chip's registers, the shared state of the driver's files, and the parts
  * that only shape bytes (usb_mt7601u_frame.c): what goes out on the bulk endpoints, what comes in, the firmware
  * file and the calibration in the chip's eFuse. Those have no USB in them and are tested on the build machine
- * (tests/host/mt7601u_test.c). See docs/wifi.md. */
+ * (tests/host/mt7601u_test.c). See docs/drivers/wifi.md. */
 #pragma once
 #include <stdint.h>
 #include <stddef.h>

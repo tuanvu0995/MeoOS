@@ -1,4 +1,4 @@
-//! Where the films were left (docs/video.md, "Where a film was left"). The front part of the app keeps the list; a
+//! Where the films were left (docs/apps/video.md, "Where a film was left"). The front part of the app keeps the list; a
 //! position comes from the player, which is not trusted, so it is only ever a number here. Plain text, one film a line,
 //! the newest first:
 //!

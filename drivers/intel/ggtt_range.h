@@ -1,4 +1,4 @@
-/* Address ranges of the global GTT, for the display and the render side (docs/intel-render-design.md, "Global
+/* Address ranges of the global GTT, for the display and the render side (docs/graphics/intel-render-design.md, "Global
  * GTT"). Addresses only: nothing here reads or writes an entry. Not locked. */
 #pragma once
 #include <stdint.h>

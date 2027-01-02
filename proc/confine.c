@@ -1,5 +1,5 @@
 /* C3_sbx_confine: a system program that is about to read what strangers send gives up everything but its
- * sockets and the files below a few folders, as one ordinary account (docs/sandbox-design.md, "The server
+ * sockets and the files below a few folders, as one ordinary account (docs/security/sandbox-design.md, "The server
  * level"). For good: there is no call that widens or lifts it. The calls left are in restrict.c; the paths are
  * checked by confine_allows() from every path check of proc/syscall.c, where the file system follows no
  * symbolic link for such a process, so a name below a folder cannot lead out of it. */

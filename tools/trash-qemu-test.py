@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QEMU test of the Trash on a running system (docs/trash.md): the C3_trash system call and the Rust module.
+"""QEMU test of the Trash on a running system (docs/system/trash.md): the C3_trash system call and the Rust module.
 
 usage: tools/trash-qemu-test.py [build directory]     (default: build-arm64)
 
@@ -67,7 +67,7 @@ def boot():
 
 
 def shutdown():
-    run("sync")         # SenFS keeps changes in memory for some seconds (docs/filesystem.md, "Durability")
+    run("sync")         # SenFS keeps changes in memory for some seconds (docs/system/filesystem.md, "Durability")
     time.sleep(0.5)     # for the console to drain
     qemu.kill()
     qemu.wait()

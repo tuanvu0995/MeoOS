@@ -1,4 +1,4 @@
-# A/B system slots, signed update images and the stage loader (docs/updates.md).
+# A/B system slots, signed update images and the stage loader (docs/system/updates.md).
 #   make BUILD=build-arm64 ab          loader, signed system image and an A/B disk
 #   make BUILD=build-arm64 qemu-ab     boot it through the loader (qemu-ab-nographic: no window)
 #
@@ -27,7 +27,7 @@ $(UPDATE_TEST_KEY).pub: $(UPDATE_TEST_KEY)
 	@test -f $@
 
 PUBKEY_H := $(BUILD)/gen/update_pubkey.h
-# UPDATE_SPARE_PUBKEY: public key files of spare keys, accepted as well (docs/updates.md)
+# UPDATE_SPARE_PUBKEY: public key files of spare keys, accepted as well (docs/system/updates.md)
 UPDATE_SPARE_PUBKEY ?=
 $(PUBKEY_H): $(UPDATE_PUBFILE) $(UPDATE_SPARE_PUBKEY) tools/c3update.py FORCE
 	@mkdir -p $(dir $@)

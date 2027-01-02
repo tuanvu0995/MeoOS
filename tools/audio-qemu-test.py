@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of sound in the running system (docs/audio-design.md): the audio task, the mixer and the virtio-sound
+"""Test of sound in the running system (docs/system/audio-design.md): the audio task, the mixer and the virtio-sound
 driver, heard through QEMU.
 
 usage: tools/audio-qemu-test.py [build directory] [--keep] [--log file] [--noirq] [--cycles] [--input]

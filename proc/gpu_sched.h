@@ -1,4 +1,4 @@
-/* Which job of the GPU queue runs next (proc/gpu_queue.c; docs/gpu-device.md, "The job queue"). Plain bookkeeping
+/* Which job of the GPU queue runs next (proc/gpu_queue.c; docs/graphics/gpu-device.md, "The job queue"). Plain bookkeeping
  * for every GPU: no kernel call, the caller supplies the time and serialises the calls. A job belongs to a
  * stream (the open file: its jobs keep their order) and to a program, its 'owner', which is what is shared fairly. */
 #pragma once

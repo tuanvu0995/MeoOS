@@ -1,4 +1,4 @@
-/* query.h. The answers follow Linux's i915 (NOTICE.md). On hardware: "State" in docs/intel-render-design.md. */
+/* query.h. The answers follow Linux's i915 (NOTICE.md). On hardware: "State" in docs/graphics/intel-render-design.md. */
 #include <stddef.h>
 #include <string.h>
 #include "query.h"

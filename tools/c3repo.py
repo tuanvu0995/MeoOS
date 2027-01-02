@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the signed list of a package repository (docs/repositories.md). Needs only Python 3.
+"""Make the signed list of a package repository (docs/packages/repositories.md). Needs only Python 3.
 
     c3repo.py build <folder> --key <key file> --name <name> --owner <owner>
                    [--days 365] [--signer <public key hex>]... [--next-key <public key hex>] [--serial N]
@@ -11,7 +11,7 @@ A key file is what "c3pkg.py keygen" makes.
 
     c3repo.py drivers <folder> --key <key file> [--title <driver>=<name>]... [--days 365] [--serial N]
 
-Offers drivers (docs/missing-drivers.md), in any repository: reads the driver modules (.kmod) of the folder and writes
+Offers drivers (docs/drivers/missing-drivers.md), in any repository: reads the driver modules (.kmod) of the folder and writes
 drivers.list and drivers.list.sig. --title is what a user is shown and needed for every driver, since a module has no
 such text; everything else comes from the module. Its signature is not checked here: the kernel does that. The key is the one
 that signs repo.list; the modules are signed by one of its signers (tools/kmod.py)."""

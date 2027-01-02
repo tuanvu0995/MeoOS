@@ -1,4 +1,4 @@
-/* The inbound firewall (net/firewall.c, docs/firewall.md): what the rest of the kernel tells it. */
+/* The inbound firewall (net/firewall.c, docs/network/firewall.md): what the rest of the kernel tells it. */
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

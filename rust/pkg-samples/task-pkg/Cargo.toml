@@ -2,7 +2,7 @@
 name = "task-pkg"
 version = "1.0.0"
 edition = "2021"
-description = "Sample third-party app for MeoOS with a background task (see docs/packages.md)"
+description = "Sample third-party app for MeoOS with a background task (see docs/packages/packages.md)"
 
 [[bin]]
 name = "task-pkg"

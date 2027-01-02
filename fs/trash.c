@@ -1,4 +1,4 @@
-/* Trash: move an item into the trash of its volume, <home>/.trash or <mount point>/.Trash-<uid> (docs/trash.md,
+/* Trash: move an item into the trash of its volume, <home>/.trash or <mount point>/.Trash-<uid> (docs/system/trash.md,
  * "Putting an item in").
  *
  * Who calls: the C3_trash system call (proc/sys_trash.c) after the sandbox has checked the item's path, and
@@ -58,7 +58,7 @@ static bool clean_dir(const char *p)
     return true;
 }
 
-/* Steps 5 to 9 of docs/trash.md. Call with the VFS lock held. */
+/* Steps 5 to 9 of docs/system/trash.md. Call with the VFS lock held. */
 static int put_locked(const char *abs, const char *mount, bool home_volume, const struct user *u,
                       const struct datetime *when)
 {

@@ -1,4 +1,4 @@
-"""MacBook Pro 2015 keyboard and trackpad over USB (docs/usb.md, docs/pointer.md), with a pretend device
+"""MacBook Pro 2015 keyboard and trackpad over USB (docs/drivers/usb.md, docs/ui/pointer.md), with a pretend device
 (c3test/applefake.py): the Apple path of the USB driver and what the display server makes of the trackpad.
 
 amd64 only: the machine the hardware belongs to."""

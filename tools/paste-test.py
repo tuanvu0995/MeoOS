@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of pasting by the user's own action in the running system (docs/sandbox-design.md, "Paste"), with the test
+"""Test of pasting by the user's own action in the running system (docs/security/sandbox-design.md, "Paste"), with the test
 program user/tests/pastetest.c installed as a sandboxed app: asking whether there is text shows no question; reading
 on the app's own is refused; Ctrl+V, Shift+Insert, a pick in the clipboard history and the menu's "Paste" from the
 real keyboard give the content once, also after the user denied the "clipboard" permission; a dimmed "Paste", clicks

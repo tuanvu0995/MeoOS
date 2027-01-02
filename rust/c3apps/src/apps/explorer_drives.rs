@@ -1,4 +1,4 @@
-//! Files and the drives (docs/ui-guide.md, "Files"): their rows in the sidebar, mounting and ejecting, and
+//! Files and the drives (docs/ui/ui-guide.md, "Files"): their rows in the sidebar, mounting and ejecting, and
 //! what happens to the window when one goes. The list itself is crate::drives.
 
 use super::*;

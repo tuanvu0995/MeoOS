@@ -7,7 +7,7 @@ tools/update-test.py cuts the power by killing QEMU, but then the host still hol
 guest wrote, flushed or not. Here the disk is served by tools/lossydisk.py (the module that
 tools/powercut-test.py uses for the file system): a write stays in a volatile cache until the guest
 flushes, and at the cut about half of the unflushed writes are thrown away. That is what shows
-whether the update code syncs at the right points (docs/updates.md, "Durability").
+whether the update code syncs at the right points (docs/system/updates.md, "Durability").
 
 The cut is placed by POSITION in the installation's sequence of writes and flushes, not by time, so
 the result does not depend on the speed of the host. The disk watches what the guest sends to the

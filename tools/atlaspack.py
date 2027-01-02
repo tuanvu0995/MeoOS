@@ -1,4 +1,4 @@
-"""Packing of the glyph atlases and icon masks of the other interface sizes (docs/ui-scale.md), used by
+"""Packing of the glyph atlases and icon masks of the other interface sizes (docs/graphics/ui-scale.md), used by
 sdk/tools/genfont.py --scaled and sdk/tools/design/genicons.py --scaled. lib/lzunpack.c unpacks, on the running system.
 
 The format is byte-wise LZ77, lossless, a sequence of tokens. A token byte t below 0x80 is followed by t + 1

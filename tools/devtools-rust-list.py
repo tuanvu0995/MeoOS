@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the pinned list of the Rust toolchain of the developer tools (docs/developer-tools.md): which archives of a
+"""Make the pinned list of the Rust toolchain of the developer tools (docs/packages/developer-tools.md): which archives of a
 Rust release `devtools install rust` downloads.
 
     python3 tools/devtools-rust-list.py --version 1.100.1 --keyring <keys.gpg> [--cache <dir>] \\

@@ -1,4 +1,4 @@
-"""Files: thumbnails in the icon view and the preview window on Space (docs/ui-guide.md, docs/images.md
+"""Files: thumbnails in the icon view and the preview window on Space (docs/ui/ui-guide.md, docs/apps/images.md
 "Previews"), with symbolic links, a damaged file, and a paste that a shutdown has to wait for.
 
 The media are made here with ffmpeg on the host, each in one colour that shows whether it was decoded."""

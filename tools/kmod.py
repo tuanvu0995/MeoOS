@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Loadable driver modules (docs/driver-modules.md, include/kmod.h).
+"""Loadable driver modules (docs/drivers/driver-modules.md, include/kmod.h).
 
     tools/kmod.py interface <preprocessed kernel/module_exports.c> <out.c>
         the C file with kmod_interface[]: the SHA-256 of everything a module may rely on

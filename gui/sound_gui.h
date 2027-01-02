@@ -1,5 +1,5 @@
 /* sound_gui.h - the sound control of the bar, inside the kernel (gui/sound.c): the speaker cell and the popup
- * under it. See docs/audio-design.md, "The sound control". The display server owns the popup's place and input.
+ * under it. See docs/system/audio-design.md, "The sound control". The display server owns the popup's place and input.
  *
  * In a build without AUDIO=1 there is no sound control: sound_gui_present() is false. */
 #pragma once

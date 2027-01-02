@@ -1,4 +1,4 @@
-/* The port of an app (docs/firewall.md, "Ports of apps"): the system calls with which an app asks, the check of
+/* The port of an app (docs/network/firewall.md, "Ports of apps"): the system calls with which an app asks, the check of
  * what it may be given, and the taking back when the user or the installer withdraws "net-listen".
  * */
 #include "firewall.h"

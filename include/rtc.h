@@ -1,4 +1,4 @@
-/* Hardware clock (real-time clock): the time that survives power-off. See docs/time.md.
+/* Hardware clock (real-time clock): the time that survives power-off. See docs/system/time.md.
  *
  * Portable code calls rtc_read() and rtc_write(). They sit on two platform hooks; a platform without a
  * clock provides neither and the weak defaults in kernel/rtc.c answer RTC_E_NONE. Times are seconds since

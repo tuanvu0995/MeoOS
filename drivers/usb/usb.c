@@ -1,5 +1,5 @@
 /* USB core: the lock, the device tree (root ports and hubs), enumeration, class driver binding, hot plug.
- * See usb.h for the rules and docs/usb.md for the design. */
+ * See usb.h for the rules and docs/drivers/usb.md for the design. */
 #include "kernel.h"
 #include "ksync.h"
 #include "pci.h"                /* dma_alloc */

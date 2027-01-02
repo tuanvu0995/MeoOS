@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of the codec add-on in the running system (docs/video.md, "The codec add-on"): H.264, H.265 and AAC through
+"""Test of the codec add-on in the running system (docs/apps/video.md, "The codec add-on"): H.264, H.265 and AAC through
 Debian's FFmpeg in QEMU, amd64.
 
 usage: ARCH=amd64 python3 tools/video-codecs-test.py [--dir DIR] BUILD CODECS

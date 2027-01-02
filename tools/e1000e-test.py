@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of the e1000e driver (drivers/e1000e.c, docs/e1000e.md) in QEMU, with that card as the only one.
+"""Test of the e1000e driver (drivers/e1000e.c, docs/drivers/e1000e.md) in QEMU, with that card as the only one.
 
 usage: tools/e1000e-test.py [--amd64] [--delay MS] [--samples N] [build directory]
 (default: build-arm64 or build-amd64; build it first)

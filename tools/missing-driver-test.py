@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of "No driver found" and of drivers from the MeoOS and an added repository (docs/missing-drivers.md) in QEMU, on amd64.
+"""Test of "No driver found" and of drivers from the MeoOS and an added repository (docs/drivers/missing-drivers.md) in QEMU, on amd64.
 
     make SOC=qemu-pc MODULES=1 TEST=1 TESTS=1 DRIVER_REPO=/data/drivers BUILD=<dir> all module-tests
     tools/missing-driver-test.py <dir>

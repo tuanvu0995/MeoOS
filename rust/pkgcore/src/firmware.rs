@@ -1,4 +1,4 @@
-//! Device firmware (docs/firmware.md): what drivers asked for (/proc/firmware), and installing a file the user
+//! Device firmware (docs/drivers/firmware.md): what drivers asked for (/proc/firmware), and installing a file the user
 //! downloaded. The kernel reads the file again, checks the approval against its bytes and keeps it under
 //! /data/firmware.
 

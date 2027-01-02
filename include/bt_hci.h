@@ -1,6 +1,6 @@
 /* What a Bluetooth driver provides to the host stack (lib/bt/): a transport that moves HCI packets, and
  * optionally a vendor setup that runs before the stack starts (firmware patches). A standard adapter needs
- * no vendor setup. See docs/bluetooth.md. */
+ * no vendor setup. See docs/drivers/bluetooth.md. */
 #pragma once
 #include <stdint.h>
 #include <stddef.h>

@@ -1,5 +1,5 @@
 /* USB host stack: xHCI controller driver, device enumeration, HID boot keyboard/mouse and mass storage.
- * See docs/usb.md. Everything here is architecture-neutral; the only file that knows how the controller
+ * See docs/drivers/usb.md. Everything here is architecture-neutral; the only file that knows how the controller
  * is found is xhci_pci.c.
  *
  * Locking: one lock (usb_lock) covers every controller, device and transfer. Functions marked "locked"

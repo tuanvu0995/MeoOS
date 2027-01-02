@@ -1,4 +1,4 @@
-"""The camera: the core, the fake camera and the Camera app (docs/camera-design.md). The image needs the fake
+"""The camera: the core, the fake camera and the Camera app (docs/apps/camera-design.md). The image needs the fake
 camera: CAMERA_FAKE=1 tests/run.sh camera (with a BUILD directory of its own); without it the tests are
 skipped. Screenshots for the design check are saved in the output directory (C3_KEEP=1)."""
 import time

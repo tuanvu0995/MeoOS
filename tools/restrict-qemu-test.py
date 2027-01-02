@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QEMU test of the player level of C3_sbx_restrict (docs/sandbox-design.md, "Restricted processes").
+"""QEMU test of the player level of C3_sbx_restrict (docs/security/sandbox-design.md, "Restricted processes").
 
 usage: tools/restrict-qemu-test.py [build directory]     (default: build-arm64, or build-amd64)
 

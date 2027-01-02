@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test the GPU composer's role in QEMU with Venus (docs/gpu-compositor.md, "Who may compose").
+"""Test the GPU composer's role in QEMU with Venus (docs/graphics/gpu-compositor.md, "Who may compose").
 
     make BUILD=<build> COMPOSER_TEST_NOFLIP=1 && make -C senfs tool
     tools/venus/composer-test.py <build> --tree <tree> --sysroot <dir> --qemu <qemu with Venus>

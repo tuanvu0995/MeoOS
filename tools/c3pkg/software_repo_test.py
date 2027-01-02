@@ -15,7 +15,7 @@ q, c3pkg, note, must = r.q, r.q.c3pkg, r.note, r.must
 # the tab strip, "Add..." and the first row's button of each tab
 TAB_AVAILABLE, TAB_REPOSITORIES = (196, 101), (294, 101)
 ADD, REMOVE = (578, 384), (583, 149)
-INSTALL = (575, 175)    # the media codecs are offered in the first row (docs/codecs.md): the repository's app is second
+INSTALL = (575, 175)    # the media codecs are offered in the first row (docs/packages/codecs.md): the repository's app is second
 CONFIRM_ADD, CONTINUE_ERROR = (493, 329), (475, 305)
 LAST_REMOVE, ASK_REMOVE = (575, 384), (483, 299)
 FILE_INSTALL = (479, 299)                                             # Install in the question about a file

@@ -39,7 +39,7 @@ static const uint8_t *find(uint64_t rsdp_pa, const char *signature)
 }
 
 #ifdef CONFIG_IOMMU_QUERY
-/* ---- iommu_translation() (include/iommu.h): the steps of docs/intel-gpu-design.md, "DMA remapping" ---- */
+/* ---- iommu_translation() (include/iommu.h): the steps of docs/graphics/intel-gpu-design.md, "DMA remapping" ---- */
 #define CAP         0x08
 #define CAP_PLMR    (1u << 5)           /* the unit has protected memory regions: low, high */
 #define CAP_PHMR    (1u << 6)

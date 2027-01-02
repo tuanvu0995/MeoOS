@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Screenshots of the Bluetooth control on the bar and of the Bluetooth page of System Settings, beside the design
-boards (docs/bluetooth.md). The image shows the scenes of the boards instead of the live state: `bt sample <n>`.
+boards (docs/drivers/bluetooth.md). The image shows the scenes of the boards instead of the live state: `bt sample <n>`.
 
 usage: python3 tools/bt-ui-shots.py --design DIR --out DIR BUILD
 

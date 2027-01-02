@@ -3,7 +3,7 @@
  *   e1000e_phy.c   the PHY behind MDIC and the ownership flag that guards it
  *   e1000e_pch.c   only the chipset's MAC (I219): reset, hardware bits, PHY and link settings
  *   e1000e_diag.c  what the driver logs while there is no address
- * Register names follow Intel's manuals. docs/e1000e.md says where the values come from. */
+ * Register names follow Intel's manuals. docs/drivers/e1000e.md says where the values come from. */
 #pragma once
 #include "kernel.h"
 #include "arch.h"       /* mmio_read32, mmio_write32 */

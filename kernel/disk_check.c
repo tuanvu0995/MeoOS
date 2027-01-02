@@ -1,4 +1,4 @@
-/* Check a mounted volume in the background (docs/disks-design.md 4.4): one at a time, in a task of its own that
+/* Check a mounted volume in the background (docs/system/disks-design.md 4.4): one at a time, in a task of its own that
  * takes the file system lock for a few blocks at a time. It only reads. */
 #include "kernel.h"
 #include "ksync.h"

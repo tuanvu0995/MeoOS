@@ -1,4 +1,4 @@
-"""The dock with several windows of one app (docs/dock.md): one cell per app, two short lines, and a list of its
+"""The dock with several windows of one app (docs/ui/dock.md): one cell per app, two short lines, and a list of its
 windows. The files are opened from a shell, which needs no Files window."""
 import re
 import time

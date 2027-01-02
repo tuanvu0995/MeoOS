@@ -1,4 +1,4 @@
-/* The developer mark (docs/developer-mark.md): who holds it and what it may start. */
+/* The developer mark (docs/security/developer-mark.md): who holds it and what it may start. */
 #include "proc.h"
 #include "devmark.h"
 #include "pathbuf.h"

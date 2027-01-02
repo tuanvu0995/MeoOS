@@ -1,4 +1,4 @@
-/* GPT partition tables: read, check and write them (lib/gpt.c, docs/disks-design.md).
+/* GPT partition tables: read, check and write them (lib/gpt.c, docs/system/disks-design.md).
  * No heap and no kernel services: the drive is the callbacks of struct gpt_io and all memory is the caller's,
  * so the same code is tested on the build host (tests/host/gpt_test.c). Nothing here locks: one caller at a time
  * per drive.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of web passwords through KeyApp in the running system (docs/keyapp-design.md, "Web passwords"), with the
+"""Test of web passwords through KeyApp in the running system (docs/security/keyapp-design.md, "Web passwords"), with the
 test program user/tests/webpwtest.c installed as a package signed by the vendor: a save asks in KeyApp's own window
 and takes the login password once; a fill then takes one click and gives back what this program saved; the same
 origin over http gets nothing; a bad origin, a late fill and the program outside its package are refused; a

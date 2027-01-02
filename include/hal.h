@@ -1,5 +1,5 @@
 /* Hardware abstraction: everything the portable kernel needs from the CPU architecture
- * (arch/<arch>/) and from the chip or board (soc/<soc>/). See docs/porting.md. */
+ * (arch/<arch>/) and from the chip or board (soc/<soc>/). See docs/development/porting.md. */
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
@@ -76,7 +76,7 @@ void *arch_stack_init(void *stack_top, void (*entry)(void (*fn)(void *), void *a
                       void (*fn)(void *), void *arg);
 
 /* ---- platform ---- */
-/* Several cores (docs/smp.md). A platform with one core provides none of these: the defaults in
+/* Several cores (docs/kernel/smp.md). A platform with one core provides none of these: the defaults in
  * kernel/smp.c report one core. All are called with interrupts masked.
  *   platform_cpu_count   cores the machine has (the kernel uses at most MAX_CPUS)
  *   platform_cpu_start   start core 'cpu' (1..count-1) at arch_secondary_entry with 'idle' as its argument;
@@ -98,7 +98,7 @@ void     platform_cpu_tick(bool on);
 void     platform_timer_sleep(uint64_t us);
 void     platform_ipi(int cpu);
 void     platform_cpus_started(void);        /* optional: smp_init() is done with the other cores */
-/* optional: battery, charger and lid as /proc/power shows them (docs/filesystem.md); its length */
+/* optional: battery, charger and lid as /proc/power shows them (docs/system/filesystem.md); its length */
 int      platform_power_status(char *b, int max);
 /* optional: temperatures and fans as /proc/sensors shows them; its length */
 int      platform_sensors_status(char *b, int max);
@@ -177,7 +177,7 @@ const char *arch_trap_name(uint32_t cause);     /* exception cause number -> tex
  * exception is the boot CPU before multitasking starts). While the file system waits in sync() it holds
  * the VFS lock, so other file calls wait too.
  * Any call can fail. After BLK_ENODEV the device is gone for good: no retry, nothing cached counts as
- * written. Writes into a protected range (the A/B system area, docs/updates.md) fail with BLK_EROFS. */
+ * written. Writes into a protected range (the A/B system area, docs/system/updates.md) fail with BLK_EROFS. */
 struct blockdev {
     int  (*read)(const struct blockdev *dev, uint64_t sector, void *buf, uint32_t count);
     int  (*write)(const struct blockdev *dev, uint64_t sector, const void *buf, uint32_t count);

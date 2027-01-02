@@ -1,4 +1,4 @@
-; The icon of the sample app: a speech bubble. '.' tile, '#' dark, 'o' light (tools/c3pkg.py, docs/packages.md).
+; The icon of the sample app: a speech bubble. '.' tile, '#' dark, 'o' light (tools/c3pkg.py, docs/packages/packages.md).
 accent = green
 
 [16]

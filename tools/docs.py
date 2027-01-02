@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the documentation site from the Markdown files of the repository (docs/docs-site.md).
+"""Builds the documentation site from the Markdown files of the repository (docs/development/docs-site.md).
 
     tools/docs.py tools    install the pinned mdBook tools into the user's cache
     tools/docs.py build    build the site into <out>/site
@@ -27,7 +27,7 @@ SITE_TITLE = "MeoOS"
 # Folders whose Markdown files are all meant to be on the site.
 PAGE_DIRS = ["docs"]
 
-# The pinned tools: command -> (crate, version). Change a version here and in docs/third-party-notes.md.
+# The pinned tools: command -> (crate, version). Change a version here and in docs/project/third-party-notes.md.
 TOOLS = {
     "mdbook": ("mdbook", "0.5.4"),
     "mdbook-mermaid": ("mdbook-mermaid", "0.17.1"),
@@ -381,7 +381,7 @@ def check(out):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Builds the documentation site (docs/docs-site.md).")
+    parser = argparse.ArgumentParser(description="Builds the documentation site (docs/development/docs-site.md).")
     parser.add_argument("command", choices=["tools", "build", "check"])
     parser.add_argument("--out", default=os.path.join(ROOT, "build-docs"), help="output folder")
     args = parser.parse_args()

@@ -1,4 +1,4 @@
-"""Logging out, restarting and shutting down ask the apps first (docs/lifecycle.md): an app with unsaved work
+"""Logging out, restarting and shutting down ask the apps first (docs/ui/lifecycle.md): an app with unsaved work
 is waited for, the panel offers "Cancel" and "... anyway", a hung app cannot block, and a shutdown from the
 console waits only a bounded time."""
 import glob

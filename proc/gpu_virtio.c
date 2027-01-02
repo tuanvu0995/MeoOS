@@ -1,4 +1,4 @@
-/* The virtio-gpu part of /dev/gpu0 (include/gpu.h; docs/gpu-device.md): the virtgpu ioctls Mesa's Venus driver
+/* The virtio-gpu part of /dev/gpu0 (include/gpu.h; docs/graphics/gpu-device.md): the virtgpu ioctls Mesa's Venus driver
  * calls, on top of drivers/vgpu.h. One Venus context per open file; buffers are host-visible blobs. */
 #include "proc.h"
 #include "gpu.h"

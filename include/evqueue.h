@@ -1,4 +1,4 @@
-/* evqueue.h - the event queue of one window, and its overflow policy (docs/text-input.md, "Queues").
+/* evqueue.h - the event queue of one window, and its overflow policy (docs/ui/text-input.md, "Queues").
  *
  * Fixed size, no allocation. What may be lost and what may not:
  *   - Pointer moves are merged: a move replaces the newest waiting move instead of being added, so a slow

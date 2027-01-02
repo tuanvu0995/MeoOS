@@ -1,4 +1,4 @@
-/* Alarm table (include/alarm.h; design: docs/services-design.md section 17; use: docs/alarms.md).
+/* Alarm table (include/alarm.h; design: docs/system/services-design.md section 17; use: docs/system/alarms.md).
  *
  * Everything that reads or writes the table and the store runs in the init task. Other tasks call the
  * alarm_* functions, which take init's request slot, put their arguments into 'stage' (the slot is the

@@ -1,7 +1,7 @@
 """A full data partition: writes fail cleanly, the accounts stay whole, the system still starts.
 
 (Replaces the full disk check of the removed security scripts.) The disk is small so that filling it is quick.
-There is no quota: any user can fill it (docs/security.md), which is why the rest must survive that.
+There is no quota: any user can fill it (docs/security/security.md), which is why the rest must survive that.
 """
 import re
 import time

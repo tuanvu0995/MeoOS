@@ -12,7 +12,7 @@ include sdk/arch/x86_64/user.mk
 # model of Rust's precompiled libraries for this target (sign-extended 32-bit addresses) reach everything.
 # Programs that need the vector registers (user.mk, CRATE_APPS) are built for a hard-float Rust target. x86-64 has
 # no bare-metal one on stable Rust, so the Linux musl target is used as a way to compile only: they are no_std, start
-# at our crt0, link libc3.a and no other library (docs/https-design.md). The kernel stays without SSE.
+# at our crt0, link libc3.a and no other library (docs/network/https-design.md). The kernel stays without SSE.
 # rust-lld as for the other programs, without the C runtime the target brings; the libc crate asks for -lc, which
 # an empty archive answers, so a symbol that libc3.a does not define fails the link.
 USER_CRATE_APPS     := music video wget awk software playcheck fpprobe

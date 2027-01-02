@@ -1,4 +1,4 @@
-"""Giving the GPU up (C3_drop_gpu, docs/gpu-device.md): refused to the process and to all it starts. The checks are
+"""Giving the GPU up (C3_drop_gpu, docs/graphics/gpu-device.md): refused to the process and to all it starts. The checks are
 in the test program user/tests/nogputest.c; no GPU is needed."""
 from c3test import *
 

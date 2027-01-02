@@ -1,4 +1,4 @@
-/* smptest: checks of the scheduler and the locking on several cores (docs/smp.md).
+/* smptest: checks of the scheduler and the locking on several cores (docs/kernel/smp.md).
  *
  *     smptest [seconds]        default 10; prints one line per check and "smptest: PASS" or "smptest: FAIL"
  *

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test and measure the package meo-vulkan and the programs that depend on it (docs/vulkan-package.md).
+"""Test and measure the package meo-vulkan and the programs that depend on it (docs/graphics/vulkan-package.md).
 
     make BUILD=<build> && make -C senfs tool
     tools/venus/pkg-test.py <build> --tree <tree> --sysroot <dir> [--qemu <qemu with Venus>] [--no-gpu-only | --fps]

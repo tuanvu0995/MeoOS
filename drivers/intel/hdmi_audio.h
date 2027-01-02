@@ -2,7 +2,7 @@
  * controller's display codec into the picture signal of a port the firmware already lit. No mode set, and no
  * clock, voltage, power well or port mode is changed. The codec and the controller belong to the sound driver
  * (include/igd_audio.h). This core reaches the machine only through struct iaudio_host, so tests/host/hdmi_audio_test.c
- * runs it against a mock; hdmi_audio_c3os.c is the glue. docs/intel-gpu-design.md, "HDMI sound".
+ * runs it against a mock; hdmi_audio_c3os.c is the glue. docs/graphics/intel-gpu-design.md, "HDMI sound".
  *
  * Sound has been heard from a monitor on an i5-11400 with a development build. */
 #pragma once

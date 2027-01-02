@@ -1,5 +1,5 @@
 /* oldicons: the calls that hand out app icons, as a program built for ABI 10 makes them
- * (docs/app-kernel-split.md, "Old programs"). Run by tests/cases/50_old_icons.py, as root:
+ * (docs/system/app-kernel-split.md, "Old programs"). Run by tests/cases/50_old_icons.py, as root:
  *
  *   oldicons <package.c3pkg>       a package with an icon of format 3, only verified, never installed
  *

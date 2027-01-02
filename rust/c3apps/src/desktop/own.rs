@@ -1,5 +1,5 @@
 //! The user's own picture as wallpaper: the copy kept in the home folder, taken by `set_wallpaper` and decoded
-//! to the pixels that show (docs/desktop.md).
+//! to the pixels that show (docs/ui/desktop.md).
 
 use super::wallpaper::{place, Position};
 use crate::picture_file;

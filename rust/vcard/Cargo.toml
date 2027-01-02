@@ -3,7 +3,7 @@ name = "vcard"
 version = "0.1.0"
 edition = "2021"
 license = "AGPL-3.0-or-later"
-description = "The contacts of MeoOS: vCard files, search and address lookup (no_std; see docs/vcard.md)"
+description = "The contacts of MeoOS: vCard files, search and address lookup (no_std; see docs/apps/vcard.md)"
 
 [lib]
 crate-type = ["rlib"]

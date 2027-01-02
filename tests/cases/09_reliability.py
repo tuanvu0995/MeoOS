@@ -1,5 +1,5 @@
 """Reliability: what the boot log says about the watchdog and the reset reason, and the crash record that must be
-reported once after a kernel fault (docs/reliability.md)."""
+reported once after a kernel fault (docs/system/reliability.md)."""
 import os
 import re
 from c3test import *

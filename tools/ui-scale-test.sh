@@ -1,5 +1,5 @@
 #!/bin/sh
-# Host tests of the interface sizes of the drawing library (tests/host/test_ui_scale.c, docs/ui-scale.md).
+# Host tests of the interface sizes of the drawing library (tests/host/test_ui_scale.c, docs/graphics/ui-scale.md).
 # Usage: tools/ui-scale-test.sh [folder]     folder: also write the sample pictures sheet-<percent>.ppm there
 # Uses $HOSTCC if set, otherwise the first of cc, gcc, clang, gcc-<N> that can build a program here.
 SHEETS=$1

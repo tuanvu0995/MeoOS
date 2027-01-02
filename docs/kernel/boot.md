@@ -32,7 +32,7 @@ flowchart TB
 The **stage loader** (`soc/qemu-virt/boot/loader.c`) runs with the MMU and caches off. It reads the A/B boot
 state from the disk, picks a system slot, checks its signature and hash, copies it to RAM, leaves a note for
 the kernel (`struct ab_handoff`) and jumps with `boot_jump`. Trial boots and rollback:
-[updates.md](../updates.md). Without the loader, QEMU loads `c3os.elf` itself and enters `_start`.
+[updates.md](../system/updates.md). Without the loader, QEMU loads `c3os.elf` itself and enters `_start`.
 
 `_start` (`arch/arm64/start.S`), on the boot core:
 
@@ -41,7 +41,7 @@ the kernel (`struct ab_handoff`) and jumps with `boot_jump`. Trial boots and rol
    virtual counter),
 3. clears `TPIDR_EL1` (no current task yet) and `.bss`,
 4. builds the identity map and turns on the MMU and caches (`mmu_init`, `mmu_enable`): devices below 1 GB, RAM
-   from 1 GB to 4 GB, the image's code and read-only data read-only ([immutable.md](../immutable.md)),
+   from 1 GB to 4 GB, the image's code and read-only data read-only ([immutable.md](../system/immutable.md)),
 5. calls `kmain`.
 
 ## `kmain`
@@ -52,7 +52,7 @@ the kernel (`struct ab_handoff`) and jumps with `boot_jump`. Trial boots and rol
 |---|---|
 | `platform_init` | `gic_init`, `uart_init`, reads RAM size, cores and the PSCI method from the device tree |
 | `heap_init`, `sched_init` | kernel heap, the boot context becomes task 0 (`idle`) |
-| `splash_start` | logo on the screen, if the display needs no tasks ([boot-screen.md](../boot-screen.md)) |
+| `splash_start` | logo on the screen, if the display needs no tasks ([boot-screen.md](../ui/boot-screen.md)) |
 | `reliab_boot`, `rtc_boot` | crash record and reset reason, wall clock from the PL031 |
 | `vfs_init` | finds the root disk (`platform_rootdev`: virtio-blk, else a RAM disk). Nothing is mounted yet |
 | `procs_init` | page pool, the shared clock page, the system call tables |
@@ -86,7 +86,7 @@ sequenceDiagram
 ```
 
 Why nothing that core 0 wrote is read before the new core's caches are on, and the rest of the rules:
-[smp.md](../smp.md#starting-the-cores-arm64-qemu-virt).
+[smp.md](smp.md#starting-the-cores-arm64-qemu-virt).
 
 ## `init` and the services
 
@@ -117,13 +117,13 @@ from `service`, a connection or a time.
 | `trash-clean` | on a timer, as a job of the signed-in user |
 
 The definitions are `svc_builtins` in `kernel/svc_file.c`. More come from `/etc/services.d`, inittab and
-installed packages: [services.md](../services.md).
+installed packages: [services.md](../system/services.md).
 
 ## The desktop
 
 The `gui` service (`gui/compositor.c`) is a kernel task. It takes the screen from the boot screen
 (`splash_display`), sets up input (`vinput_init`; with driver modules it was started before, by the init task), and calls `session_init`, which starts the `session`
-task for the login screen or automatic login ([login-lock.md](../login-lock.md)). Then it loops: read input,
+task for the login screen or automatic login ([login-lock.md](../ui/login-lock.md)). Then it loops: read input,
 compose, sleep 8 ms. The first frame ends the boot screen (`splash_finish`). Without a display the service
 sleeps, and the serial console works as usual.
 
@@ -134,5 +134,5 @@ sleeps, and the serial console works as usual.
 - `_start` (`arch/x86_64/start.S`) is a Multiboot entry in 32-bit mode. It builds page tables and switches to
   long mode, then `x86_init` (`arch.c`) reads the memory map, loads the TSS and IDT and sets page protections.
 - `kmain` and `init` are the same code. `platform_init` sets up the 8259 controller, COM1 and the TSC.
-- There are no user processes yet ([arch-porting.md](../arch-porting.md#user-processes)). Details of the
-  machine: [amd64-qemu.md](../amd64-qemu.md).
+- There are no user processes yet ([arch-porting.md](../development/arch-porting.md#user-processes)). Details of the
+  machine: [amd64-qemu.md](../platforms/amd64-qemu.md).

@@ -1,4 +1,4 @@
-//! A developer sample of tabs in the title bar (`ui::run_with_title_tabs`, docs/gui.md), not part of the normal
+//! A developer sample of tabs in the title bar (`ui::run_with_title_tabs`, docs/graphics/gui.md), not part of the normal
 //! system image: build one with `make UI_GALLERY=1`. `tabsdemo` opens three tabs, `tabsdemo 12` as many as
 //! said (the fifth is loading), `tabsdemo own` draws the tabs with a shape of its own. What the widget reports is written in the window and printed, so that a test can read it. The button
 //! enters full screen and Esc leaves it.

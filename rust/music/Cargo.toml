@@ -2,7 +2,7 @@
 name = "music"
 version = "0.1.0"
 edition = "2021"
-description = "The Music app of MeoOS: the window and the player around musiccore and songfile (docs/music.md)"
+description = "The Music app of MeoOS: the window and the player around musiccore and songfile (docs/apps/music.md)"
 
 [lib]
 crate-type = ["rlib"]

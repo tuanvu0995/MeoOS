@@ -57,7 +57,7 @@ No abstract names, no autobind.
 - A send is copied into a message and queued **at the other socket**. `unix_wait` sleeps with `poll_sleep`,
   holding nothing, so the task can be ended there.
 
-Sizes, limits and `MSG_*` behaviour: [syscall-design.md](../syscall-design.md#local-sockets-socketpair-sendmsg-recvmsg).
+Sizes, limits and `MSG_*` behaviour: [syscall-design.md](syscall-design.md#local-sockets-socketpair-sendmsg-recvmsg).
 
 ## Passing descriptors
 
@@ -91,12 +91,12 @@ collected by `ux_gc`.
 ## Network sockets
 
 `net/net_syscalls.c` owns the descriptor, the permission check and the copying to and from the process. It finds
-the family in the `sockfam` table ([network.md](../network.md#address-families)). `net/sock_inet.c` translates
+the family in the `sockfam` table ([network.md](../network/network.md#address-families)). `net/sock_inet.c` translates
 Linux layouts and option numbers and calls lwIP.
 
 Calls that can wait go through `net/netsock.c` (`net_recv`, `net_send`, `net_connect`, `net_accept`), which
 never waits inside lwIP for more than 500 ms. That is why a task can be ended safely while it uses the network
-([network.md](../network.md#ending-a-task-that-is-using-the-network)). Readiness reaches `poll_notify` because
+([network.md](../network/network.md#ending-a-task-that-is-using-the-network)). Readiness reaches `poll_notify` because
 `watch_events` wraps the netconn's callback. A socket's close is only noted (`net_close_async`) and done by the
 short-lived task `netclose`.
 
@@ -119,7 +119,7 @@ sequenceDiagram
 ```
 
 Sending goes the other way: lwIP calls `link_output` (`net/netdev.c`), which calls the driver's `send`
-(`vnet_send`). The driver interface is in [netif.md](../netif.md).
+(`vnet_send`). The driver interface is in [netif.md](../drivers/netif.md).
 
 `net/sys_arch.c` maps lwIP's semaphores, mailboxes, mutex and threads onto kernel objects. Its core lock holds
 off a kill until the unlock.

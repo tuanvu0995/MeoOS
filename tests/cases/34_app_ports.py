@@ -1,4 +1,4 @@
-"""A port for an app (docs/firewall.md, "Ports of apps"), the whole way: an installed third-party app asks,
+"""A port for an app (docs/network/firewall.md, "Ports of apps"), the whole way: an installed third-party app asks,
 the user answers permd's prompt, the port opens to the local network only, and closes again with the app.
 
 The test is the whole network, as in 22_raw_packets: it can send connection requests from an address of the

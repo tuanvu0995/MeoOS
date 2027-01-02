@@ -1,4 +1,4 @@
-/* Temperatures, fans and the battery of a MacBook, from its SMC (drivers/apple/smc.h; docs/pc-boot.md, "Temperatures and
+/* Temperatures, fans and the battery of a MacBook, from its SMC (drivers/apple/smc.h; docs/platforms/pc-boot.md, "Temperatures and
  * fans"). The SMC is looked for only where the DSDT names it ("APP0001"), so no other machine's ports are touched.
  * A task reads the sensors that answered at start, every POLL_MS; /proc/sensors shows the last values; the
  * battery, AC and lid go to acpi_battery.c. Nothing is

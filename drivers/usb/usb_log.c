@@ -8,7 +8,7 @@
  * the partition, and from then on the kernel writes sectors inside that run and nowhere else
  * (usb_log_open() in usb_msc.c holds the bounds). If any check fails nothing is ever written.
  *
- * Format of the file (docs/pc-boot.md): the text of the boot log, every kernel log line with the uptime in
+ * Format of the file (docs/platforms/pc-boot.md): the text of the boot log, every kernel log line with the uptime in
  * front, from the start of the file at every boot. The text ends at the first zero byte; whatever follows is
  * left from an earlier, longer log. When the file is full, logging stops.
  *

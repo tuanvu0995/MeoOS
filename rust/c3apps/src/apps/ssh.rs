@@ -6,7 +6,7 @@
 //! Without a command: a login session on a pty of the local window's size, keys passed through unchanged.
 //! With a command: no pty, standard input passed through to its end, exit status of the command.
 //! Host keys are checked against ~/.ssh/known_hosts; login is by key (~/.ssh/id_ed25519 or -i), then by
-//! password. Design and limits: docs/ssh-client-design.md; use: docs/ssh.md.
+//! password. Design and limits: docs/network/ssh-client-design.md; use: docs/network/ssh.md.
 //!
 //! The protocol is the C library's (meokit::ssh). Everything this file needs from the system it asks
 //! through the `Os` trait, so the same code runs as a process and on a development computer for the host

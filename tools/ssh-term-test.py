@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""An interactive ssh session started from the Terminal app, in QEMU (docs/ssh.md).
+"""An interactive ssh session started from the Terminal app, in QEMU (docs/network/ssh.md).
 
 usage: tools/ssh-term-test.py <build directory>          (needs `make BUILD=<dir>` first, and OpenSSH here)
 

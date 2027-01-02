@@ -1,4 +1,4 @@
-/* Reliability: hardware watchdog supervisor, crash record, persistent kernel log. See docs/reliability.md */
+/* Reliability: hardware watchdog supervisor, crash record, persistent kernel log. See docs/system/reliability.md */
 #pragma once
 #include "kernel.h"
 

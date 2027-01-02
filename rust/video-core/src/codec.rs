@@ -1,4 +1,4 @@
-//! What the player and a decoder of the codec add-on say to each other (docs/video.md, "The codec add-on"). The
+//! What the player and a decoder of the codec add-on say to each other (docs/apps/video.md, "The codec add-on"). The
 //! decoder is a program of its own, one for each stream, that runs FFmpeg's libraries on a stranger's data, so it may
 //! have been taken over: the player checks every number it sends and takes nothing else from it.
 //!

@@ -3,7 +3,7 @@ name = "pkgcore"
 version = "0.1.0"
 edition = "2021"
 license = "AGPL-3.0-or-later"
-description = "Packages and system updates for programs: installed apps, repositories, drivers, codecs (no_std; docs/packages.md)"
+description = "Packages and system updates for programs: installed apps, repositories, drivers, codecs (no_std; docs/packages/packages.md)"
 
 [lib]
 crate-type = ["rlib"]
@@ -20,8 +20,8 @@ net = ["dep:c3https", "dep:archive", "dep:xz4rust"]
 [dependencies]
 meokit = { path = "../../sdk/rust/meokit" }
 c3https = { path = "../c3https", optional = true }
-# The codec add-on (docs/codecs.md): data.tar of a Debian package is read with the archive library, and its xz
+# The codec add-on (docs/packages/codecs.md): data.tar of a Debian package is read with the archive library, and its xz
 # compression with xz4rust (MIT, safe Rust, no_std); an own decoder would be some 1500 lines that parse
-# downloaded data. Size: see docs/codecs.md.
+# downloaded data. Size: see docs/packages/codecs.md.
 archive = { path = "../archive", optional = true }
 xz4rust = { version = "=0.2.3", default-features = false, features = ["alloc", "crc64"], optional = true }

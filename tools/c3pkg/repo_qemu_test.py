@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package repositories (docs/repositories.md) on QEMU: an administrator adds one in the system's dialog, installs
+"""Package repositories (docs/packages/repositories.md) on QEMU: an administrator adds one in the system's dialog, installs
 from it, updates its list, and everything a repository must not do is refused.
 
     make BUILD=build-arm64 pkg APP=hello-pkg && make -C senfs tool

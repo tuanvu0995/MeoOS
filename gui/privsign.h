@@ -1,5 +1,5 @@
 /* The privacy signs: what the top bar and the lock screen show of the kernel's privacy state (include/privacy.h,
- * docs/privacy-indicator.md). Call everything with the display server's lock held. */
+ * docs/ui/privacy-indicator.md). Call everything with the display server's lock held. */
 #pragma once
 #include "c3os.h"
 #include "gfx.h"

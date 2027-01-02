@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of the window switcher in the running system (Leader+Tab; docs/window-switcher.md): the keys, the order
+"""Test of the window switcher in the running system (Leader+Tab; docs/ui/window-switcher.md): the keys, the order
 of last use, the quick tap, cancelling, minimized, private and closing windows, full screen, the lock and trusted prompts,
 many windows with scrolling and injected keys.
 

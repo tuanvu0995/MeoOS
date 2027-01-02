@@ -455,7 +455,7 @@ const struct cmd user_cmds[] = {
     { "chmod",   "[-R] <octal> <path...>", "change permissions", cmd_chmod, 0 },
     { "chown",   "[-R] <user>[:<group>] <path...>", "change the owner", cmd_chown, CMD_ROOT },
     { "which",   "<command...>",      "locate a command", cmd_which, 0 },
-    { "sh",      "file [args] | -c cmds",  "run a script (or commands) in a shell of its own; see docs/shell.md", cmd_sh, 0 },
+    { "sh",      "file [args] | -c cmds",  "run a script (or commands) in a shell of its own; see docs/system/shell.md", cmd_sh, 0 },
     { "getty",   "",                  "login prompt on the terminal (started by init)", cmd_getty, CMD_ROOT, SHELL_STACK },
     { NULL, NULL, NULL, NULL, 0 }
 };

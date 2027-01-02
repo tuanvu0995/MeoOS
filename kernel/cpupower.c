@@ -1,4 +1,4 @@
-/* The processor power front (include/cpupower.h, docs/cpu-power.md): picks one backend of each kind on the boot
+/* The processor power front (include/cpupower.h, docs/platforms/cpu-power.md): picks one backend of each kind on the boot
  * core, sets up only those, governs the clock by load where the backend leaves that to the system, chooses how
  * idle cores wait, and keeps the package energy count. Nothing here touches hardware itself. */
 #include "kernel.h"
