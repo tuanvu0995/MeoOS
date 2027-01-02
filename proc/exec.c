@@ -776,6 +776,7 @@ static int open_script(struct proc *p, const char *path, int argc, char **argv, 
     r = proc_may_execute(path);             /* a text file is not a program until somebody says so */
     if (r) goto fail;
     p->developer = devmark_decide(p, im->fd);          /* the script has to be in a developer place too */
+    devmark_bin_interpreter(s->interp);
     r = (int)proc_realpath(p, "/", s->interp, VFS_FOLLOW_LAST, s->path);
     if (r) goto fail;
     r = -C3_EACCES;                         /* no program of the system or of a package is an interpreter */

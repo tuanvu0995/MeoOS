@@ -54,6 +54,18 @@ bool devmark_linker(int fd, const char *abs, uint16_t uid)
     return devmark_file(fd, uid) || roots_only(fd, abs);
 }
 
+/* /bin is not a folder of files here but the names of the shell's commands, which cannot be loaded. A script that
+ * names /bin/sh or /bin/bash means the program of that name, which the developer tools put into /usr/bin, so it gets
+ * that one, as on a system where the two folders are one. Without such a file the line stays as written. */
+void devmark_bin_interpreter(char *interp)
+{
+    char usr[SHEBANG_MAX + 4];
+    struct vstat st;
+    if (strncmp(interp, "/bin/", 5)) return;
+    ksnprintf(usr, sizeof(usr), "/usr%s", interp);
+    if (strlen(usr) < SHEBANG_MAX && vfs_stat(usr, &st) == 0 && st.type == VT_FILE) strlcpy(interp, usr, SHEBANG_MAX);
+}
+
 /* abs may be run, is in a developer place, and a script's interpreter is too (depth: it has to be a program) */
 static long startable(const char *abs, uint16_t uid, int depth)
 {
@@ -73,6 +85,7 @@ static long startable(const char *abs, uint16_t uid, int depth)
     PATH_BUF(real);
     if (!real) return -C3_ENOMEM;
     struct vfs_resolved res;
+    devmark_bin_interpreter(interp);            /* the same program the loader takes */
     if ((r = vfs_realpath("/", interp, VFS_FOLLOW_LAST, NULL, real, &res))) return r;
     return startable(real, uid, depth + 1);
 }

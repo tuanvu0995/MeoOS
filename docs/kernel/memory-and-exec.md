@@ -100,6 +100,11 @@ script-path` followed by the caller's from the second on. The argument is the re
 line may be at most 255 bytes (`SHEBANG_MAX`, `-ENOEXEC`). One level only: the interpreter must be an ELF
 program. A script under `/data`, and an interpreter under `/system` or `/data`, are refused.
 
+`/bin` holds no files (it lists the shell's commands), so a line that names `/bin/<name>`, such as `#!/bin/sh`,
+runs `/usr/bin/<name>` when that file exists (`devmark_bin_interpreter()`): `sh` and `bash` of the
+[developer tools](../developer-tools.md) are found by the path scripts are written with. Running `/bin/sh` itself,
+without a script, does not do this.
+
 ## Ranges
 
 A `pmem` keeps a sorted array of `struct vma` (`include/proc.h`), at most `PROC_VMAS`. A range says what may be
