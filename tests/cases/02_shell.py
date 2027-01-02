@@ -141,7 +141,7 @@ def test_many_commands_leave_memory_alone(vm):
 
 def test_meoinfo(vm):
     out = vm.out('meoinfo')
-    for label in ('OS: MeoOS ', 'Kernel: build ', 'Uptime: ', 'Packages: ', 'Shell: sh', 'Resolution: ', 'CPU: ',
+    for label in ('OS: MeoOS ', 'Kernel: c3 ', 'Uptime: ', 'Packages: ', 'Shell: sh', 'Resolution: ', 'CPU: ',
                   'Memory: ', 'Disk: '):
         check_in(label, out, "meoinfo")
     check_in('root@', out, "user and host")

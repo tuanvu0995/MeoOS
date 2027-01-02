@@ -157,7 +157,7 @@ int cmd_meoinfo(struct tty *t, int argc, char **argv)
     tprintf(t, "%s\n", value);
 
     field(&in, "OS", "MeoOS " C3OS_VERSION " " ARCH_NAME);
-    ksnprintf(value, sizeof(value), "build %s", os_build);
+    ksnprintf(value, sizeof(value), "c3 " C3OS_VERSION " (build %s)", os_build);
     field(&in, "Kernel", value);
     uptime_text(value, sizeof(value));
     field(&in, "Uptime", value);

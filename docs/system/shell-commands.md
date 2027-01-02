@@ -127,7 +127,7 @@ These are programs, not kernel commands; options and limits are in [archive-comm
 | `uptime` | time of day (once known), time since boot, number of tasks |
 | `uname [-a\|-s\|-n\|-r\|-v\|-m]` | system name, node, release, build date, machine |
 | `hostname` | the name in `/etc/hostname`, or `meoos` |
-| `meoinfo` | the MeoOS cat and, next to it: `user@host`, system version, build, uptime, installed packages, shell, screen resolution, CPU, graphics adapters, memory and disk used / total. A terminal narrower than 72 columns gets the text alone; colour only on a terminal (a pty, or SSH with a terminal). The GPU and disk rows are left out when there is nothing to show |
+| `meoinfo` | the MeoOS cat and, next to it: `user@host`, system version, the c3 kernel and its build, uptime, installed packages, shell, screen resolution, CPU, graphics adapters, memory and disk used / total. A terminal narrower than 72 columns gets the text alone; colour only on a terminal (a pty, or SSH with a terminal). The GPU and disk rows are left out when there is nothing to show |
 | `whoami`, `id [user]` | the current user; user and group IDs |
 | `which <command...>` | `name: shell builtin` for a builtin, `/bin/name` for a command or app, the path of the file for a program (`/system/apps/name`; where one program answers to several names, the path ends in the name asked for and runs as that), `name: installed package` for a package; status 1 if one is not found. The order is the order in which the shell looks a name up. |
 | `kill [-9] <pid>` | end a task (your own; root: any except the first two). There are no signals: `-9` is accepted and means the same. |
