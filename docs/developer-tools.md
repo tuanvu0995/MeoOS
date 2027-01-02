@@ -100,14 +100,12 @@ For a marked shell, a name that is no system app and no installed app is looked 
 
 Checked on amd64 in QEMU, in an SSH session with the developer mark, in a folder under `~/Developer`: init, add,
 commit, log, status, diff, branch, merge, stash, gc, fsck; clone over HTTPS; clone, push and pull between folders;
-bash with arrays, pipes, subshells, command substitution, here-documents, traps and background jobs.
+bash with arrays, pipes, subshells, command substitution, here-documents, traps and background jobs; scripts that
+start with `#!/bin/sh` or `#!/bin/bash`, a `pre-commit` hook and `git submodule add`
+([memory-and-exec.md](kernel/memory-and-exec.md)).
 
 What does not work:
 
-* **A script that starts with `#!/bin/sh`** cannot be started by a marked program (`Permission denied`). So git
-  hooks and the git commands that are shell scripts, `git submodule` among them, fail. `#!/usr/bin/sh` and
-  `#!/usr/bin/bash` work.
-* `#!/bin/bash` is not found (`bad interpreter: No such file or directory`).
 * bash process substitution, `<(command)`: there is no `/dev/fd`.
 * git over SSH: a marked program may not start the system's `ssh`, and no other is installed.
 * There is no editor and no pager among the tools: give `git commit` its message with `-m` or `-F`.
