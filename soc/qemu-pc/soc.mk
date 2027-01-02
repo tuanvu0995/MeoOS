@@ -206,16 +206,27 @@ PC_ESP_MB       := 64
 PC_SYSTEM_MB    := 4032
 PC_IDS          ?=
 SSH_KEY         ?=
+# PC_FIRMWARE: a folder outside the source tree whose files go to /data/firmware/ of the stick's volume, for
+# devices whose firmware is not part of MeoOS (docs/wifi.md). Empty by default. Only a full write of the stick
+# puts the volume on it. An image with firmware is for the builder's own machine, never one to hand out.
+PC_FIRMWARE     ?=
 # SYSTEM_IMAGE: the signed image the stick's installer writes, another build's system.upd; it goes to the system
 # partition as SENOS/SYSTEM.UPD (docs/installer-design.md, "The install stick")
 SYSTEM_IMAGE    ?=
 PC_LAYOUT        = --disk-sectors $(PC_DISK_SECTORS) --esp-mb $(PC_ESP_MB) --system-mb $(PC_SYSTEM_MB)
+ifneq ($(filter pc-image,$(MAKECMDGOALS)),)
+ifneq ($(PC_FIRMWARE),)
+ifeq ($(MEOOS_INSTALL_STICK),1)
+$(error PC_FIRMWARE is not allowed for an install stick: that image is made to be handed out)
+endif
+endif
+endif
 pc-image: $(PC_IMAGE)
 $(PC_IMAGE): $(BUILD)/c3os.bin tools/mkgpt.py tools/mkesp.py tools/pc-data.py tools/pc-extents.py $(SSH_KEY) $(SYSTEM_IMAGE) FORCE
 	rm -f $@.tmp $(PC_EXTENTS)
 	$(MAKE) -C senfs tool BUILD=build
 	set -e; size=$$($(PYTHON) tools/mkgpt.py $(PC_LAYOUT) --layout | awk '{ print $$2 / 2 "K" }'); \
-	    $(PYTHON) tools/pc-data.py --senfs senfs/build/senfs $(if $(SSH_KEY),--ssh-key $(SSH_KEY)) --size $$size $(BUILD)/pc-data.img
+	    $(PYTHON) tools/pc-data.py --senfs senfs/build/senfs $(if $(SSH_KEY),--ssh-key $(SSH_KEY)) $(if $(PC_FIRMWARE),--firmware "$(PC_FIRMWARE)") --size $$size $(BUILD)/pc-data.img
 	$(PYTHON) tools/mkgpt.py -o $@.tmp $(PC_LAYOUT) --volume $(BUILD)/pc-data.img $(if $(PC_IDS),--ids $(PC_IDS))
 	$(PYTHON) tools/mkesp.py $@.tmp EFI/BOOT/BOOTX64.EFI=$(BUILD)/c3os.bin SENOS/KERNEL.LOG=zero:4096 SENOS/LAST.LOG=zero:4096 SENOS/RAM.LOG=zero:256 SENOS/BOOT.LOG=zero:64 $(if $(SYSTEM_IMAGE),SENOS/SYSTEM.UPD=$(SYSTEM_IMAGE))
 	$(PYTHON) tools/pc-extents.py $@.tmp $(PC_EXTENTS)

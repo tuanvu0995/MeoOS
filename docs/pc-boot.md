@@ -219,7 +219,8 @@ with a public key:
 
     make SOC=qemu-pc SSH_KEY=<public key file> pc-image
 
-The SenFS volume that `tools/pc-data.py` makes for the data partition then holds (without a key it is empty):
+The SenFS volume that `tools/pc-data.py` makes for the data partition then holds (without a key it has none of
+these; `PC_FIRMWARE` adds device firmware, [stick-layout.md](stick-layout.md#formatting-the-data-partition)):
 
 | File | Content |
 |---|---|

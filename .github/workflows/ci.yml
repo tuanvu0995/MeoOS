@@ -72,6 +72,7 @@ jobs:
           python3 tools/appreuse-test.py
           python3 tools/sysapp-test.py
           python3 tools/genapps_test.py
+          python3 tools/pc_data_test.py
 
       - name: Build the test image
         if: steps.changes.outputs.code

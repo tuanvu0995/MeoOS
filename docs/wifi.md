@@ -183,6 +183,18 @@ It is a [module](driver-modules.md): `bwfm.kmod` is loaded only on a machine wit
   `[bwfm] firmware /data/firmware/brcm/brcmfmac43602-pcie.bin not found: the Wi-Fi chip is left alone` and
   does not touch the device. Files are read with `vfs_load()` (`include/vfs.h`), which the Bluetooth firmware
   and the module loader use too.
+* **Putting the firmware there.** There are two ways.
+  * *With a new stick.* Build the image with `make SOC=qemu-pc PC_FIRMWARE=<folder> pc-image`, where the folder
+    is outside the source tree and holds `brcm/brcmfmac43602-pcie.bin` (and, if wanted, the `.txt`). Its files go
+    to `/data/firmware/` of the stick's volume ([stick-layout.md](stick-layout.md#what-is-written-when)). This
+    reaches the stick only with a **full** write, which erases it. An update write keeps the volume, so a stick
+    that already has the firmware keeps it, and one that does not still has none.
+  * *On a system that already runs.* Put the file on a FAT32 USB stick, open that stick in Files (it is mounted
+    under `/volumes/<label>`), then in Terminal run `su`, `mkdir -p /data/firmware/brcm`,
+    `cp /volumes/<label>/brcmfmac43602-pcie.bin /data/firmware/brcm/` and `reboot`. Where there is a wired
+    network and [SSH](pc-boot.md#using-the-pc-over-ssh) is set up with a key for root, instead run
+    `ssh root@<address> mkdir -p /data/firmware/brcm`,
+    `scp -O brcmfmac43602-pcie.bin root@<address>:/data/firmware/brcm/` ([scp.md](scp.md)) and restart.
 * **IOMMU.** The driver asks `iommu_translation()` first and leaves the chip alone unless DMA is not remapped.
 * **Start.** At load time: find the cores in the chip's enumeration ROM (through the 4 KB backplane window of
   BAR0, moved with PCI configuration register `0x80`), halt the ARM CR4, reset the chip through the watchdog,
