@@ -16,14 +16,18 @@ spec = importlib.util.spec_from_file_location("codecs_list", os.path.join(HERE, 
 deb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(deb)
 
-ROOT_PACKAGES = ("gcc", "libc6-dev", "make", "dash", "coreutils", "grep", "sed", "python3")
+ROOT_PACKAGES = ("gcc", "libc6-dev", "make", "dash", "bash", "coreutils", "grep", "sed", "python3", "git")
 # Dependencies of those that are left out: the sanitizer libraries (their shadow memory is not supported), the extra
-# character sets of iconv, and what only a packaged Debian system uses.
+# character sets of iconv, what only a packaged Debian system uses, git's Perl commands (Perl cannot load its modules
+# in a marked program) and git's manual pages.
 LEFT_OUT = ("libasan8", "libtsan2", "libhwasan0", "liblsan0", "libubsan1", "libc-gconv-modules-extra",
-            "openssl-provider-legacy")
+            "openssl-provider-legacy", "perl", "liberror-perl", "git-man")
 # What is not unpacked. `kept()` in rust/software/src/devtools.rs is the same rule.
 SKIPPED = ("usr/share/doc", "usr/share/man", "usr/share/info", "usr/share/locale", "usr/share/lintian",
            "usr/share/bash-completion", "etc", "var")
+# Debian gives git one name for each built-in command, all links to one file. git runs a built-in by itself, and one
+# folder of senfs cannot hold that many names of one file (docs/developer-tools.md): these are not made.
+GIT_BUILTIN = ("usr/lib/git-core/git-", "usr/lib/git-core/git")
 # Names that Debian makes when a package is configured, not in its files: (name, what it leads to)
 MADE = (("usr/bin/cc", "usr/bin/gcc"), ("usr/bin/sh", "usr/bin/dash"))
 
@@ -82,6 +86,8 @@ def main():
         hard = []
         for name in sorted(links):
             target = resolve(name)
+            if name.startswith(GIT_BUILTIN[0]) and target == GIT_BUILTIN[1]:
+                continue
             if target:
                 hard.append((name, target))
             else:

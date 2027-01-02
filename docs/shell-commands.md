@@ -117,7 +117,7 @@ These are programs, not kernel commands; options and limits are in [archive-comm
 
 | Command | Description |
 |---|---|
-| `devtools [install [rust] [folder] \| remove]` | gcc, make and Python from Debian, and with `rust` the Rust toolchain, into `/usr`; installing and removing need root ([developer-tools.md](developer-tools.md)) |
+| `devtools [install [rust] [folder] \| remove]` | gcc, make, Python, git and bash from Debian, and with `rust` the Rust toolchain, into `/usr`; installing and removing need root ([developer-tools.md](developer-tools.md)) |
 | `help` | list all commands, apps, builtins and the language |
 | `ps` | tasks: PID, UID, priority, state, stack used/size, CPU time, name |
 | `top [-n count]` | CPU share per task, refreshed every second; any key ends it |
