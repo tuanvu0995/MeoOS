@@ -42,6 +42,16 @@ pub fn place_rust(name: &str) -> Place {
     }
 }
 
+/// The place of the file that the archive of the App SDK calls `name`: "meoos-sdk-<commit>/<path>", all below one
+/// folder of its own.
+pub fn place_sdk(name: &str) -> Place {
+    let Some(name) = plain(name) else { return Place::Refuse };
+    match name.split_once('/') {
+        Some((_, path)) if !path.is_empty() && !path.ends_with('/') => Place::At(format!("/usr/share/meoapp/{path}")),
+        _ => Place::Skip,
+    }
+}
+
 /// The place of the file that a package calls `name`.
 pub fn place(name: &str) -> Place {
     let Some(name) = plain(name) else { return Place::Refuse };

@@ -3,19 +3,19 @@
 //! them, and each is checked against its SHA-256 before a byte of it is unpacked. A package of a folder is copied
 //! first: what is checked and unpacked is always a file that only root can change. Runs as root. Every name that is
 //! made is recorded first, so that an install which stopped can be continued and `devtools remove` takes away all of
-//! it and nothing else. `devtools install rust` adds the Rust toolchain of the Rust project's own release, pinned
-//! and checked the same way.
+//! it and nothing else. `devtools install rust` adds the Rust toolchain of the Rust project's own release and
+//! `devtools install sdk` the App SDK (`meoapp`), both pinned and checked the same way.
 
 use alloc::boxed::Box;
 use alloc::collections::BTreeSet;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
-use archive::{Kind, Reader};
+use archive::{Kind, Reader, Source};
 use meokit::{fs, sys};
 
 use pkgcore::codecs::{download, open_data, open_xz, snapshot_url, Package};
-use crate::devtools_rules::{place, place_rust, take, Place, Store};
+use crate::devtools_rules::{place, place_rust, place_sdk, take, Place, Store};
 use pkgcore::repo::{downloads, make_downloads, room};
 use crate::cli::say;
 
@@ -27,6 +27,11 @@ const LIST: &str = "";
 const RUST_LIST: &str = include_str!("../../../devtools/rust-amd64.list");
 #[cfg(not(target_arch = "x86_64"))]
 const RUST_LIST: &str = "";
+// the SDK is the same files on every computer, but it needs the tools, which are for amd64
+#[cfg(target_arch = "x86_64")]
+const SDK_LIST: &str = include_str!("../../../devtools/sdk.list");
+#[cfg(not(target_arch = "x86_64"))]
+const SDK_LIST: &str = "";
 
 /// Where the files of a Rust release are.
 const RUST_DIST: &str = "https://static.rust-lang.org/dist";
@@ -38,6 +43,17 @@ const MADE: &str = "/var/lib/devtools/made";
 const VERSION: &str = "/var/lib/devtools/version";
 /// The same for the Rust toolchain.
 const RUST_VERSION: &str = "/var/lib/devtools/rust";
+/// The same for the App SDK.
+const SDK_VERSION: &str = "/var/lib/devtools/sdk";
+
+/// Where the archive of one commit of the App SDK is.
+const SDK_DIST: &str = "https://codeload.github.com/tuanvu0995/meoos-sdk/tar.gz";
+/// The command. Its defaults are for a developer's computer, so it is told what this one is: amd64, Debian's
+/// names of the tools, and a build folder where a marked program may write (the SDK is root's).
+const MEOAPP: &str = "#!/usr/bin/sh\n\
+export MEOAPP_ARCH=\"${MEOAPP_ARCH:-amd64}\" CROSS=\"${CROSS:-x86_64-linux-gnu-}\"\n\
+export MEOAPP_BUILD=\"${MEOAPP_BUILD:-$HOME/Developer/.cache/meoapp}\"\n\
+exec /usr/bin/python3 /usr/share/meoapp/meoapp \"$@\"\n";
 
 const CHUNK: usize = 64 * 1024;
 
@@ -193,7 +209,20 @@ fn unpack(mut tar: Reader, package: &str, place: fn(&str) -> Place, made: &mut M
     Ok(())
 }
 
-/// What one install takes: the gcc tools or the Rust toolchain.
+/// A downloaded file, read once from its start: what the tar reader unpacks itself (gzip).
+struct Whole(fs::File);
+
+impl Source for Whole {
+    fn read_at(&mut self, _pos: u64, out: &mut [u8]) -> archive::Result<usize> {
+        self.0.read(out).map_err(|_| archive::Error::Damaged("read"))
+    }
+
+    fn size(&self) -> Option<u64> {
+        None
+    }
+}
+
+/// What one install takes: the gcc tools, the Rust toolchain or the App SDK.
 struct Set {
     list: List,
     record: &'static str,
@@ -201,8 +230,10 @@ struct Set {
     what: &'static str,
     url: fn(List, &Package) -> String,
     /// The tar archive inside the file at the given path.
-    open: fn(&str, &Package) -> Option<pkgcore::codecs::Unxz>,
+    open: fn(&str, &Package) -> Option<Box<dyn Source>>,
     place: fn(&str) -> Place,
+    /// Programs that are not in an archive: (path, text). They are made as the files are.
+    scripts: &'static [(&'static str, &'static str)],
 }
 
 const TOOLS: Set = Set {
@@ -211,8 +242,9 @@ const TOOLS: Set = Set {
     what: "gcc, make, Python, git and bash from Debian",
     url: |list, p| snapshot_url(list.value("snapshot"), p),
     // the links of a Debian package are not read: the list has them
-    open: |path, _| open_data(path),
+    open: |path, _| Some(Box::new(open_data(path)?)),
     place,
+    scripts: &[],
 };
 
 const RUST: Set = Set {
@@ -220,8 +252,19 @@ const RUST: Set = Set {
     record: RUST_VERSION,
     what: "Rust from rust-lang.org",
     url: |_, p| format!("{RUST_DIST}/{}", p.pool),
-    open: |path, p| open_xz(path, p.size),
+    open: |path, p| Some(Box::new(open_xz(path, p.size)?)),
     place: place_rust,
+    scripts: &[],
+};
+
+const SDK: Set = Set {
+    list: List(SDK_LIST),
+    record: SDK_VERSION,
+    what: "the MeoOS App SDK from GitHub",
+    url: |list, _| format!("{SDK_DIST}/{}", list.value("commit")),
+    open: |path, _| Some(Box::new(Whole(fs::File::open(path, fs::Mode::Read).ok()?))),
+    place: place_sdk,
+    scripts: &[("/usr/bin/meoapp", MEOAPP)],
 };
 
 fn install(set: &Set, from: Option<&str>) -> Result<(), String> {
@@ -270,7 +313,7 @@ fn install(set: &Set, from: Option<&str>) -> Result<(), String> {
         };
         let damaged = || format!("{}: the package is damaged", p.name);
         let source = (set.open)(file, p).ok_or_else(damaged)?;
-        let tar = Reader::open(Box::new(source), "data.tar").map_err(|_| damaged())?;
+        let tar = Reader::open(source, "data.tar").map_err(|_| damaged())?;
         unpack(tar, p.name, set.place, &mut made, &mut buf)?;
         let _ = fs::remove(&kept);
         done += p.size;
@@ -285,6 +328,12 @@ fn install(set: &Set, from: Option<&str>) -> Result<(), String> {
         made.claim(&name)?;
         fs::hard_link(&target, &name).map_err(|_| format!("cannot link {name} to {target}"))?;
     }
+    for (path, text) in set.scripts {
+        made.claim(path)?;
+        let mut out = fs::File::open(path, fs::Mode::Write).map_err(disk)?;
+        out.write_all(text.as_bytes()).map_err(disk)?;
+        fs::set_mode(path, 0o755).map_err(disk)?;
+    }
     let mut file = fs::File::open(set.record, fs::Mode::Write).map_err(disk)?;
     file.write_all(format!("{version}\n").as_bytes()).map_err(disk)?;
     file.sync().map_err(disk)?;
@@ -297,7 +346,7 @@ fn remove() -> Result<(), String> {
     if made.is_empty() {
         return Err(String::from("the developer tools are not installed"));
     }
-    for record in [VERSION, RUST_VERSION] {
+    for record in [VERSION, RUST_VERSION, SDK_VERSION] {
         if fs::exists(record) {
             fs::remove(record).map_err(disk)?;
         }
@@ -322,6 +371,9 @@ fn status() {
     }
     if let Some(v) = installed(RUST_VERSION) {
         say(&format!("Rust {v} is installed"));
+    }
+    if let Some(v) = installed(SDK_VERSION) {
+        say(&format!("the App SDK {v} is installed"));
     }
 }
 
@@ -348,12 +400,20 @@ pub fn run(words: &[&str]) -> Result<i32, String> {
             }
             install(&RUST, words.get(2).copied())?;
         }
+        ["install", "sdk"] | ["install", "sdk", _] => {
+            root()?;
+            // meoapp is Python and builds with gcc and make
+            if installed(VERSION).is_none() {
+                return Err(String::from("run `devtools install` first"));
+            }
+            install(&SDK, words.get(2).copied())?;
+        }
         ["install"] | ["install", _] => {
             root()?;
             install(&TOOLS, words.get(1).copied())?;
         }
         _ => {
-            say("usage: devtools [install [rust] [<folder with the packages>] | remove]");
+            say("usage: devtools [install [rust | sdk] [<folder with the packages>] | remove]");
             return Ok(2);
         }
     }
