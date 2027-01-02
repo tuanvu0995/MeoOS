@@ -447,4 +447,4 @@ and one still in use.
 named and stays byte-identical, nothing is written before Y or to a disk changed after the question, the installed
 disk starts from slot A, and a reinstallation that is cut off never starts with the old data. Its header
 says how the two builds are made. `tools/installed-boot-test.py` checks only that the firmware starts a disk the
-writer made, and again with a damaged slot A. See [installer-design.md](../system/installer-design.md).
+writer made, and again with a damaged slot A; every pull request and the PC round run it. See [installer-design.md](../system/installer-design.md).

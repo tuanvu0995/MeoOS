@@ -25,10 +25,12 @@ ARCH_CFLAGS += -mcmodel=kernel
 EARLY_OBJS := $(BUILD)/arch/x86_64/early.c.o $(BUILD)/arch/x86_64/efi.c.o $(BUILD)/arch/x86_64/efi_log.c.o \
               $(BUILD)/arch/x86_64/ramrange.c.o $(BUILD)/arch/x86_64/slotload.c.o \
               $(BUILD)/arch/x86_64/gopmode.c.o $(BUILD)/arch/x86_64/bootpath.c.o \
-              $(addprefix $(BUILD)/,lib/ab.c.o lib/abboot.c.o lib/sha256.c.o lib/string.c.o \
+              $(addprefix $(BUILD)/,lib/ab.c.o lib/abboot.c.o sdk/lib/sha256.c.o sdk/lib/string.c.o \
                 sdk/third_party/monocypher/monocypher.c.o sdk/third_party/monocypher/monocypher-ed25519.c.o)
 $(EARLY_OBJS): CFLAGS += -fpie -mcmodel=small
-BIN_CHECK = @if $(CROSS)objdump -r $(EARLY_OBJS) | awk '/^RELOCATION RECORDS/ { dbg = /\.debug/ } !dbg' | \
+BIN_CHECK = @$(CROSS)objdump -r $(EARLY_OBJS) > $@.reloc || { rm -f $@ $@.reloc; exit 1; }; \
+            if awk '/^RELOCATION RECORDS/ { dbg = /\.debug/ } !dbg' $@.reloc | \
                grep -E 'R_X86_64_(64|32|32S|GOT[A-Z0-9]*)[[:space:]]'; then \
-            echo "error: absolute address in early boot code (the files of EARLY_OBJS, arch/x86_64/arch.mk)"; rm -f $@; exit 1; fi
+            echo "error: absolute address in early boot code (the files of EARLY_OBJS, arch/x86_64/arch.mk)"; \
+            rm -f $@ $@.reloc; exit 1; fi; rm -f $@.reloc
 # lowexec (user.mk) is linked below USER_LOW_BASE, to be refused
