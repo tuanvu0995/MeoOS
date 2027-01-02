@@ -7,13 +7,18 @@
 tests/host/installwrite_test writes the disk, with the build's signed system.upd, into a sparse file; QEMU q35
 with OVMF starts from it as its only NVMe disk, so the loader on the system partition starts the image of slot A. Then a byte
 of slot A is changed and it is started again: the loader says so in BOOT.LOG and boots itself. Its data volume is left empty: the system is not expected to find a root
-there yet. OVMF_CODE and OVMF_VARS name the firmware files. Exit status 1 if a check fails."""
+there yet. OVMF_CODE and OVMF_VARS name the firmware files (a Linux distribution's are found without them). Exit
+status 1 if a check fails."""
 import os, select, shutil, struct, subprocess, sys, tempfile, time, uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 BUILD = sys.argv[1] if len(sys.argv) > 1 else "build-amd64"
 failures = []
+
+
+FIRMWARE = [("/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd"),
+            ("/usr/share/OVMF/OVMF_CODE.fd", "/usr/share/OVMF/OVMF_VARS.fd")]
 
 
 def check(ok, what):
@@ -66,7 +71,9 @@ def damage_slot_a(image):
 def main():
     code, store = os.environ.get("OVMF_CODE"), os.environ.get("OVMF_VARS")
     if not code or not store:
-        sys.exit("set OVMF_CODE and OVMF_VARS")
+        code, store = next((p for p in FIRMWARE if all(map(os.path.exists, p))), (None, None))
+    if not code:
+        sys.exit("no OVMF firmware found: set OVMF_CODE and OVMF_VARS")
     out = os.path.join(BUILD, "installed-test")
     os.makedirs(out, exist_ok=True)
     host = tempfile.mkdtemp()

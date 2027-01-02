@@ -38,7 +38,7 @@ cp tools/githooks/pre-push "$(git rev-parse --git-path hooks)/pre-push"
 
 | Workflow | When | What |
 |---|---|---|
-| `.github/workflows/ci.yml` | every pull request | `make check`; the host tests in Python; the amd64 test image; in QEMU the cases `01_boot`, `03_files` and `14_lifecycle`. A change to documentation alone is only checked for white space |
+| `.github/workflows/ci.yml` | every pull request | `make check`; the host tests in Python; the amd64 test image; in QEMU `tools/installed-boot-test.py` (an installed disk starts) and the cases `01_boot`, `03_files` and `14_lifecycle`. A change to documentation alone is only checked for white space |
 | `.github/workflows/full.yml` | a tag `v*`, or by hand (Actions, "full", "Run workflow") | `tools/test-round.py --pc` (amd64) and `tools/test-round.py --all` (ARM64) ([testing.md](testing.md#a-test-round)) |
 
 A new push to a pull request cancels the run of the previous one. When a run fails, its logs are kept for seven

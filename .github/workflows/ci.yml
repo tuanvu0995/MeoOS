@@ -82,9 +82,16 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -f build-apps/apps.manifest ] && image APPS_FROM=build-apps
           then
               mkdir -p build-test-amd64/sysimg && cp build-test-amd64/reused/*.elf build-test-amd64/sysimg/
+              image APPS_FROM=build-apps build-test-amd64/system.upd
           else
               image
+              image build-test-amd64/system.upd
           fi
+
+      # The loader runs before the kernel, from a disk: only a start of an installed disk shows that it works
+      - name: Boot an installed disk
+        if: steps.changes.outputs.code && github.event_name == 'pull_request'
+        run: tools/installed-boot-test.py build-test-amd64
 
       - name: Keep the programs for pull requests
         if: steps.changes.outputs.code && github.event_name == 'push'

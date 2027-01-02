@@ -143,6 +143,7 @@ def prepare_pc(build, jobs):
     make = ["make", "SOC=qemu-pc", "-j" + jobs, "SSH_KEY=%s.pub" % key]
     must(["make", "SOC=qemu-pc", "-j" + jobs, "BUILD=" + build, "TEST_IMAGE=1"])
     must(make + ["BUILD=" + pc, "pc-image"])
+    must(make + ["BUILD=" + pc, pc + "/system.upd"])
     must(make + ["BUILD=" + first, "KEXEC=1", "pc-image"])
     must(make + ["BUILD=" + second, "KEXEC=1"])
     arch, login = {"ARCH": "amd64"}, {"SSH_KEY": str(key)}
@@ -152,6 +153,7 @@ def prepare_pc(build, jobs):
         Step("sandbox", tool("sandbox-qemu-test.py", build), env=arch, group="senfs-host"),
         Step("restrict", tool("restrict-qemu-test.py", build), env=arch),
         Step("pc-boot", tool("pc-boot-test.py", pc), env=login, group="pc-ssh"),
+        Step("installed-boot", tool("installed-boot-test.py", pc)),
         Step("kexec", tool("kexec-test.py", first, second + "/c3os.bin"), env=login, group="pc-ssh"),
     ] + suite(build, "amd64")
 
