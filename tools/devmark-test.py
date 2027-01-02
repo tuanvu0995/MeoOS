@@ -62,6 +62,8 @@ try:
     run("proctest devput /usr/bin/sh")
     run("echo '#!/bin/sh' > /usr/bin/shscript")
     run("chmod 755 /usr/bin/shscript")
+    run("echo '#!/bin/devprobe' > /usr/bin/binscript")
+    run("chmod 755 /usr/bin/binscript")
     run("echo /usr/bin/devprobe > /tmp/run.sh")
     run("chmod 755 /usr/bin/script /usr/bin/sysscript")
     for name, owner in (("owned", "ann"), ("foreign", "bob")):
@@ -98,6 +100,8 @@ try:
     check("a script, from the shell", dev("/usr/bin/script"), on)
     check("a script naming /bin/sh gets /usr/bin/sh", dev("/usr/bin/shscript"), on)
     check("a script, spawned", dev("/usr/bin/devprobe spawn /usr/bin/script"), on)
+    check("spawned, one naming /bin/<name>", dev("/usr/bin/devprobe spawn /usr/bin/binscript"), on)
+    check("and by execve", dev("/usr/bin/devprobe exec /usr/bin/binscript"), on)
     check("a script naming a system program", dev("/usr/bin/devprobe spawn /usr/bin/sysscript"), "devprobe: spawn -13", "Hello")
     run("echo '#!/usr/bin/devprobe read' > /home/ann/Developer/script.sh")
     run("chown ann /home/ann/Developer/script.sh")

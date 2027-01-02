@@ -28,6 +28,9 @@ uint16_t devmark_candidate(void);
 bool devmark_file(int fd, uint16_t uid);
 /* The dynamic linker of a marked program: a developer program's place, or anywhere that is root's alone */
 bool devmark_linker(int fd, const char *abs, uint16_t uid);
+/* A "#!" line naming /bin/<name> means /usr/bin/<name> when that file exists: interp is rewritten in place. Both
+ * the loader and devmark_may_start() go through it, so that they judge the same program. */
+void devmark_bin_interpreter(char *interp);
 /* The rule of the mark for the program being loaded into p, whose file is fd (-1: a program of the system image,
  * which never has it): p->developer is the loader's input, "who starts it may pass the mark on" */
 bool devmark_decide(const struct proc *p, int fd);
