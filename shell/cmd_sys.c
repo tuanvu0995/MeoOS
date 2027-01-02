@@ -297,6 +297,7 @@ static int cmd_crash(struct tty *t, int argc, char **argv)
 }
 
 int cmd_wakeups(struct tty *t, int argc, char **argv);      /* shell/cmd_wakeups.c */
+int cmd_meoinfo(struct tty *t, int argc, char **argv);      /* shell/cmd_meoinfo.c */
 
 const struct cmd sys_cmds[] = {
     { "help",     "",              "list commands", cmd_help, 0 },
@@ -309,6 +310,7 @@ const struct cmd sys_cmds[] = {
     { "wakeups",  "[seconds]",     "what wakes the processors, per second", cmd_wakeups, 0 },
     { "dmesg",    "",              "kernel log", cmd_dmesg, 0 },
     { "uname",    "[-a|-s|-n|-r|-v|-m]", "system information", cmd_uname, 0 },
+    { "meoinfo",  "",              "the MeoOS cat and a summary of the system", cmd_meoinfo, 0 },
     { "hostname", "",              "host name", cmd_hostname, 0 },
     { "kill",     "[-9] <pid>",    "kill a task", cmd_kill, 0 },
     { "sleep",    "<seconds>",     "pause", cmd_sleep, 0 },

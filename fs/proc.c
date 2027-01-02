@@ -57,6 +57,15 @@ uint32_t mem_used_kb(void)
     return used_of(used, pt, pf);
 }
 
+uint32_t mem_total_kb(void)
+{
+    size_t total, used, big;
+    uint32_t blocks, pt, pf;
+    heap_stats(&total, &used, &big, &blocks);
+    page_stats(&pt, &pf);
+    return (uint32_t)(total / 1024) + pt;
+}
+
 /* Memory = the kernel heap plus the page pool that user processes and window surfaces live in. MemUsed is what
  * programs and the kernel hold; Cached is file data in the page cache. What of it is clean and unused is given back
  * when they need it and counts in MemFree; dirty pages (write-back) count in MemUsed until they are written out. */

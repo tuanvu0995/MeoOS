@@ -137,3 +137,13 @@ def test_many_commands_leave_memory_alone(vm):
         vm.out('ls / | wc -l; echo x | grep x')
     after = vm.meminfo()['MemUsed']
     check(after - before < 64, "running 80 pipelines grew the heap by %d kB" % (after - before))
+
+
+def test_meoinfo(vm):
+    out = vm.out('meoinfo')
+    for label in ('OS: MeoOS ', 'Kernel: c3 ', 'Uptime: ', 'Packages: ', 'Shell: sh', 'Resolution: ', 'CPU: ',
+                  'Memory: ', 'Disk: '):
+        check_in(label, out, "meoinfo")
+    check_in('root@', out, "user and host")
+    check('\x1b[' not in out, "no colour codes on the serial console: %r" % out)
+    check_eq(vm.sh('meoinfo -x')[0], 2, "it takes no arguments")
