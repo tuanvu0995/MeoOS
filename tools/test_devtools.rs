@@ -90,3 +90,15 @@ fn a_rust_archive_cannot_leave_usr() {
         assert_eq!(place_rust(refused), Place::Refuse, "{refused}");
     }
 }
+
+#[test]
+fn the_app_sdk_goes_into_one_folder_of_its_own() {
+    assert_eq!(place_sdk("meoos-sdk-0abc/meoapp"), Place::At("/usr/share/meoapp/meoapp".into()));
+    assert_eq!(place_sdk("meoos-sdk-0abc/include/gfx.h"), Place::At("/usr/share/meoapp/include/gfx.h".into()));
+    for skipped in ["meoos-sdk-0abc/", "meoos-sdk-0abc/include/", "pax_global_header"] {
+        assert_eq!(place_sdk(skipped), Place::Skip, "{skipped}");
+    }
+    for refused in ["/x/meoapp", "x/../../etc/passwd", "x/a\nf /etc/passwd"] {
+        assert_eq!(place_sdk(refused), Place::Refuse, "{refused}");
+    }
+}

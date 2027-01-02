@@ -14,8 +14,9 @@ write. Until then the tools are a download that a confined program cannot use: s
     su                           # only root can change the tools
     devtools install             # download (about 91 MB) and install (about 284 MB)
     devtools install rust        # after that: the Rust toolchain (about 180 MB to get, 900 MB on the disk)
+    devtools install sdk         # after the first: the App SDK, `meoapp` (about 1 MB to get, 4 MB on the disk)
     devtools                     # says which versions are installed
-    devtools remove              # take away everything both installs made
+    devtools remove              # take away everything the installs made
 
 `devtools install <folder>` and `devtools install rust <folder>` take the packages from a folder that has them, under their names in the Debian
 archive, for a computer without a network. Others may be able to write that folder, so each package is first copied
@@ -66,6 +67,22 @@ The gcc tools come first: rustc links with gcc and runs on Debian's glibc. A new
 `devtools remove`, which takes away both.
 
 Left out: `rustup`, rustfmt, clippy, the documentation and every other target (ARM64 kernels cannot be built).
+
+## The App SDK
+
+[devtools/sdk.list](../devtools/sdk.list) names one commit of the [App SDK](https://github.com/tuanvu0995/meoos-sdk)
+with the size and SHA-256 of its archive, which GitHub makes of that commit. It is checked like every other download,
+or taken from a folder under the name the list gives, and unpacked into `/usr/share/meoapp`, as root's.
+`/usr/bin/meoapp` is a script that runs it with the installed Python. It sets what a developer's computer would
+not: `MEOAPP_ARCH=amd64`, `CROSS=x86_64-linux-gnu-` (Debian's names of the compiler) and
+`MEOAPP_BUILD=~/Developer/.cache/meoapp`, since that folder of the SDK cannot be written and a marked program may
+not write in `~/.cache`. Building an app also needs `devtools install rust`, and the work is done under
+`~/Developer`, which appears when the user first runs one of the tools.
+
+Checked on amd64 in QEMU as a developer-enabled user with no variables set: `meoapp new`, `build` and `package`
+(first build about two and a half minutes, emulated). Without `--key` the package is signed with a test key made on
+that computer, which `pkg` refuses (`signature check failed`). Signed with the test key of a `TESTS=1` image
+(`meoapp package --key <file>`), it installed with `pkg install` and the app opened on the desktop.
 
 ## /bin/sh
 
@@ -122,6 +139,7 @@ What does not work:
 It checks the signature of the snapshot's index, follows the dependencies of the packages named at its start,
 and fails when an installed program needs a library that none of them holds.
 
+    python3 tools/devtools-sdk-list.py          # the commit the sdk/ submodule is at
     python3 tools/devtools-rust-list.py --version <release> --keyring <the Rust signing key> \
         -o devtools/rust-amd64.list
 
