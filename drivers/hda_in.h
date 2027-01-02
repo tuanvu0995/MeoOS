@@ -2,7 +2,7 @@
  * verbs that set that up. No kernel dependency, like hda_out.h, so tests/host/test_hda.c checks every verb.
  *
  * One input, chosen at start: the built-in microphone where the codec has one, else a microphone jack, else
- * line-in. No jack detection. No amplifier is set above 0 dB. See docs/audio-design.md, "Intel HDA". */
+ * line-in. No jack detection. No amplifier is set above 0 dB. See docs/system/audio-design.md, "Intel HDA". */
 #pragma once
 #include "hda_codec.h"
 

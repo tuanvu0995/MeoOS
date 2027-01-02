@@ -1,4 +1,4 @@
-/* The contexts of one open file (I915_GEM_CONTEXT_*; docs/intel-render-design.md, "Contexts"). Bookkeeping only:
+/* The contexts of one open file (I915_GEM_CONTEXT_*; docs/graphics/intel-render-design.md, "Contexts"). Bookkeeping only:
  * what a context is, for submission to use when it is written. No register is touched. */
 #pragma once
 #include "render_mem.h"

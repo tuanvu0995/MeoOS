@@ -1,6 +1,6 @@
 /* TEST PROGRAM (user/tests): built into the image only with `make TESTS=1`. Not an app; apps are Rust.
  *
- * ptytest: self-test of the pty system calls (kernel/pty_sys.c, docs/pty-design.md). Run by tools/pty-test.py.
+ * ptytest: self-test of the pty system calls (kernel/pty_sys.c, docs/system/pty-design.md). Run by tools/pty-test.py.
  *   ptytest                 window size, bad pointers, non-blocking write, blocking read, end of session, reuse,
  *                           the start folder of a shell
  *   ptytest block           open a pty, start a shell and sit in read() for ever (to be killed from outside)

@@ -1,4 +1,4 @@
-"""Programs built for ABI 10 give smaller icon buffers (docs/app-kernel-split.md, "Old programs"): the calls they
+"""Programs built for ABI 10 give smaller icon buffers (docs/system/app-kernel-split.md, "Old programs"): the calls they
 use must never write past them. user/tests/oldicons.c makes those calls and looks behind each buffer."""
 import os
 import subprocess

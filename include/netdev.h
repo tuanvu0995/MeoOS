@@ -1,6 +1,6 @@
 /* Network device layer: the one interface between link drivers (virtio-net, Wi-Fi, ...) and the TCP/IP
  * stack. A driver never touches lwIP: it fills in a struct netdev, registers it, calls netdev_rx() for
- * every received frame and gets frames to transmit through ops->send(). See docs/netif.md.
+ * every received frame and gets frames to transmit through ops->send(). See docs/drivers/netif.md.
  *
  * Frames are complete Ethernet II frames (14-byte header, no FCS, no padding needed), also for Wi-Fi:
  * a Wi-Fi driver converts to and from 802.11 itself. */

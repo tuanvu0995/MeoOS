@@ -1,5 +1,5 @@
 /* bt_gui.h - the Bluetooth control of the bar, inside the kernel (gui/bt_gui.c): the cell and the popup under it,
- * with the switch and the paired devices. See docs/bluetooth.md. The display server owns the popup's place and
+ * with the switch and the paired devices. See docs/drivers/bluetooth.md. The display server owns the popup's place and
  * input. The cell is there while an adapter is. */
 #pragma once
 #include <stdbool.h>

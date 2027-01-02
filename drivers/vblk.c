@@ -138,7 +138,7 @@ static int do_io(struct vblk *v, unsigned type, uint64_t sector, void *buf, uint
     return BLK_ENODEV;
 }
 
-/* ---- write protection (A/B system partitions, docs/updates.md) ----
+/* ---- write protection (A/B system partitions, docs/system/updates.md) ----
  * The rules are not here: ab_write_allowed() (include/ab.h) decides, for this and every other block
  * driver. The generic block device asks with sys = false; vblk_sys_write(), the updater's path, with
  * sys = true. */

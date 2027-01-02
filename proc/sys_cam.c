@@ -1,4 +1,4 @@
-/* The camera as seen by processes (include/camera.h, docs/camera-design.md): C3_cam_list, C3_cam_open and the
+/* The camera as seen by processes (include/camera.h, docs/apps/camera-design.md): C3_cam_list, C3_cam_open and the
  * requests on the descriptor. The work is the camera core's (kernel/camera.c); here are the copies from and to
  * user memory, the wait for a frame and the mapping of the frame buffers, read-only, into the owner.
  *

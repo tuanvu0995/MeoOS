@@ -1,7 +1,7 @@
-/* screenflip: page flips on or off, and the test of them on a real machine (docs/intel-gpu-design.md, "Page
+/* screenflip: page flips on or off, and the test of them on a real machine (docs/graphics/intel-gpu-design.md, "Page
  * flips"). Root only. Flips are off after a boot until this command, or a build with IGD_USE_FLIP=1, turns them on.
  *
- * On hardware: "Status" in docs/intel-gpu-design.md. */
+ * On hardware: "Status" in docs/graphics/intel-gpu-design.md. */
 #include <string.h>
 #include "kernel.h"
 #include "c3os.h"

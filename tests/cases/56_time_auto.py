@@ -1,4 +1,4 @@
-""""Set time automatically": the setting time.auto and the time server of /etc/ntp.conf (docs/time.md).
+""""Set time automatically": the setting time.auto and the time server of /etc/ntp.conf (docs/system/time.md).
 
 The server is tools/fake-sntp.py on this computer, which the guest reaches at 10.0.2.2: no test needs the
 internet. Uses shell commands only; the switch itself is on the Date & Time page of System Settings.

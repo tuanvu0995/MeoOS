@@ -1,4 +1,4 @@
-/* Which VT-d unit translates a PCI function's DMA, from the ACPI DMAR table (docs/intel-gpu-design.md, "DMA
+/* Which VT-d unit translates a PCI function's DMA, from the ACPI DMAR table (docs/graphics/intel-gpu-design.md, "DMA
  * remapping"). Pure parsing: no register is touched, so the same code is tested on the development computer
  * (tests/host/dmar_test.c). */
 #pragma once

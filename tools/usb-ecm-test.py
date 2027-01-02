@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of the USB CDC Ethernet driver (drivers/usb/usb_cdc_ecm.c, docs/usb.md) in QEMU, with a USB Ethernet
+"""Test of the USB CDC Ethernet driver (drivers/usb/usb_cdc_ecm.c, docs/drivers/usb.md) in QEMU, with a USB Ethernet
 adapter (usb-net) as the only network card, on the PC machine.
 
 usage: tools/usb-ecm-test.py [build directory]      (default: build-amd64; build it first)

@@ -1,6 +1,6 @@
 /* TEST PROGRAM (user/tests): built into the image only with `make TESTS=1`. Not an app.
  *
- * Does with /dev/gpu0 what Mesa's Venus driver does (docs/gpu-device.md), without Mesa, and tries what the
+ * Does with /dev/gpu0 what Mesa's Venus driver does (docs/graphics/gpu-device.md), without Mesa, and tries what the
  * kernel must refuse. Needs a virtio-gpu with Venus; without one it says so and ends with 0.
  *   gputest          the whole test; "gputest: passed" or "gputest: N FAILED"
  *   gputest leak     makes a context, buffers, a mapping and submissions, and ends without giving anything back
@@ -857,7 +857,7 @@ static void files(void)
     SC1(NR_close, again);
 }
 
-/* Last: the process has no way back to the device afterwards (docs/gpu-device.md, "Giving up the GPU") */
+/* Last: the process has no way back to the device afterwards (docs/graphics/gpu-device.md, "Giving up the GPU") */
 static void giving_up(void)
 {
     long fd = gpu_open();

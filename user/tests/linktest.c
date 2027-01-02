@@ -1,6 +1,6 @@
 /* TEST PROGRAM (user/tests): built into the image only with `make TEST=1` or `TESTS=1`.
  *
- * How the system calls take symbolic links (docs/links-design.md, section 4). The test case
+ * How the system calls take symbolic links (docs/system/links-design.md, section 4). The test case
  * tests/cases/36_links_follow.py plants them on the disk, with the folders this program expects; `sandbox` also
  * makes some with symlinkat().
  *

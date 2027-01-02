@@ -1,4 +1,4 @@
-/* The environment of a program that carries the developer mark (docs/developer-tools.md, "Environment"): the tools
+/* The environment of a program that carries the developer mark (docs/packages/developer-tools.md, "Environment"): the tools
  * of /usr/bin are found by name, and what they make for themselves stays inside ~/Developer, the one folder they
  * may write. */
 #include "proc.h"

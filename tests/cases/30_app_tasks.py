@@ -1,4 +1,4 @@
-"""Background tasks of installed apps (docs/packages.md, "Background tasks"; docs/services.md).
+"""Background tasks of installed apps (docs/packages/packages.md, "Background tasks"; docs/system/services.md).
 
 The sample rust/pkg-samples/task-pkg is built on this computer, packed in two versions and put into the folder
 /data/inbox of the machine's disk (the amd64 system has no program that downloads yet). Its task is a program that says that it runs and then sleeps. The first version has

@@ -1,4 +1,4 @@
-//! HTTP/1.1 as the sharing server speaks it (docs/sharing.md): the request head, chunked bodies, percent
+//! HTTP/1.1 as the sharing server speaks it (docs/network/sharing.md): the request head, chunked bodies, percent
 //! encoding, dates and ranges. No I/O and nothing of the system: tested on the host by `tools/test_share.rs`.
 
 use alloc::format;

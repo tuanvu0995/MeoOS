@@ -30,12 +30,12 @@ static int cmd_help(struct tty *t, int argc, char **argv)
     const struct cmd *c;
     for (int i = 0; (c = shell_app_at(i)); i++)
         tprintf(t, "  %-9s %-30s %s%s\n", c->name, c->usage, c->help, c->flags & CMD_SERVICE ? " (service)" : "");
-    tputs(t, "Archives (programs):\n  tar, gzip, gunzip, zcat, zip, unzip (docs/archive-commands.md)\n");
+    tputs(t, "Archives (programs):\n  tar, gzip, gunzip, zcat, zip, unzip (docs/system/archive-commands.md)\n");
     tputs(t, "Shell builtins:\n"
              "  xargs [-n N] [cmd]   run cmd with the words of the input as arguments\n"
              "  time cmd             run cmd and print how long it took\n"
              "  env, set, export, unset, read VAR, shift, exit [n], break, continue, history, sh file [args], . file\n"
-             "Shell language (details: docs/shell-commands.md):\n"
+             "Shell language (details: docs/system/shell-commands.md):\n"
              "  a | b | c        pipe            a && b, a || b   run b if a succeeded / failed\n"
              "  a ; b            in turn         a &              run in the background (prints the PID)\n"
              "  a > f, a >> f    write / append  a < f   read from f      a 2> f, 2>> f, 2>&1, >&2   error messages\n"

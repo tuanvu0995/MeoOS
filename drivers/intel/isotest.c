@@ -1,6 +1,6 @@
 /* tests.h: what one program leaves behind. What is written here harms nothing on a chip that does not isolate it.
  *
- * On hardware: "State" in docs/intel-render-design.md. */
+ * On hardware: "State" in docs/graphics/intel-render-design.md. */
 #include <string.h>
 #include "tests.h"
 #include "testbatch.h"
@@ -15,7 +15,7 @@
 #define PATTERN         0x5ec50000u
 
 /* Every register a batch may write (Intel's manual, TGL vol. 8, "User Mode Non-Privileged Registers";
- * docs/intel-render-design.md), but those whose write is an action (CCS_AUX_INV, TRTT_CR and TRTT_INVAL, the OA
+ * docs/graphics/intel-render-design.md), but those whose write is an action (CCS_AUX_INV, TRTT_CR and TRTT_INVAL, the OA
  * controls). A data register is written a pattern. A masked register is written one bit whose other value is harmless
  * while nothing is drawn. The rest are only read: whether a write of them would carry over is not tried. */
 struct iso_reg {

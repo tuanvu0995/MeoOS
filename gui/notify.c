@@ -1,4 +1,4 @@
-/* Desktop notifications (include/notify.h, docs/notifications.md).
+/* Desktop notifications (include/notify.h, docs/ui/notifications.md).
  *
  * Two halves:
  *  - the store: a fixed ring of the last NOTIFY_HISTORY notifications, the queue of live entries
@@ -277,7 +277,7 @@ void notify_session_end(void)
 
 #define PANEL_ROWS   6          /* notifications visible in the history panel; the wheel scrolls the rest */
 
-/* Every size and color below is a design token of include/uitheme.h (UI_DS_*; docs/design-system.md,
+/* Every size and color below is a design token of include/uitheme.h (UI_DS_*; docs/ui/design-system.md,
  * section 8 "Notification", "Push button", "Top bar", "Scroll bar"); this file holds no size or color of its
  * own. */
 
@@ -717,7 +717,7 @@ static int card_at(int x, int y)
 }
 
 /* Start the app of a notification, or bring the running one forward (win_launch(), "One instance" in
- * docs/apps.md). A system program is a command of its name. An installed app is named by the path of its
+ * docs/apps/apps.md). A system program is a command of its name. An installed app is named by the path of its
  * program, so that its id can never select a shell command or a program of the system. */
 static void open_app(const struct live_entry *e)
 {

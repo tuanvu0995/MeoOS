@@ -2,7 +2,7 @@
 
 Read this first if you are new to the kernel. It shows the parts, then follows one call from an app into the
 kernel and back. It describes ARM64. What differs on amd64 is in
-[arch-porting.md](../arch-porting.md#user-processes).
+[arch-porting.md](../development/arch-porting.md#user-processes).
 
 **Covers:** `user/lib` and `user/arch` (the calling side), `arch/arm64/start.S` and `trap.c` (entry and return),
 `proc/syscall.c` (dispatch), `proc/umem.c` (user memory). Change this page together with those files.
@@ -54,7 +54,7 @@ The arrows are the main calls, not every dependency. Three facts explain most of
 - **The kernel is mapped in every address space**, so entering it does not switch page tables.
 
 Where each part is described: [architecture.md](../architecture.md) (layers and boot),
-[kernel.md](../kernel.md) (tasks, scheduler, memory), [syscall-design.md](../syscall-design.md) (the
+[kernel.md](overview.md) (tasks, scheduler, memory), [syscall-design.md](syscall-design.md) (the
 interface: numbers, processes, permissions, signals).
 
 ## One system call: opening a file
@@ -157,10 +157,10 @@ sequenceDiagram
 | `svc` from kernel code | `trap_entry` | yield to the scheduler, nothing else |
 
 Some things need no system call at all: the time and a few system facts come from a read-only page and the CPU
-counter. [syscall-design.md, "Built for low cost"](../syscall-design.md#built-for-low-cost).
+counter. [syscall-design.md, "Built for low cost"](syscall-design.md#built-for-low-cost).
 
 ## Rules for a new system call
 
 Where the number comes from and how to add the wrapper:
-[coding-style.md section 5](../coding-style.md#5-how-to-add-things). The calling convention and the number
-registry: [syscall-design.md](../syscall-design.md#calling-convention).
+[coding-style.md section 5](../development/coding-style.md#5-how-to-add-things). The calling convention and the number
+registry: [syscall-design.md](syscall-design.md#calling-convention).

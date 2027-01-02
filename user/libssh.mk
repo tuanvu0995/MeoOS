@@ -1,5 +1,5 @@
 # User space: the SSH library as a static archive for programs that run as processes (the SSH client, the SDK
-# agent, a packaged sshd). See docs/ssh-client-design.md. Included by the top-level Makefile after user/user.mk,
+# agent, a packaged sshd). See docs/network/ssh-client-design.md. Included by the top-level Makefile after user/user.mk,
 # whose USER_CFLAGS and object rule it uses.
 #
 #   lib/ssh/*.c, sdk/lib/sha256.c, Monocypher, user/ssh/ssh_port.c   -> $(BUILD)/user/libssh.a

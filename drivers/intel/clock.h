@@ -1,4 +1,4 @@
-/* The GT clock: how the clock registers read, and what a set of samples says (docs/intel-render-design.md, "The GT
+/* The GT clock: how the clock registers read, and what a set of samples says (docs/graphics/intel-render-design.md, "The GT
  * clock"). Pure functions; execlists.c reads the registers (engine_regs.h).
  *
  * The chip counts clocks in units of 50/3 MHz in requests and status, and in units of 50 MHz in its capability

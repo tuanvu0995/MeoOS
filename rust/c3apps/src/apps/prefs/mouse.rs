@@ -1,5 +1,5 @@
 //! Mouse: pointer speed and acceleration, the wheel, the buttons. The look is provisional, there is no design for
-//! this page yet: it only shows settings, and what they do is in the display server (docs/pointer.md).
+//! this page yet: it only shows settings, and what they do is in the display server (docs/ui/pointer.md).
 use super::mouse_rules::{Range, DOUBLE_MS, SCROLL, SPEED};
 use alloc::format;
 use alloc::string::String;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One test round: build the test image once, run every test on it (docs/testing.md, "A test round").
+"""One test round: build the test image once, run every test on it (docs/development/testing.md, "A test round").
 
     tools/test-round.py [build dir]            ARM64 (default build dir: build-test)
     tools/test-round.py --pc [build dir]       the emulated PC (default: build-test-amd64), only when a PC
@@ -228,7 +228,7 @@ def main():
 
     started = time.time()
     environment = dict(os.environ)
-    # test runs use four cores (docs/testing.md)
+    # test runs use four cores (docs/development/testing.md)
     environment.setdefault("QEMU_SMP", "4")
     environment.setdefault("C3_SMP", "4")
 

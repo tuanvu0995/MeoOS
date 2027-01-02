@@ -1,6 +1,6 @@
 /* Asking the apps before the session ends (gui/ending.c): the private interface between it and the display
  * server (gui/compositor.c). Every function is called with the display server's lock held, except where
- * noted. docs/lifecycle.md. */
+ * noted. docs/ui/lifecycle.md. */
 #pragma once
 #include "gfx.h"
 #include "win.h"

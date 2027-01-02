@@ -1,5 +1,5 @@
 //! Developer sample, not an app for users (it is not in the launcher): every toolkit widget in one
-//! window, to check the drawing against docs/design-system.md in both themes. It is not in the normal
+//! window, to check the drawing against docs/ui/design-system.md in both themes. It is not in the normal
 //! system image: build one with `make UI_GALLERY=1`. Start it from the shell with `uigallery`; `uigallery 2` shows the strips of a document window (sidebar, tabs, table, status
 //! bar), `uigallery 3` a list, a panel and a meter.
 use meokit::ui::{self, theme, Icon, ListItem, Ui, FILL};

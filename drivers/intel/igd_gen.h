@@ -1,7 +1,7 @@
 /* What differs between the GPU generations the display core (igd.c) drives: one table per generation, in its own
  * file (igd_gen12.c, igd_gen8.c). A driver build links exactly one of them, so a machine loads the code of its own
  * generation and no other: the intel_gpu module is built with igd_gen12.c, the intel_gen8 module with igd_gen8.c,
- * and each lists only its own device ids (docs/intel-gpu-design.md, "Generations").
+ * and each lists only its own device ids (docs/graphics/intel-gpu-design.md, "Generations").
  *
  * Also the register accessors, for igd.c and the generation files alike. */
 #pragma once
@@ -19,7 +19,7 @@ void     igd_mock_wr64(uint32_t reg, uint64_t v);
 #define RD64(g, reg)      igd_mock_rd64(reg)
 #define WR64(g, reg, v)   igd_mock_wr64(reg, v)
 #else
-/* Device registers go through the architecture's accessors (docs/porting.md), which are 8 to 32 bits wide.
+/* Device registers go through the architecture's accessors (docs/development/porting.md), which are 8 to 32 bits wide.
  * A GTT entry is therefore two 32-bit accesses, low half first: that is safe because an entry is only
  * written while nothing uses it (it lies above everything the display engine has been pointed at). */
 #include "arch.h"

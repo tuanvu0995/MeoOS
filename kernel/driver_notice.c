@@ -1,5 +1,5 @@
 /* "No driver found": one notice after a sign-in for the devices that have none and were not mentioned before. It
- * promises no driver: only Software knows whether there is one (docs/missing-drivers.md). */
+ * promises no driver: only Software knows whether there is one (docs/drivers/missing-drivers.md). */
 #include "kernel.h"
 #include "c3os.h"
 #include "driver.h"

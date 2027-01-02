@@ -6,7 +6,7 @@
  * This header has the chip's registers and the parts that only shape bytes, with no PCI in them, tested on the
  * build machine (tests/host/bwfm_test.c): bwfm_chip.c (the chip's backplane: its cores, their resets, the RAM
  * size, the NVRAM text) and bwfm_msg.c (the rings, the messages on them, firmware variables, scan results,
- * events). See docs/wifi.md. */
+ * events). See docs/drivers/wifi.md. */
 #pragma once
 #include <stdint.h>
 #include <stddef.h>

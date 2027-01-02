@@ -1,5 +1,5 @@
 /* The Intel GPU driver as the system starts it (include/driver.h): one driver of up to three parts, which the build
- * chooses. With MODULES=1 all of it is the module intel_gpu (docs/gpu-driver-module.md). What may touch which chip is
+ * chooses. With MODULES=1 all of it is the module intel_gpu (docs/drivers/gpu-driver-module.md). What may touch which chip is
  * decided in the parts, not here and not by the list of devices. */
 #include "kernel.h"
 #include "driver.h"

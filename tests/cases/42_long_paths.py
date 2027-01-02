@@ -1,4 +1,4 @@
-"""Long paths and names (docs/filesystem.md, "Paths and names"): 1023 bytes of path, 255 of name, and an error
+"""Long paths and names (docs/system/filesystem.md, "Paths and names"): 1023 bytes of path, 255 of name, and an error
 beyond that, never a shortened name."""
 from c3test import *
 

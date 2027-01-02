@@ -97,7 +97,7 @@ sequenceDiagram
 ## Rules for an interrupt handler
 
 - It runs with the kernel lock held: keep it short. Copy or acknowledge, then `sem_post`.
-- It must not sleep and must not take an `rmutex` ([smp.md](../smp.md#rules-for-kernel-code)).
+- It must not sleep and must not take an `rmutex` ([smp.md](smp.md#rules-for-kernel-code)).
 - A line can be shared: call `virtio_irq_ack` first and return if it reports nothing.
 - `sem_post` does not switch tasks inside the handler. The switch happens at the end of the trap.
 
@@ -123,9 +123,9 @@ A driver is found by probing and is called by name from the code that needs it. 
 | Driver to PCI device | `include/pci.h` |
 | Kernel to driver | `struct blockdev`, `struct netdev`, `struct display`, `struct snddev`, the `vinput_*` calls |
 
-Who implements and uses each, the drivers and the QEMU options: [drivers.md](../drivers.md). Network
-links: [netif.md](../netif.md). Displays: [display-interface.md](../display-interface.md). How to add a driver:
-[coding-style.md](../coding-style.md#5-how-to-add-things).
+Who implements and uses each, the drivers and the QEMU options: [drivers.md](../drivers/overview.md). Network
+links: [netif.md](../drivers/netif.md). Displays: [display-interface.md](../graphics/display-interface.md). How to add a driver:
+[coding-style.md](../development/coding-style.md#5-how-to-add-things).
 
 **amd64** uses one 8259 pair and the PIT instead of the GIC and the ARM timer, and virtio over PCI only
 (`soc/qemu-pc/platform.c`). The drivers and the `sem_post` pattern are the same.

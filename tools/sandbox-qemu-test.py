@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QEMU test of the permission sandbox with real processes (docs/sandbox-design.md).
+"""QEMU test of the permission sandbox with real processes (docs/security/sandbox-design.md).
 
 usage: tools/sandbox-qemu-test.py [build directory]     (default: build-arm64, or build-amd64)
 
@@ -433,7 +433,7 @@ try:
     expect("a loose program gets no grants of the app it was copied from", "/root/tool read /root/Documents/doc.txt", 1)
     check("a loose program without decisions leaves no record", "file-" not in run("sandbox list"))
 
-    # second names of a file (docs/sandbox-design.md): neither an installed app nor a program run by its path can
+    # second names of a file (docs/security/sandbox-design.md): neither an installed app nor a program run by its path can
     # keep one of a document after the permission is gone
     def result(name, cmd, want):
         text = run(cmd)
@@ -507,7 +507,7 @@ try:
     check("grants for permissions the new program does not declare are dropped", re.search(r"^demo .*\(asks for nothing\)", text, re.M) is not None, text)
     run("sandbox forget demo")
 
-    # notifications: an installed app with the id "system" is not the system (docs/notifications.md, "Identity")
+    # notifications: an installed app with the id "system" is not the system (docs/ui/notifications.md, "Identity")
     def listed(who, title):
         return re.search(rf"^{who} +info +{title}\s*$", run("notify list"), re.M) is not None
 

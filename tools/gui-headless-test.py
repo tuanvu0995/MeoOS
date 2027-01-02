@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression test of the window API when there is no display server (docs/gui.md, "Without a display").
+"""Regression test of the window API when there is no display server (docs/graphics/gui.md, "Without a display").
 
 usage: tools/gui-headless-test.py [build directory] [--display] [--waitrace] [--only <call>] [--log file]
        (default build directory: build-arm64; needs `make BUILD=<dir>` first)
@@ -14,7 +14,7 @@ answers, that the machine did not restart and that no task faulted.
            way next to a running display server, and a GUI app must start.
 --waitrace with --display, on an image built with SOC_CFLAGS=-DWIN_WAIT_TEST: also run `gtest waitrace`, which
            destroys windows while tasks are about to sleep or asleep in win_wait, kills a sleeping one and
-           adds one too many; no task may be left asleep and no window slot lost (docs/gui.md, "Waiting for
+           adds one too many; no task may be left asleep and no window slot lost (docs/graphics/gui.md, "Waiting for
            events").
 --only     run one check of `gtest api` (a function name such as win_wait) instead of all of them.
 --log      write everything the serial console printed to this file.

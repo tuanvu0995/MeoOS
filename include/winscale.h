@@ -1,4 +1,4 @@
-/* winscale.h - what the display server needs to show windows at an interface size (docs/ui-scale.md,
+/* winscale.h - what the display server needs to show windows at an interface size (docs/graphics/ui-scale.md,
  * "Windows"): which size is in effect and the real rectangles of logical ones. Pure arithmetic (gui/winscale.c),
  * tested by tests/host/test_winscale.c. */
 #pragma once

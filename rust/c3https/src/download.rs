@@ -1,4 +1,4 @@
-//! Downloading to a file, in pieces, with progress and resume (docs/https.md).
+//! Downloading to a file, in pieces, with progress and resume (docs/network/https.md).
 
 use super::{Client, Error, Request, Response, Result, Url};
 use alloc::format;

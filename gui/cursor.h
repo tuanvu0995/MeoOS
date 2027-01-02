@@ -1,4 +1,4 @@
-/* cursor.h - the pointer the display server shows: picture, motion, drawing (docs/pointer.md, "Shapes and
+/* cursor.h - the pointer the display server shows: picture, motion, drawing (docs/ui/pointer.md, "Shapes and
  * motion"). Which shape it is stays with the display server (gui/compositor.c), which is the only caller and
  * holds its lock. Nothing is allocated and there is no timer: the server asks cursor_due() as it goes round. */
 #pragma once

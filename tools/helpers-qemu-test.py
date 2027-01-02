@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QEMU test of the helpers of installed apps (docs/helpers.md).
+"""QEMU test of the helpers of installed apps (docs/packages/helpers.md).
 
 usage: tools/helpers-qemu-test.py [build directory]     (default: build-arm64)
 

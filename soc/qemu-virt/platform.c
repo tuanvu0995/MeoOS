@@ -224,7 +224,7 @@ void platform_poweroff(void)
 void platform_restart(void) { platform_reboot(); }
 void platform_log_flush(void) { usb_log_flush(); }
 
-/* ---- several cores (include/hal.h, docs/smp.md) ---- */
+/* ---- several cores (include/hal.h, docs/kernel/smp.md) ---- */
 int platform_cpu_count(void)
 {
     if (ncpu > MAX_CPUS)

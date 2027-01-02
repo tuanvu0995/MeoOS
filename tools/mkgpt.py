@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Wrap a MeoOS A/B disk image (tools/c3update.py disk) into a GPT disk image, as a boot stick has it:
 an EFI system partition (left empty here: the UEFI loader and its image target fill it) and the MeoOS
-partition that holds the A/B layout or a file system. Used for boot sticks (docs/stick-layout.md) and to test
-USB boot (docs/usb.md).
+partition that holds the A/B layout or a file system. Used for boot sticks (docs/system/stick-layout.md) and to test
+USB boot (docs/drivers/usb.md).
 
     mkgpt.py -o stick.img [--esp-mb 64] ab-disk.img         table and partition sized by the A/B disk image
     mkgpt.py -o stick.img [--esp-mb 64] --data-mb 256       an empty partition, formatted at the first start
@@ -20,7 +20,7 @@ ESP_TYPE = uuid.UUID("c12a7328-f81f-11d2-ba4b-00a0c93ec93b")
 C3OS_TYPE = uuid.UUID("18443b15-07ab-4dae-8991-ee8e8c72ff56")     # USB_C3OS_PART_TYPE in drivers/usb/usb.h
 
 
-# Reserved for the system's own use (docs/stick-layout.md): nothing formats, mounts or lists it
+# Reserved for the system's own use (docs/system/stick-layout.md): nothing formats, mounts or lists it
 SYSTEM_TYPE = uuid.UUID("c7bf1400-0db5-412f-af09-97a091c39994")
 ALIGN = 2048                                        # partitions start on 1 MB boundaries
 FORMAT_BLANK = 1 << 48                              # USB_C3OS_ATTR_FORMAT_BLANK in drivers/usb/usb.h

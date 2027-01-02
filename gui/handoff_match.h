@@ -1,4 +1,4 @@
-/* What an app declares it takes, and whether a type is one (docs/handoff.md). Pure code: tests/host/test_handoff.c
+/* What an app declares it takes, and whether a type is one (docs/apps/handoff.md). Pure code: tests/host/test_handoff.c
  * tests it on the host. */
 #pragma once
 #include <stdbool.h>

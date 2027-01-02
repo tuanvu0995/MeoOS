@@ -1,4 +1,4 @@
-/* The state behind the privacy indicator (include/privacy.h, docs/privacy-indicator.md): a small fixed table
+/* The state behind the privacy indicator (include/privacy.h, docs/ui/privacy-indicator.md): a small fixed table
  * of who uses what, under the kernel lock. Nothing here sleeps or calls out. Host test: tests/host/privacy_test.c. */
 #include "kernel.h"
 #include "privacy.h"

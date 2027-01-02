@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The owner's installation from end to end, in QEMU (docs/installer-design.md, "Keeping the files").
+"""The owner's installation from end to end, in QEMU (docs/system/installer-design.md, "Keeping the files").
 
     SSH_KEY=<private key> tools/installed-ssh-test.py <dir>
 

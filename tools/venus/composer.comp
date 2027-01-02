@@ -1,7 +1,7 @@
 #version 450
 // The compositing shader of composer.c: the layers of /dev/compose over black, for the pixels of one rectangle.
 // Integer arithmetic only: the same results as the CPU reference in composer.c, and at scale 1 and full opacity
-// the same pixels as the source (docs/gpu-compositor.md, "Colour arithmetic").
+// the same pixels as the source (docs/graphics/gpu-compositor.md, "Colour arithmetic").
 layout(local_size_x = 8, local_size_y = 8) in;
 
 struct Layer {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QEMU test of two rules of the dock (docs/dock.md): the Info window belongs to Files, and a resizable window
+"""QEMU test of two rules of the dock (docs/ui/dock.md): the Info window belongs to Files, and a resizable window
 opens above the dock.
 
 usage: tools/dock-windows-test.py [build directory]     (default: build-arm64, already built)"""

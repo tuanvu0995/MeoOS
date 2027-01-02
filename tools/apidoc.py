@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Writes the reference tables of docs/sdk-api.md from the doc comments of the SDK (docs/docs-site.md).
+"""Writes the reference tables of docs/sdk/sdk-api.md from the doc comments of the SDK (docs/development/docs-site.md).
 
     tools/apidoc.py install    install the pinned nightly toolchain (used for this only)
-    tools/apidoc.py write      rewrite the generated blocks of docs/sdk-api.md
+    tools/apidoc.py write      rewrite the generated blocks of docs/sdk/sdk-api.md
     tools/apidoc.py check      fail when the page differs from a fresh generation
 
 Only the text between `<!-- api: NAME -->` and `<!-- /api -->` is generated; the rest of the page is written by
@@ -24,12 +24,12 @@ import sys
 import hostsdk  # noqa: F401  (SDKROOT on macOS)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGE = os.path.join(ROOT, "docs", "sdk-api.md")
+PAGE = os.path.join(ROOT, "docs", "sdk", "sdk-api.md")
 MANIFEST = os.path.join(ROOT, "sdk", "meosdk", "Cargo.toml")
 BUILD = os.path.join(ROOT, "build-docs", "rustdoc")
 
 # The nightly that writes rustdoc's JSON, which stable Rust cannot yet. Nothing else is built with it. Change
-# the date together with FORMAT and docs/third-party-notes.md.
+# the date together with FORMAT and docs/project/third-party-notes.md.
 NIGHTLY = "nightly-2026-12-20"
 FORMAT = 61
 TARGET = "aarch64-unknown-none-softfloat"
@@ -140,6 +140,15 @@ def tag_of(item):
     return (match.group(1), match.group(2)) if match else (None, None)
 
 
+def page_link(match):
+    """A link from the API page to docs/<name>.md, in whichever folder under docs/ the page is."""
+    name = match.group(1)
+    for folder, _, files in os.walk(os.path.join(ROOT, "docs")):
+        if name in files:
+            return "[%s](%s)" % (name, os.path.relpath(os.path.join(folder, name), os.path.dirname(PAGE)))
+    raise ApiError("a doc comment of the SDK names docs/%s, which does not exist" % name)
+
+
 def prose(docs):
     """A doc comment as the text of one table cell, and its code examples."""
     text = TAG_RE.sub("", docs or "")
@@ -147,7 +156,7 @@ def prose(docs):
     text = re.sub(r"```[\w,]*\n.*?```", "", text, flags=re.S)
     # intra-doc links: [`x`], [`x`](path::x)
     text = re.sub(r"\[(`[^`]*`)\](?:\([^)\s]*\))?", r"\1", text)
-    text = re.sub(r"(?<![\w/\[])(?<!\]\()docs/([\w-]+\.md)", r"[\1](\1)", text)
+    text = re.sub(r"(?<![\w/\[])(?<!\]\()docs/([\w-]+\.md)", page_link, text)
     paragraphs = [squeeze_prose(p) for p in re.split(r"\n\s*\n", text)]
     return "<br>".join(p for p in paragraphs if p), examples
 
@@ -345,7 +354,7 @@ def generate(page):
     problems += ["no `<!-- api: %s -->` block for %s" % (name, reference.blocks[name][0][1])
                  for name in sorted(set(reference.blocks) - used)]
     if problems:
-        raise ApiError("docs/sdk-api.md: " + "; ".join(problems))
+        raise ApiError("docs/sdk/sdk-api.md: " + "; ".join(problems))
     return page
 
 
@@ -361,7 +370,7 @@ def main():
             old = f.read()
         new = generate(old)
         if command == "check" and new != old:
-            raise ApiError("docs/sdk-api.md is out of date: run `make docs-api`")
+            raise ApiError("docs/sdk/sdk-api.md is out of date: run `make docs-api`")
         if command == "write" and new != old:
             with open(PAGE, "w", encoding="utf-8") as f:
                 f.write(new)

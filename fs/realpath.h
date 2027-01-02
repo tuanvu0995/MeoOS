@@ -2,7 +2,7 @@
  * caller about every entry. It has no state, no lock and no memory of its own, so the host test
  * tests/host/test_realpath.c runs it on a table of files. Private to fs/.
  *
- * The rules are docs/links-design.md section 3. */
+ * The rules are docs/system/links-design.md section 3. */
 #pragma once
 #include "vfs.h"
 

@@ -1,4 +1,4 @@
-/* Battery, charger and lid of a laptop (docs/pc-boot.md, "Battery, charger and lid"). The DSDT is searched at
+/* Battery, charger and lid of a laptop (docs/platforms/pc-boot.md, "Battery, charger and lid"). The DSDT is searched at
  * start (acpi_ec_scan()); a task then polls: every POLL_MS it takes the EC's pending events and reads the lid,
  * every BATTERY_MS (at once after an event) the battery and the charger. No interrupt (SCI) is used, nothing is
  * switched: on a closed lid the log gets a line and the desktop a notification, the machine goes on running.

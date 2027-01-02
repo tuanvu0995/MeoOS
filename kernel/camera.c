@@ -1,4 +1,4 @@
-/* The camera core (include/camera.h, docs/camera-design.md): the cameras present, who holds each one, the
+/* The camera core (include/camera.h, docs/apps/camera-design.md): the cameras present, who holds each one, the
  * frame buffers of a running stream, and everything that ends a stream. It knows sources, not devices.
  *
  * Locks, in this order:

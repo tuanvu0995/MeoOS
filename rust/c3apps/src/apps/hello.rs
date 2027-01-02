@@ -1,4 +1,4 @@
-//! The smallest GUI app: a greeting. This is the "hello window" of docs/ui-guide.md.
+//! The smallest GUI app: a greeting. This is the "hello window" of docs/ui/ui-guide.md.
 use meokit::editor::Editor;
 use meokit::{sys, ui};
 use alloc::string::String;
@@ -6,7 +6,7 @@ use alloc::vec::Vec;
 
 pub fn main(args: Vec<String>) {
     if args.get(1).map(|a| a == "panic").unwrap_or(false) {
-        panic!("requested panic (crash test)");    // only this app ends; see docs/ui-guide.md
+        panic!("requested panic (crash test)");    // only this app ends; see docs/ui/ui-guide.md
     }
     if args.get(1).map(|a| a == "secrets").unwrap_or(false) {
         return secrets_test();
@@ -32,7 +32,7 @@ pub fn main(args: Vec<String>) {
 }
 
 /// `hellogui secrets`: a test window for the clipboard's secret items, the password field and the secret
-/// editor (docs/text-input.md, "Secrets" and "Which fields are safe for secrets"). Not an example to copy.
+/// editor (docs/ui/text-input.md, "Secrets" and "Which fields are safe for secrets"). Not an example to copy.
 fn secrets_test() {
     let mut status = String::from("ready");
     let mut clear_at: Option<u32> = None;

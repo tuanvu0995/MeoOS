@@ -1,4 +1,4 @@
-//! Sharing: the one place that shows every shared folder (docs/sharing.md). The switch, the address, each
+//! Sharing: the one place that shows every shared folder (docs/network/sharing.md). The switch, the address, each
 //! folder's access and password, and who used them lately. Design: share-settings-light.png,
 //! share-settings-dark.png.
 

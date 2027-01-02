@@ -27,7 +27,7 @@ flowchart TB
 ```
 
 On an A/B disk a wrapper in `kernel/update.c` sits between the last two boxes and gives the file system only the
-data partition ([updates.md](../updates.md)).
+data partition ([updates.md](../system/updates.md)).
 
 ## VFS
 
@@ -58,11 +58,11 @@ open entries of one file share. A removed or replaced entry is marked `gone`.
   `path` is in use. Never wait for the user while holding it, and never touch user memory (see the lock order
   below).
 
-The rules for paths, permissions and `/proc` as a user sees them: [filesystem.md](../filesystem.md).
+The rules for paths, permissions and `/proc` as a user sees them: [filesystem.md](../system/filesystem.md).
 
 **Named pipes.** The driver keeps no handle for an open FIFO, so `vfs.c` keeps one record for each open one
 (`fifos`, under `fs_lock`): the number, the count of opens, the mount point, its path and what `fstat` says, renewed by
-every call that changes the file or takes a name from it. The rules: [filesystem.md](../filesystem.md#named-pipes).
+every call that changes the file or takes a name from it. The rules: [filesystem.md](../system/filesystem.md#named-pipes).
 
 ## The driver interface (`fs/fsdrv.h`)
 
@@ -98,7 +98,7 @@ absolute and normalised.
 **Mount.** `vfs_init` gets the disk with `platform_rootdev`. Later the init task calls `vfs_mount_root`, which
 runs `mount_task` and then starts the `fsflush` task. `fsd_mount` returns `FSD_NONE` for a disk that is not
 SenFS; the VFS formats it only if `is_blank` says so and the device does not carry `BLK_KEEP_BLANK`, and otherwise does not write to it
-([filesystem.md](../filesystem.md#which-disk-is-formatted-and-what-happens-to-the-others)).
+([filesystem.md](../system/filesystem.md#which-disk-is-formatted-and-what-happens-to-the-others)).
 
 **The page cache** of mapped files (`fs/pagecache.c`,
 [memory-and-exec.md](memory-and-exec.md#mapped-files-and-the-page-cache)) reads through a handle of its own
@@ -164,10 +164,10 @@ of free space asks for it (`senfs_tx_reserve`). All of them run `commit` in `sen
 
 `fsflush` calls `fsd_periodic` once for each volume, the root first, and gives up the file system lock between
 two calls. `vfs_shutdown` has the driver unmount the root first. Why, and what a slow drive can still hold up:
-[disks-design.md](../disks-design.md#43-mounting-more-than-one-volume).
+[disks-design.md](../system/disks-design.md#43-mounting-more-than-one-volume).
 
 A further volume may also be a FAT32 one: `volume.fat` is set instead of `volume.fs`, every change ends in `VE_ROFS`,
-and reads go to `lib/fatread.c` ([filesystem.md](../filesystem.md#fat32-volumes)). Its files have no number for the
+and reads go to `lib/fatread.c` ([filesystem.md](../system/filesystem.md#fat32-volumes)). Its files have no number for the
 page cache (`fsd_file_id` answers 0).
 
 ```mermaid
@@ -193,7 +193,7 @@ sequenceDiagram
   both cases. The reason is in the log. `fsync` of a folder does not reach the driver and returns 0.
 - A commit can fall between two steps of a large write, so after a power cut a part of it may be there.
 
-How long data can stay uncommitted and who calls `fsync`: [filesystem.md, "SenFS"](../filesystem.md#senfs).
+How long data can stay uncommitted and who calls `fsync`: [filesystem.md, "SenFS"](../system/filesystem.md#senfs).
 
 ## Delayed writes (the driver's side)
 
@@ -314,7 +314,7 @@ retired. `dev_sync` sends a flush when the device has a write cache. At power of
 ## Not built
 
 **Symbolic links** are followed only by `vfs_realpath()`, which system calls run on every path they are given;
-`vfs_*` follow nothing ([links-design.md](../links-design.md)).
+`vfs_*` follow nothing ([links-design.md](../system/links-design.md)).
 
 **Planned:** creating symbolic links, hard links and extended attributes through the kernel (`fs/senfs_drv.c`
 says they are not supported; the library has calls for them).

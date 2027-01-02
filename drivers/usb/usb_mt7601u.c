@@ -4,7 +4,7 @@
  * mt7601u.bin that this driver carries (usb_mt7601u_fw.c). Registers are reached through vendor requests on
  * endpoint 0, MCU commands and frames go out on bulk endpoints, received frames come in on the first bulk IN.
  * CCMP is done by the chip with the keys the core installs; packet numbers are checked here.
- * usb_mt7601u_phy.c brings the radio up, usb_mt7601u_frame.c shapes the bytes. See docs/wifi.md. */
+ * usb_mt7601u_phy.c brings the radio up, usb_mt7601u_frame.c shapes the bytes. See docs/drivers/wifi.md. */
 #include "kernel.h"
 #include "c3os.h"
 #include "driver.h"

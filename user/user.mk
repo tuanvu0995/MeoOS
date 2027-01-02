@@ -1,5 +1,5 @@
 # User space: the C library for apps (libc3.a), the C sample apps and the system image.
-# Included by the top-level Makefile. See docs/syscall-design.md.
+# Included by the top-level Makefile. See docs/kernel/syscall-design.md.
 #
 #   sdk/library.mk: sdk/user/lib/*.c, ...     -> $(BUILD)/user/libc3.a
 #   user/tests/<name>.c                      -> test programs of the system call layer, only with TESTS=1
@@ -21,7 +21,7 @@ $(USER_LIB): $(BUILD)/user/user/lib/firmware.c.o
 # Test programs in C (user/tests): not apps (apps are Rust) and not in a normal image. `make TESTS=1` adds them;
 # the test tools build such an image in a directory of their own (<build directory>-tests). A TEST=1 image has
 # chello, linktest, confinetest and oldicons alone: the test suite needs a program that reads its standard input, one that makes
-# the calls of docs/links-design.md and one that confines itself (tests/cases/41_sharing.py). dsptest is the probe
+# the calls of docs/system/links-design.md and one that confines itself (tests/cases/41_sharing.py). dsptest is the probe
 # of the sound tests (tools/audio-qemu-test.py): only with TESTS=1 and AUDIO=1 together.
 USER_TESTS := $(filter-out dsptest,$(if $(TESTS),$(patsubst user/tests/%.c,%,$(wildcard user/tests/*.c)),$(if $(filter 1,$(TEST)),chello linktest confinetest oldicons) $(if $(filter 1,$(IGD_RENDER) $(IGD_RENDER_TEST)),gpurender))) \
               $(if $(TESTS),$(if $(filter 1,$(AUDIO)),dsptest))
@@ -86,7 +86,7 @@ CRATE_FLAGS_software := $(if $(DESIGN_SAMPLE),--features design-sample)
 RUST_LINK  := -C link-arg=-T$(abspath sdk/user/app.ld) -C link-arg=-L$(abspath $(BUILD)/user) -C link-arg=-lc3 \
               -C link-arg=-u_start -C link-arg=--gc-sections $(USER_RUSTFLAGS)
 # ONLY=<app> rebuilds that one program and keeps the others from the last full build in $(BUILD)
-# (docs/build.md, "Working on one app"). It stops if code that apps and the kernel share changed since then.
+# (docs/development/build.md, "Working on one app"). It stops if code that apps and the kernel share changed since then.
 ONLY ?=
 APP_SHARED := include user lib sdk/include sdk/user sdk/lib sdk/rust/meokit rust/textfold rust/vcard rust/searchcore rust/keyvault rust/printkit rust/c3audio rust/c3https rust/pkgcore data/ca rust/c3apps/Cargo.toml
 # its time is that of the start of the last full app build
@@ -171,7 +171,7 @@ SYSAPPS     += $(CRATE_APPS)
 SYSAPP_ELFS += $(patsubst %,$(BUILD)/user/apps/%.elf,$(CRATE_APPS))
 
 # ---- the PDF render helper: rust/pdfrender/ -> the one program built with std ----
-# Its renderer needs std, so it is an ordinary static-PIE Linux program (docs/syscall-design.md, "Programs of other
+# Its renderer needs std, so it is an ordinary static-PIE Linux program (docs/kernel/syscall-design.md, "Programs of other
 # toolchains"): musl, no libc3. None on an architecture without USER_STD_RUST_TARGET. Rust does not make static-PIE
 # programs for musl by itself, so musl's static-PIE start files are named here.
 STD_APPS := $(if $(USER_STD_RUST_TARGET),pdfrender)
@@ -192,7 +192,7 @@ $(patsubst %,$(BUILD)/user/apps/%.elf,$(STD_APPS)): $(BUILD)/user/apps/%.elf: $(
 SYSAPPS     += $(STD_APPS)
 SYSAPP_ELFS += $(patsubst %,$(BUILD)/user/apps/%.elf,$(STD_APPS))
 
-# ---- the decoder of the codec add-on: rust/video-decoder/ (docs/video.md, "The codec add-on") ----
+# ---- the decoder of the codec add-on: rust/video-decoder/ (docs/apps/video.md, "The codec add-on") ----
 # A glibc program that loads the user's copy of FFmpeg from /data/codecs. The build needs no file of glibc or FFmpeg:
 # it is linked against stubs made of rust/video-decoder/stubs.txt. amd64 only.
 ifeq ($(ARCH),x86_64)
@@ -222,7 +222,7 @@ SYSAPPS     += video-decoder
 SYSAPP_ELFS += $(BUILD)/user/apps/video-decoder.elf
 endif
 
-# ---- system apps updated on their own (docs/app-kernel-split.md) ----
+# ---- system apps updated on their own (docs/system/app-kernel-split.md) ----
 # the kernel's list of them, with the versions of the factory copies
 UPDATABLE_CONF := rust/c3apps/updatable.conf
 UPDATABLE_INC  := $(BUILD)/gen/updatable.inc
@@ -253,7 +253,7 @@ APPS_OPTIONS = $(RUST_TARGET) OPT=$(OPT) TESTS=$(TESTS) TEST=$(TEST) AUDIO=$(AUD
                SANDBOX_DEMO=$(SANDBOX_DEMO) UI_GALLERY=$(UI_GALLERY) DESIGN_SAMPLE=$(DESIGN_SAMPLE) \
                $(USER_ARCH_CFLAGS) $(USER_ARCH_LDFLAGS) $(USER_RUSTFLAGS)
 # APPS_FROM=<build directory> takes the programs of an earlier full build instead of building them, for work on the
-# kernel (docs/build.md, "Kernel changes"). tools/appreuse.py refuses when this tree would build them otherwise.
+# kernel (docs/development/build.md, "Kernel changes"). tools/appreuse.py refuses when this tree would build them otherwise.
 APPS_FROM ?=
 ifeq ($(APPS_FROM),)
 SYSIMG_DIR := $(BUILD)/sysimg

@@ -1,7 +1,7 @@
 /* Gen8 (Broadwell) for the display core: the generation table of igd_gen.h. Register facts: igd_gen8_regs.h.
- * Display only: the Gen8 driver has no render side yet (docs/mbp2015-plan.md, track G).
+ * Display only: the Gen8 driver has no render side yet (docs/platforms/mbp2015-plan.md, track G).
  *
- * What has run on hardware: "Generations" in docs/intel-gpu-design.md. */
+ * What has run on hardware: "Generations" in docs/graphics/intel-gpu-design.md. */
 #include "igd.h"
 #include "igd_gen.h"
 #include "igd_regs.h"

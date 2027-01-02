@@ -1,7 +1,7 @@
 /* The window-system layer of the package meo-vulkan: VK_KHR_surface, VK_KHR_swapchain and VK_MEOOS_surface on
- * MeoOS windows, between the Vulkan loader and any driver (docs/vulkan-package.md, "Window output"). MIT.
+ * MeoOS windows, between the Vulkan loader and any driver (docs/graphics/vulkan-package.md, "Window output"). MIT.
  *
- * With FIFO, the app's images are buffers of the GPU that the window shows as they are (docs/gpu-window-buffers.md):
+ * With FIFO, the app's images are buffers of the GPU that the window shows as they are (docs/graphics/gpu-window-buffers.md):
  * linear images in memory shared as a dma-buf, and nothing copies them ("shared images" below). Where the driver or
  * the window cannot do that, and with IMMEDIATE, a finished image is copied into the window's pixels: record_copy(),
  * the fence wait in QueuePresentKHR() and show(). */
@@ -205,7 +205,7 @@ static VkResult swapchain_state(const struct swapchain *sc, bool *hidden)
     return VK_SUCCESS;
 }
 
-/* ---- the window's frames (docs/frame-timing.md) ---- */
+/* ---- the window's frames (docs/graphics/frame-timing.md) ---- */
 
 /* FIFO: wait until the frame shown last has reached the screen, at most SHOWN_NS. The answer is taken without
  * reading the window's events, which are the app's. False: there is no request to wait for. */

@@ -1,4 +1,4 @@
-/* What a restricted or a masked process may do (docs/sandbox-design.md, "Restricted processes"; docs/helpers.md).
+/* What a restricted or a masked process may do (docs/security/sandbox-design.md, "Restricted processes"; docs/packages/helpers.md).
  * The table below is the whole of it: syscall_dispatch() answers -EPERM to every other call of such a process,
  * before any permission is looked at and before any exception for system apps, so it never reaches the sandbox and
  * the user is never asked. A new system call is closed to these processes until it is added here. */
@@ -178,9 +178,9 @@ static bool playback_request(uint64_t req)
 
 /* C3_win_ctl operations of a player: what has the keyboard focus (2), the window's size and place (5), show part
  * of it (11), hide the pointer while the window is full screen (17), lock the pointer to it (25), and as 11 but
- * ask to be told when it is on the screen (19; docs/frame-timing.md). None moves, resizes, raises or restyles a
+ * ask to be told when it is on the screen (19; docs/graphics/frame-timing.md). None moves, resizes, raises or restyles a
  * window: that stays with the user and the window's frame. */
-/* The second buffer of a window it has (docs/frame-timing.md): add it (20), draw into it (21), swap (22), give it
+/* The second buffer of a window it has (docs/graphics/frame-timing.md): add it (20), draw into it (21), swap (22), give it
  * up (23). This function and its one use are all a player needs for it: without them the toolkit draws such a
  * window with one buffer. */
 static bool player_buffer_op(uint64_t op) { return op >= 20 && op <= 23; }

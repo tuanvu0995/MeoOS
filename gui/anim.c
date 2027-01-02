@@ -1,4 +1,4 @@
-/* anim.c - transitions of windows (include/anim.h, docs/animations.md). Integer arithmetic only;
+/* anim.c - transitions of windows (include/anim.h, docs/ui/animations.md). Integer arithmetic only;
  * no clock, no timer, no allocation, no drawing. Compiled for the host by tools/anim-test.sh. */
 #include "kernel.h"
 #include "anim.h"

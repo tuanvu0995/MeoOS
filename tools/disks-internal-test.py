@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Erasing internal disks from the Disks app in QEMU, on amd64 (docs/disks-design.md 6.3).
+"""Erasing internal disks from the Disks app in QEMU, on amd64 (docs/system/disks-design.md 6.3).
 
     make SOC=qemu-pc BUILD=build-de DISK_INTERNAL_ERASE=1 TEST=1 TESTS=1
     make SOC=qemu-pc BUILD=build-de-ro TEST=1 TESTS=1 APPS_FROM=build-de

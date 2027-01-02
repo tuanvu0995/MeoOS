@@ -1,5 +1,5 @@
 /* The PC's hardware clock: the CMOS real-time clock behind ports 0x70 (register index) and 0x71 (data), read
- * only. See docs/time.md.
+ * only. See docs/system/time.md.
  *
  * What is written, and nothing else: the index of a register to be read into port 0x70, with bit 7 clear (NMI
  * stays enabled). Port 0x71 is never written, so nothing in the CMOS memory or the clock can change. */
@@ -49,7 +49,7 @@ static bool read_once(struct cmos_time *t, uint8_t century_reg)
 }
 
 /* The clock is taken to hold UTC: nothing on this machine says otherwise. One that another system keeps in local
- * time is off by the zone until the time comes from the network (docs/time.md). */
+ * time is off by the zone until the time comes from the network (docs/system/time.md). */
 int platform_rtc_read(uint64_t *unix_seconds)
 {
     uint8_t century_reg = acpi_century_register();

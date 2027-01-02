@@ -1,4 +1,4 @@
-/* Make a whole disk into a MeoOS disk (lib/installwrite.c, docs/installer-design.md, "The layout written"):
+/* Make a whole disk into a MeoOS disk (lib/installwrite.c, docs/system/installer-design.md, "The layout written"):
  * partition table, the system partition with the loader, the boot state, two system slots, a swap area where
  * the disk and the machine allow one and the data volume. Whoever calls it has decided that this disk may be
  * erased. No heap and no kernel services, so it is tested on the build host. */

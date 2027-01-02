@@ -1,4 +1,4 @@
-"""The Save dialog of a sandboxed app (sdk/include/filepick.h, docs/sandbox-design.md "A file the user picks"): the app
+"""The Save dialog of a sandboxed app (sdk/include/filepick.h, docs/security/sandbox-design.md "A file the user picks"): the app
 writes a new file that takes the chosen name only on commit. The app is the test program pickprobe, installed like
 any app, without any permission."""
 import time

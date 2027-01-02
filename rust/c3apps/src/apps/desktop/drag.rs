@@ -1,4 +1,4 @@
-//! Drag and drop on the desktop (docs/desktop.md, "Drag and drop"): the icons are a source, and a folder's
+//! Drag and drop on the desktop (docs/ui/desktop.md, "Drag and drop"): the icons are a source, and a folder's
 //! icon, Trash and the empty desktop are targets. What a drop does is decided by the rules Files uses
 //! (`crate::drag_rules`) and copied by the same queue as its pastes (`Desk::transfers`, `windows.rs`).
 

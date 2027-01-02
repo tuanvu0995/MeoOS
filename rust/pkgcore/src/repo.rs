@@ -1,4 +1,4 @@
-//! Package repositories (docs/repositories.md), the part that runs without privileges: fetch a repository's
+//! Package repositories (docs/packages/repositories.md), the part that runs without privileges: fetch a repository's
 //! list, check it, and download what it offers. The checks of the list are lib/repo_list.c, built into the C
 //! library; what the kernel trusts is decided in kernel/pkg_repo.c from the signed bytes.
 

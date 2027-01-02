@@ -1,4 +1,4 @@
-/* dock.h - the dock's geometry and its list of kept apps (docs/dock.md). Pure functions on the caller's
+/* dock.h - the dock's geometry and its list of kept apps (docs/ui/dock.md). Pure functions on the caller's
  * memory: no locks, no allocation, also built on the development computer (tools/test-input.sh). The display
  * server (gui/compositor.c) draws the dock and acts on it. */
 #pragma once

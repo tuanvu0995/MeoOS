@@ -5,7 +5,7 @@
  * source (write 1 to clear, pending bits visible through the levels above, the line asserted while the master
  * control has something pending and is enabled) and a log of every write, so the
  * tests can check both the result and the exact order of register writes.
- * It proves the logic and the sequences, not that the hardware agrees: see docs/intel-gpu-design.md. */
+ * It proves the logic and the sequences, not that the hardware agrees: see docs/graphics/intel-gpu-design.md. */
 #include <stdlib.h>
 #include <string.h>
 #include "igd.h"

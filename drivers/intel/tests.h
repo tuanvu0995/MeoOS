@@ -1,4 +1,4 @@
-/* The tests of a machine before programs without root may draw on it (docs/intel-render-design.md, "Before a program
+/* The tests of a machine before programs without root may draw on it (docs/graphics/intel-render-design.md, "Before a program
  * without root may submit"). The kernel builds every batch; each stands for programs of its own with files of its
  * own, and nothing a failed test does can harm more than those. */
 #pragma once

@@ -2,7 +2,7 @@
 //!
 //! `MemFs` follows the rules of the VFS that matter here: the name and path limits, rename replacing a
 //! file and refusing to cross volumes, remove refusing a directory that is not empty. Its `trash` does
-//! what the system call is specified to do (docs/trash.md), step for step, so the tests cover the whole
+//! what the system call is specified to do (docs/system/trash.md), step for step, so the tests cover the whole
 //! life of an item. It can lose power: after a chosen number of changes every further change fails.
 
 use super::storage::errno;
@@ -176,7 +176,7 @@ impl MemFs {
         }
     }
 
-    /// The `C3_trash` system call, in the step order of docs/trash.md.
+    /// The `C3_trash` system call, in the step order of docs/system/trash.md.
     fn put(&self, path: &str) -> Io<()> {
         // 1. the item exists; a link is trashed itself, never what it points to
         if !valid_abs(path) {

@@ -1,4 +1,4 @@
-"""The sed program (docs/text-tools.md)."""
+"""The sed program (docs/system/text-tools.md)."""
 from c3test import *
 
 

@@ -1,5 +1,5 @@
 /* Host test of the key login of net/sshd_auth.c: a symbolic link anywhere on the way to authorized_keys gives
- * no login (docs/links-design.md section 5). */
+ * no login (docs/system/links-design.md section 5). */
 #include <stdarg.h>
 #include "sshd_auth.h"
 #include "ssh.h"

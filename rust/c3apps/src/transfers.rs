@@ -1,4 +1,4 @@
-//! The pastes of a program and their window ("Copying" or "Moving", docs/design-system.md): the queue of the
+//! The pastes of a program and their window ("Copying" or "Moving", docs/ui/design-system.md): the queue of the
 //! engine (copyjob.rs) on the real file system, the rows, the question about a name that is taken and the one
 //! before stopping. Files uses it; a desktop can use it the same way.
 

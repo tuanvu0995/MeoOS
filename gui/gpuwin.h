@@ -1,4 +1,4 @@
-/* gpuwin.h - the GPU picture of a window (docs/gpu-window-buffers.md): the buffers of /dev/gpu0 its app attached,
+/* gpuwin.h - the GPU picture of a window (docs/graphics/gpu-window-buffers.md): the buffers of /dev/gpu0 its app attached,
  * which of them is shown, and the one that waits for the GPU. The composer reads the shown buffer itself; only
  * the CPU path copies out of it (gpuwin_pull()).
  *

@@ -1,7 +1,7 @@
 //! The note store shared by the Notes and Sticky Notes apps: Markdown files in `<home>/Notes/`, folders one
 //! level deep, a trash, safe saving, listing and search. No drawing; the file system is reached through the
 //! `Storage` trait, so everything here is tested on the host (`tools/test-notes.sh`). The on-disk layout and
-//! the rules are described in docs/notes.md; change both together.
+//! the rules are described in docs/apps/notes.md; change both together.
 //!
 //! Two apps may use the same store at the same time without talking to each other. Nothing is cached here:
 //! every call reads the disk, and `Fingerprint` tells an app whether a file changed since it was loaded.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression test of user processes in QEMU (docs/syscall-design.md).
+"""Regression test of user processes in QEMU (docs/kernel/syscall-design.md).
 
 usage: tools/proc-test.py [build directory [RAM]]  (default: build-arm64 128M, or build-amd64 256M)
 
@@ -225,7 +225,7 @@ try:
         run(app + " &")
     t = until("cat /proc/procs", lambda text: text.count("/system/apps/") == 6)
     # Let them finish starting before they are killed: a task killed inside a file operation keeps the
-    # filesystem lock (docs/syscall-design.md, known limits). Started = has made system calls and, a second
+    # filesystem lock (docs/kernel/syscall-design.md, known limits). Started = has made system calls and, a second
     # later, most of the six have made no more (Task Manager and the counter keep polling).
     seen = {}
 
@@ -240,7 +240,7 @@ try:
     until("cat /proc/procs", settled, 30)
     running = [a for a in ("hellogui", "counter", "explorer", "editor", "taskmgr", "prefs") if f"/system/apps/{a}" in t]
     check("six Rust apps run as system processes", len(running) == 6, t)
-    # the format documented in docs/syscall-design.md
+    # the format documented in docs/kernel/syscall-design.md
     header = ("PID SERIAL UID THREADS RUNTIME_MS RSS_KB PRIVATE_KB TABLES_KB SYSCALLS FAULTS WINDOWS SYSTEM ESSENTIAL LABEL "
               "APP_ID EXE")
     rows = [line.strip() for line in t.splitlines() if re.match(r"\d+ ", line)]
@@ -621,7 +621,7 @@ try:
     check(f"no page and no task stays behind ({free_before} kB -> {after} kB)",
           after == free_before and "spawntest" not in run("cat /proc/tasks"))
 
-    # ---- the kernel stack of a task that "cmd &" made (docs/shell.md) ----
+    # ---- the kernel stack of a task that "cmd &" made (docs/system/shell.md) ----
     # An installed app with the longest id, started by its path: the path is longer than any first word the shell
     # keeps, and the task that becomes the process still has the 16 KB of a process. Only the files of the install
     # are needed here (chello sleeps without any permission).

@@ -635,7 +635,7 @@ static void mount_task(void *arg)
     if (r == FSD_NONE) {
         int blank = is_blank();
         if (blank == 1 && (dev->flags & BLK_KEEP_BLANK)) {
-            /* The data of a boot stick is formatted when the stick is written (docs/stick-layout.md): a blank
+            /* The data of a boot stick is formatted when the stick is written (docs/system/stick-layout.md): a blank
              * one has lost it or never got it, and an empty file system would hide which of the two */
             kprintf("[fs] the data partition is blank. It was NOT formatted and is not used: only /proc and /dev are\n"
                     "[fs] available. Write the stick again, or format it with: mkfs --erase-disk\n");
@@ -1644,7 +1644,7 @@ int vfs_rename2(const char *from, const char *to, int flags)
 
 int vfs_rename(const char *from, const char *to) { return vfs_rename2(from, to, 0); }
 
-/* A hard link (docs/links-design.md, section 6): a regular file only, by its owner or root, as a new name */
+/* A hard link (docs/system/links-design.md, section 6): a regular file only, by its owner or root, as a new name */
 static int link_locked(char *a, char *b)
 {
     struct fsd_info m, there;
@@ -1875,7 +1875,7 @@ int vfs_sync(void)
 /* Before the machine is switched off or restarted on purpose. Open files are not closed first: what they
  * have written is on the disk, and nothing runs afterwards. Once it holds the lock, it commits and unmounts the
  * system root before it writes a further volume. That order starts only here: whoever waits for the lock first,
- * here or earlier in the shutdown, still waits for a drive that hangs (docs/disks-design.md, 4.3). */
+ * here or earlier in the shutdown, still waits for a drive that hangs (docs/system/disks-design.md, 4.3). */
 void vfs_shutdown(void)
 {
     if (!mounted) return;

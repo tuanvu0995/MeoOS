@@ -1,6 +1,6 @@
 /* The system's Bluetooth service (kernel/bluetooth.c), as drivers see it. A driver that found an adapter adds its
  * transport and hands over what the adapter sends. All three calls only queue: they may be made with the
- * driver's own locks held and never call the driver back. See docs/bluetooth.md. */
+ * driver's own locks held and never call the driver back. See docs/drivers/bluetooth.md. */
 #pragma once
 #include "bt_hci.h"
 

@@ -1,5 +1,5 @@
 /* The devices of this machine and who drives them: for choosing the driver modules, and /proc/hardware
- * (docs/gpu-driver-module.md). No serial numbers and no text from a device: the list is for finding a driver. */
+ * (docs/drivers/gpu-driver-module.md). No serial numbers and no text from a device: the list is for finding a driver. */
 #include "kernel.h"
 #include "driver.h"
 #include "kmod.h"

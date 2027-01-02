@@ -3,7 +3,7 @@
  * The stack has no tasks, locks, timers or allocation of its own. One task owns a host and makes every call:
  * bt_host_rx() for each packet of the transport, bt_host_tick() when a
  * protocol timeout is due (bt_host_wait_ms()) and before a request, and the requests below. Events are delivered from inside those calls; a listener may call the request functions, but not
- * bt_host_close(). See docs/bluetooth.md. */
+ * bt_host_close(). See docs/drivers/bluetooth.md. */
 #pragma once
 #include "bt_hci.h"
 

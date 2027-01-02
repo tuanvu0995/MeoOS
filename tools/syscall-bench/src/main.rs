@@ -1,4 +1,4 @@
-//! Cost of Linux system calls (docs/syscall-performance.md). Ordinary `std` code and raw system calls, nothing
+//! Cost of Linux system calls (docs/kernel/syscall-performance.md). Ordinary `std` code and raw system calls, nothing
 //! of MeoOS: the same file runs on MeoOS and on Linux, and tools/syscall-bench.py compares the two.
 //!
 //! usage: syscall-bench [--quick] [--list] [--dir DIR] [filter ...]

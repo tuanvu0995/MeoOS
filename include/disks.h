@@ -1,4 +1,4 @@
-/* The disks of the machine and the guard on writing them (kernel/disks.c, docs/disks-design.md).
+/* The disks of the machine and the guard on writing them (kernel/disks.c, docs/system/disks-design.md).
  *
  * Every disk driver registers its whole disks here, and everybody else reaches a disk only through this list.
  * Every disk is read-only. Only one kernel job at a time writes one disk, inside sector ranges it declared; no
@@ -105,7 +105,7 @@ void disk_erase_verdict(uint32_t id, const struct disk_scan *s, uint8_t *lock, u
  * memory until the next boot and fails with BLK_ENODEV once the disk has left. */
 const struct blockdev *disk_view(uint32_t id);
 
-/* ---- writing one disk (docs/disks-design.md 6.2) ----
+/* ---- writing one disk (docs/system/disks-design.md 6.2) ----
  * One job, or volumes that are mounted: the two ways anything of a listed disk is written. A disk is never
  * refused for what it holds (include/diskreport.h says what the person is warned of), only when it is the
  * system's or cannot be written correctly. An external disk is written on a virtual machine only, until the
@@ -165,7 +165,7 @@ int disk_job_phase(void);
 /* A grant is held: kexec asks, and refuses. */
 bool disk_grant_held(void);
 
-/* ---- the system of an installed disk (docs/installer-design.md) ---- */
+/* ---- the system of an installed disk (docs/system/installer-design.md) ---- */
 
 /* The data volume of the internal disk whose GPT disk identifier is guid, for platform_rootdev() at boot: the one
  * partition of the MeoOS data type on the one disk that carries that identifier. It can be written only in a build
@@ -186,7 +186,7 @@ bool disk_root_unchanged(void);
 bool disk_root_data(uint64_t *addr, uint64_t *len);
 /* Started from the install stick, live: a kernel that may install (DISK_INTERNAL_GRANT, only the stick's) whose
  * data is not on an internal disk. The session is a guest's then, and administrator questions ask for no password
- * (docs/installer-design.md, "Live"). */
+ * (docs/system/installer-design.md, "Live"). */
 bool system_live(void);
 uint64_t disk_root_sectors(void);        /* of the whole disk, 512 bytes each */
 int  disk_root_read(uint64_t addr, void *buf, uint32_t len);

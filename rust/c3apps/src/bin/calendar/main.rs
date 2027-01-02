@@ -1,4 +1,4 @@
-//! Calendar: month, week and day views over calendars kept as iCalendar files. docs/calendar.md describes the
+//! Calendar: month, week and day views over calendars kept as iCalendar files. docs/apps/calendar.md describes the
 //! app, its files and the file format.
 //!
 //! The logic is in the crate `calcore` (tested on the host). Here `state.rs` keeps the calendars and writes
@@ -513,7 +513,7 @@ impl App {
         matches!(self.modal, Modal::None) && self.editing.is_none()
     }
 
-    /// Takes in what another app handed over (docs/handoff.md).
+    /// Takes in what another app handed over (docs/apps/handoff.md).
     fn take_item(&mut self, item: handoff::Item) {
         let verb = if item.verb == handoff::Verb::Add { "add" } else { "open" };
         let data = match item.content {

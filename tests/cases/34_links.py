@@ -1,4 +1,4 @@
-"""Symbolic links put on the disk by a host (docs/links-design.md). The system creates none, so the test stops
+"""Symbolic links put on the disk by a host (docs/system/links-design.md). The system creates none, so the test stops
 the machine and plants them (c3test/links.py)."""
 import re
 from c3test import *

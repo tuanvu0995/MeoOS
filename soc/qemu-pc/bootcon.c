@@ -1,4 +1,4 @@
-/* The screen of a PC booted by UEFI (docs/pc-boot.md): the kernel log as text on the firmware framebuffer,
+/* The screen of a PC booted by UEFI (docs/platforms/pc-boot.md): the kernel log as text on the firmware framebuffer,
  * from the moment the page tables are up, and that framebuffer as the display of the desktop.
  *
  * A normal boot shows none of it: the console keeps its lines and draws them only when the kernel faults, or

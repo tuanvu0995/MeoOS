@@ -1,7 +1,7 @@
 //! AV1, VP9 and VP8 packets to pictures.
 //!
 //! The decoders are dav1d and libvpx, C libraries in third_party that build.rs compiles. This crate is their safe
-//! wrapper; docs/video-decoding.md has the reasons, the sizes and what the libraries need from the system.
+//! wrapper; docs/apps/video-decoding.md has the reasons, the sizes and what the libraries need from the system.
 #![no_std]
 
 extern crate alloc;

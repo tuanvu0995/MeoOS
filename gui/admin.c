@@ -1,4 +1,4 @@
-/* An administrator's consent to one action (include/session.h, docs/login-lock.md): the grants, and the
+/* An administrator's consent to one action (include/session.h, docs/ui/login-lock.md): the grants, and the
  * dialog that asks for the administrator's password.
  *
  * The dialog is part of the display server, like the lock screen: the program that asks names only the action

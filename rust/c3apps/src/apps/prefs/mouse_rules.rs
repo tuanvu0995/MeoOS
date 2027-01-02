@@ -1,4 +1,4 @@
-//! How the sliders of the Mouse page stand for the settings (docs/pointer.md). Pure logic, tested on the host by
+//! How the sliders of the Mouse page stand for the settings (docs/ui/pointer.md). Pure logic, tested on the host by
 //! `tools/test-input.sh`.
 
 /// A setting on a slider of 0 to 100: its values at the left end, in the middle and at the right end.

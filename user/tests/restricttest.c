@@ -1,4 +1,4 @@
-/* restricttest: the player level of C3_sbx_restrict (docs/sandbox-design.md, "Restricted processes"), from inside
+/* restricttest: the player level of C3_sbx_restrict (docs/security/sandbox-design.md, "Restricted processes"), from inside
  * a process. Run by tools/restrict-qemu-test.py in an image built with TESTS=1 AUDIO=1, on a system with a display
  * and a sound device.
  *

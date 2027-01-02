@@ -89,7 +89,7 @@ pub trait Storage {
     /// Mount points of the volumes that hold files, `/` included. A path belongs to the longest one that
     /// is a prefix of it.
     fn volumes(&self) -> Vec<String>;
-    /// Move one item to the trash of its volume: the system call (docs/trash.md gives its steps). This is
+    /// Move one item to the trash of its volume: the system call (docs/system/trash.md gives its steps). This is
     /// the only way in; the calls below never put anything into a trash folder.
     fn trash(&self, path: &str) -> Io<()>;
     /// The first `max` bytes of a file.

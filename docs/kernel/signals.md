@@ -1,13 +1,13 @@
 # Signals
 
 Linux signals for user processes: how one is sent, where it waits, and how its handler runs. It describes
-ARM64; what differs on amd64 is in [arch-porting.md](../arch-porting.md#user-processes).
+ARM64; what differs on amd64 is in [arch-porting.md](../development/arch-porting.md#user-processes).
 
 **Covers:** `proc/signal.c` (sending, masks, delivery, the calls), `proc/pgrp.c` (process groups), `include/signal.h`,
 `arch/arm64/signal.c` (the frame on the user stack), `el0_sync_handler` and `trap_handler` in
 `arch/arm64/trap.c`. Change this page together with those files.
 
-The list of calls and flags is in [syscall-design.md](../syscall-design.md#signals). Processes and threads are
+The list of calls and flags is in [syscall-design.md](syscall-design.md#signals). Processes and threads are
 in [processes-and-threads.md](processes-and-threads.md).
 
 ## Where a signal comes from
@@ -165,7 +165,7 @@ or for any other exception, `user_crash` calls `signal_fault`:
 The handler runs only if there is one, the signal is not blocked, and the fault was not caused by a memory
 limit. Otherwise the kernel prints the registers and the process ends with code 139 and reason `EXIT_FAULT`, or
 `EXIT_LIMIT` when the memory limit was why (`proc_fault_fatal` records it first).
-A fault in kernel code is not a signal ([kernel.md](../kernel.md#traps-and-context-switch-arm64)).
+A fault in kernel code is not a signal ([kernel.md](overview.md#traps-and-context-switch-arm64)).
 
 ## Not there
 

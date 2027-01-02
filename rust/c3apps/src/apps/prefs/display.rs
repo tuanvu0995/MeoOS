@@ -1,5 +1,5 @@
 //! Display: the interface size, with a sample of each choice at the size it really has, and what is known of the
-//! screen (docs/settings.md, "Display"). The monitor's name and refresh rate cannot be read by a program yet, so
+//! screen (docs/system/settings.md, "Display"). The monitor's name and refresh rate cannot be read by a program yet, so
 //! they have no row.
 
 use super::display_rules::{chosen, logical, offered};

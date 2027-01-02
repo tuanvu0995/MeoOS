@@ -2,7 +2,7 @@
  * in RAM. A system that was started from an A/B slot has the same image on the disk: then their memory goes to
  * the page pool and a program is read from the slot when it is run, through the page cache, which drops what
  * nobody maps when memory is short. Every page read is checked against its SHA-256 sum, made with the image and so
- * covered by the signature the loader checked. docs/demand-loaded-system.md. */
+ * covered by the signature the loader checked. docs/system/demand-loaded-system.md. */
 #include "proc.h"
 #include "pagecache.h"
 #include "page.h"

@@ -1,4 +1,4 @@
-/* The privacy indicator: who uses the camera, the microphone or the screen right now (docs/privacy-indicator.md).
+/* The privacy indicator: who uses the camera, the microphone or the screen right now (docs/ui/privacy-indicator.md).
  *
  * Whoever captures reports it here; the display server reads it and draws the signs in the top bar. An app can
  * neither draw nor hide them: there is no system call that writes this state.

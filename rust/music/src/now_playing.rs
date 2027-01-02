@@ -1,4 +1,4 @@
-//! The entry of the player in Quick controls and on the lock screen (meokit::media, docs/media-controls.md):
+//! The entry of the player in Quick controls and on the lock screen (meokit::media, docs/ui/media-controls.md):
 //! published when the song, the state or the picture changes, removed when nothing is loaded.
 
 use musiccore::library::SongId;

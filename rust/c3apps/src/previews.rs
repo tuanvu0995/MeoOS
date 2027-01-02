@@ -1,6 +1,6 @@
 //! Thumbnails for the icon view of a folder: pictures, videos (with a small play mark) and the covers that
 //! songs carry. The program that shows them decodes nothing: helper processes without any permission do
-//! (docs/images.md, "Previews"), driven by `thumbs`.
+//! (docs/apps/images.md, "Previews"), driven by `thumbs`.
 //!
 //! In every frame: `begin`, then `draw` for each item that is drawn, then `work`. Only what was drawn is asked
 //! for, in the order drawn, so what is scrolled away or belongs to a folder that was left is not asked for any

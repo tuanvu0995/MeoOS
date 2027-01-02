@@ -21,7 +21,7 @@
 //! | `orient`, `resample`, `adjust`, `draw` | turning, resizing in both directions, colour changes, shapes |
 //!
 //! The pixel format between modules is XRGB8888: one `u32` per pixel, `0x00RRGGBB`, the top byte ignored.
-//! It is what the display server composes and what window surfaces hold. See docs/capture-design.md.
+//! It is what the display server composes and what window surfaces hold. See docs/apps/capture-design.md.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 

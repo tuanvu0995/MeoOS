@@ -1,4 +1,4 @@
-/* virtio-gpu for 3D: contexts, host-visible blob memory and fenced command submission (docs/virtio-gpu.md).
+/* virtio-gpu for 3D: contexts, host-visible blob memory and fenced command submission (docs/graphics/virtio-gpu.md).
  * The screen part of the same device is the display backend in vgpu_display.c (include/display.h), not here.
  * Kernel only; there is no user-space interface yet.
  *

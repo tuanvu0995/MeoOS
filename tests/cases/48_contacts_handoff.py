@@ -1,4 +1,4 @@
-"""Contacts and the system hand-off (docs/contacts.md, docs/handoff.md): cards that arrive from another app, and
+"""Contacts and the system hand-off (docs/apps/contacts.md, docs/apps/handoff.md): cards that arrive from another app, and
 "Write email", which hands a message to a mail app.
 
 The sender of cards is the test app `sample` (a system app; only an image built with TESTS=1 has it). The mail app is

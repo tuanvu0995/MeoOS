@@ -1,5 +1,5 @@
 //! WAV files with 16-bit PCM: the header a recorder writes and the parser a player uses. This is the only
-//! sound file format of the system (docs/audio-design.md). No file access and no system calls here, only
+//! sound file format of the system (docs/system/audio-design.md). No file access and no system calls here, only
 //! bytes, so it is tested on the host (`tools/audio-test.sh`).
 //!
 //! Layout written (44 bytes, little-endian, then the samples):

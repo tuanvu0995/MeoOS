@@ -1,5 +1,5 @@
 //! From a request's names to the files of a share, and the changes a request may make to them. The process is
-//! confined to the shared folders (docs/sharing.md): these checks give a clean answer, the kernel holds the line.
+//! confined to the shared folders (docs/network/sharing.md): these checks give a clean answer, the kernel holds the line.
 
 use alloc::format;
 use alloc::string::String;

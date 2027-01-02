@@ -1,4 +1,4 @@
-/* The permission test (docs/intel-render-design.md, "The permission test"): does this GPU keep a batch of a
+/* The permission test (docs/graphics/intel-render-design.md, "The permission test"): does this GPU keep a batch of a
  * program from doing what only the driver may? The kernel builds the batch; every target is chosen so that a check
  * that fails changes nothing that matters. */
 #pragma once

@@ -1,8 +1,8 @@
-/* NVMe, read only (include/disks.h, docs/internal-disks.md). Polled: one command at a time on one queue pair
+/* NVMe, read only (include/disks.h, docs/drivers/internal-disks.md). Polled: one command at a time on one queue pair
  * of each kind, data through one page.
  *
  * Read only by construction: command() sends nothing but the opcodes in admin_allowed and NVM_READ. A build with
- * DISK_INTERNAL_GRANT=1 or DISK_INTERNAL_ERASE=1 (docs/disks-design.md 6.2, 6.3) adds Write and Flush, and no other command that changes a
+ * DISK_INTERNAL_GRANT=1 or DISK_INTERNAL_ERASE=1 (docs/system/disks-design.md 6.2, 6.3) adds Write and Flush, and no other command that changes a
  * disk. */
 #include "kernel.h"
 #include "ksync.h"

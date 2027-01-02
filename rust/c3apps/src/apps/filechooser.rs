@@ -1,4 +1,4 @@
-//! Open and Save as, the window every app shares (`meokit::chooser` asks; docs/ui-guide.md). It is a program
+//! Open and Save as, the window every app shares (`meokit::chooser` asks; docs/ui/ui-guide.md). It is a program
 //! of its own, so that a fault here does not end the app that asked, and it runs as the signed-in user. The
 //! list, the icons and the places are those of Files (crate::folder); nothing here changes a file except New
 //! folder.

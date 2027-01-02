@@ -414,7 +414,7 @@ fn command(args: &[String]) -> (String, bool) {
             Err(_) => (String::from("failed"), false),
         },
         "muted" => {
-            // "app:<id>" is an installed app, any other name a poster of the system (docs/notifications.md, "Identity")
+            // "app:<id>" is an installed app, any other name a poster of the system (docs/ui/notifications.md, "Identity")
             let (name, system) = match arg.strip_prefix("app:") {
                 Some(id) => (id, false),
                 None => (arg, true),

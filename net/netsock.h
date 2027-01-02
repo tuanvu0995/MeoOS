@@ -2,7 +2,7 @@
  * Same arguments and results as the lwip_* call of the same name (-1 and errno on failure), with one
  * difference: a caller with a kill pending gets -1 and EINTR from a call that would wait. Everything in net/ uses these instead of the
  * lwip_* calls; the calls not listed here (bind, listen, the socket options, ...) never wait and are safe as
- * they are. See docs/network.md, "Ending a task that is using the network". */
+ * they are. See docs/network/network.md, "Ending a task that is using the network". */
 #pragma once
 #include "lwip/sockets.h"
 

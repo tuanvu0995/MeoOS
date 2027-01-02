@@ -5,7 +5,7 @@
 
 The image comes from tools/mkgpt.py; this fills the partition that mkgpt leaves empty. Names must be 8.3
 (what firmware needs: \\EFI\\BOOT\\BOOTX64.EFI). Clusters are 32 KB where the partition is large enough for FAT32 with them
-(2.2 GB and up, as on the boot stick of docs/stick-layout.md), else one sector. Both FATs and every sector of
+(2.2 GB and up, as on the boot stick of docs/system/stick-layout.md), else one sector. Both FATs and every sector of
 every file are written, zeros included.
 "zero:KB" as the file makes one of that size filled with zeros (the kernel's log file). Writes into the image FILE only, never to a device."""
 import os, stat, struct, sys, uuid

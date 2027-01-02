@@ -1,6 +1,6 @@
 /* The logic of deep idle with MWAIT (cpuidle_mwait.c): which C-state an idle core asks for; and of the package
  * energy counter (rapl.c). Pure, so it is tested on the development
- * computer (tests/host/cstate_test.c). docs/cpu-power.md. */
+ * computer (tests/host/cstate_test.c). docs/platforms/cpu-power.md. */
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>

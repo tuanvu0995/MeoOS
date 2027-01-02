@@ -5,7 +5,7 @@
 //! Layout: `player` keeps the time and the pictures decoded ahead, `frames` stores those pictures, `sound` puts the
 //! sound at its place (`pcm` reads the uncompressed kind), `subtitles` holds the texts and which of them is chosen
 //! (`compose` joins letters and marks), `volume` the level and the mute, `wire` the messages
-//! between the two processes of the app, `resume` where films were left, `label` writes times and names of languages. See docs/video.md.
+//! between the two processes of the app, `resume` where films were left, `label` writes times and names of languages. See docs/apps/video.md.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 

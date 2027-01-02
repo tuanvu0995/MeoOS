@@ -2,14 +2,14 @@
 
 One scheduler serves every core: it decides which task each core runs, and wakes a core that has nothing to do.
 Threads of processes are tasks too. ARM64 uses up to 8 cores, amd64 up to 32
-([smp.md](../smp.md#how-many-cores)).
+([smp.md](smp.md#how-many-cores)).
 
 **Covers:** `kernel/sched.c` (states, picking, tick, sleep, semaphores), `kernel/smp.c` and `include/smp.h`
 (per-core data, kernel lock, interrupts between cores), `struct task` in `include/kernel.h`, `trap_handler` in
 `arch/arm64/trap.c`. Change this page together with those files.
 
-The lock rules and the start of the cores are in [smp.md](../smp.md). The task table and ending tasks are in
-[kernel.md](../kernel.md#tasks).
+The lock rules and the start of the cores are in [smp.md](smp.md). The task table and ending tasks are in
+[kernel.md](overview.md#tasks).
 
 ## Task states
 
@@ -199,7 +199,7 @@ Numbers from QEMU on HVF show what a change does, not what a real machine does: 
 
 There is one lock, and a core holds it exactly while its interrupts are masked. `arch_irq_save` takes it,
 `arch_irq_restore` gives it back, and `trap_handler` takes it for interrupts taken while they were on. The full
-table is in [smp.md](../smp.md#the-locking-model).
+table is in [smp.md](smp.md#the-locking-model).
 
 This is why blocking is simple. `task_sleep` and `sem_wait_timeout` mask interrupts, set their state and call
 `task_yield`. The lock stays held until `sched_pick` has switched to another task, so a `sem_post` on another
@@ -244,7 +244,7 @@ Three more places use it:
 
 - `sched_pick` wakes an idle core when it leaves ready tasks behind.
 - A kill of a task that runs on another core kicks that core (`kick_zombies`), and `task_kill` waits until the
-  task is off it ([smp.md](../smp.md#ending-tasks)).
+  task is off it ([smp.md](smp.md#ending-tasks)).
 - A signal for a thread that is running kicks its core ([signals.md](signals.md#sending)).
 
 ## Sleeping and semaphores
@@ -267,7 +267,7 @@ Three more places use it:
   (`rmutexes`), and is renewed at each 100 ms retry of the wait, so a lock that changed hands meanwhile is lent
   to its new holder too. It is one step, not a chain: a holder that waits for another rmutex lends its own (raised)
   level onward. The compositor's `lock` is the main case: program threads take it in `win_*` calls, and the
-  display server waits for it at `PRIO_MAX`. Measured by `smptest` part 5 (docs/smp.md).
+  display server waits for it at `PRIO_MAX`. Measured by `smptest` part 5 (docs/kernel/smp.md).
 - If no idle core takes the waiter, and its priority is at least that of the poster, a poster with interrupts
   on yields at once. In an interrupt handler or a critical section the switch happens later.
 - Priority gives no exclusion: a low priority task runs on another core while a higher one runs here.
@@ -295,4 +295,4 @@ child start with their maker's values, or the defaults after `RESET_ON_FORK`; `e
 ## Limits
 
 One lock for all cores, one set of lists, no affinity and no balancing beyond "an idle core takes a ready
-task". See [smp.md](../smp.md#limits-and-known-issues).
+task". See [smp.md](smp.md#limits-and-known-issues).

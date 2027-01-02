@@ -1,5 +1,5 @@
 //! Damaged streams: no crash, no endless loop, no picture that claims more than it holds. A crash of the C code ends
-//! the test program; docs/video-decoding.md says how to run it with the address sanitizer.
+//! the test program; docs/apps/video-decoding.md says how to run it with the address sanitizer.
 //!
 //!     VIDEODEC_FUZZ_SECONDS=600 cargo test --release --test damage -- --nocapture
 mod common;

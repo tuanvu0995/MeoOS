@@ -1,6 +1,6 @@
 //! Printing for apps. An app gives its pages as a [`Source`] and calls `dialog::print`, or its lines as
 //! [`text::Lines`] and calls `dialog::print_text` (feature `dialog`); the dialog lays them out on sheets of
-//! paper, shows them and writes a PDF file (docs/print.md).
+//! paper, shows them and writes a PDF file (docs/apps/print.md).
 //!
 //! The only destination so far is "Save as PDF". A printer is another consumer of the same composed sheets
 //! (`compose::sheet`), so it needs no change in the apps.

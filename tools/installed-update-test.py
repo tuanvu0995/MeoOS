@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""System updates of an installed disk, from the firmware up (docs/updates.md, "An installed PC disk").
+"""System updates of an installed disk, from the firmware up (docs/system/updates.md, "An installed PC disk").
 
     tools/installed-update-test.py [build dir]
         (default: build-amd64; needs `make SOC=qemu-pc BUILD=<dir> DISK_INTERNAL_ROOT=1 <dir>/c3os.bin

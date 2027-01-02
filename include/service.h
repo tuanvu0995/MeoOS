@@ -1,5 +1,5 @@
 /* Service manager: what the rest of the kernel may call. The manager is the init task (kernel/init.c);
- * the service file format and the "service" command are described in docs/services.md. */
+ * the service file format and the "service" command are described in docs/system/services.md. */
 #pragma once
 #include "kernel.h"
 

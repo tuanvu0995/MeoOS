@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Updating one system app without the kernel, on QEMU (docs/app-kernel-split.md).
+"""Updating one system app without the kernel, on QEMU (docs/system/app-kernel-split.md).
 
     make BUILD=build-arm64 SYSAPP_TEST=1 && make -C senfs tool
     python3 tools/sysapp-qemu-test.py build-arm64 [output dir]

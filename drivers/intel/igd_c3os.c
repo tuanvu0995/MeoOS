@@ -1,9 +1,9 @@
 /* Intel integrated graphics as a MeoOS display: glue between the core (igd.c), PCI (include/pci.h), the boot
  * framebuffer (include/bootfb.h) and the display interface (include/display.h). Built by PC platforms
  * (SOC_SRCS += drivers/intel/igd.c drivers/intel/igd_c3os.c). A register dump build (IGD_DUMP=1) contains
- * igd_dump.c in their place (docs/intel-gpu-design.md, "Register dump").
+ * igd_dump.c in their place (docs/graphics/intel-gpu-design.md, "Register dump").
  *
- * On hardware: "Status" in docs/intel-gpu-design.md. */
+ * On hardware: "Status" in docs/graphics/intel-gpu-design.md. */
 #include "kernel.h"
 #include "ksync.h"
 #include "pci.h"
@@ -23,7 +23,7 @@
 #error "igd_c3os.c writes the GPU: a register dump build (IGD_DUMP=1) must not contain it"
 #endif
 
-/* Bring-up switches, to be turned on one at a time on the real machine (docs/intel-gpu-design.md):
+/* Bring-up switches, to be turned on one at a time on the real machine (docs/graphics/intel-gpu-design.md):
  * IGD_USE_IRQ     vertical blank by interrupt. Off: the frame counter is polled and the device cannot assert
  *                 its INTx line at all.
  * IGD_USE_CURSOR  hardware cursor plane. Off: the display server keeps drawing its software cursor.
@@ -59,7 +59,7 @@ static uint32_t lost_seen;
  * changed: a flip would show stale parts, and its frames go to the visible buffer instead. */
 static bool ages_used;
 
-/* Addresses (docs/intel-gpu-design.md, "Physical and virtual addresses"): a physical address is not a pointer
+/* Addresses (docs/graphics/intel-gpu-design.md, "Physical and virtual addresses"): a physical address is not a pointer
  * (on x86-64 a BAR above 4 GB already is not, and the higher-half kernel is not identity mapped at all). The
  * device is given only physical addresses, and they come from virt_to_phys(); the CPU reaches the registers and
  * the aperture only through the pointers pci_map_bar() returns. boot_fb.addr and struct

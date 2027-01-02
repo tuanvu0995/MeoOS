@@ -1,5 +1,5 @@
 /* What plays: the table behind the system calls, and how the sound popup and the lock screen show it
- * (gui/media_gui.h, docs/media-controls.md). The rules of the table are in gui/media_core.c.
+ * (gui/media_gui.h, docs/ui/media-controls.md). The rules of the table are in gui/media_core.c.
  *
  * Nothing here blocks the display server: a command is put into a queue of fixed length and the app's semaphore
  * is posted. An app that is slow or gone loses commands and holds nothing up. */

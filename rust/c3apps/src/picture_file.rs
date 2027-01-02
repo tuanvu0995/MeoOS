@@ -1,4 +1,4 @@
-//! What every program that decodes picture files with `c3pixel` needs from the system (docs/images.md): how
+//! What every program that decodes picture files with `c3pixel` needs from the system (docs/apps/images.md): how
 //! much memory there is for it, and the decompressor for PNG.
 
 use alloc::boxed::Box;

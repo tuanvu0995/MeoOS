@@ -1,5 +1,5 @@
 """Work that the system does as root over folders that others control does not go through a symbolic link
-planted there (docs/links-design.md section 5). Each test plants links to /root/victim, or into it, lets the
+planted there (docs/system/links-design.md section 5). Each test plants links to /root/victim, or into it, lets the
 system do the work and then finds the victim as it was."""
 import time
 from c3test import *

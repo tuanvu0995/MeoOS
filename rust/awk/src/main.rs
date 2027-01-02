@@ -1,4 +1,4 @@
-//! The program `awk` of MeoOS: the [`awk::Os`] of the library over the calls of a process. See docs/awk.md.
+//! The program `awk` of MeoOS: the [`awk::Os`] of the library over the calls of a process. See docs/system/awk.md.
 #![no_std]
 #![no_main]
 

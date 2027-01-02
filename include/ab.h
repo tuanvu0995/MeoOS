@@ -1,6 +1,6 @@
 /* A/B system slots, signed update images and the boot state: formats and the checks on them.
  * Architecture independent. Shared by a platform's stage loader (soc/<soc>/boot/) and the kernel
- * (kernel/update.c). See docs/updates.md. The platform supplies "ab_port.h" with
+ * (kernel/update.c). See docs/system/updates.md. The platform supplies "ab_port.h" with
  *   AB_IMG_TARGET    text that names the hardware an image is built for (at most 15 characters)
  *   AB_LOAD_ADDR     where its loader places a system image (also the entry point)
  * On-disk structures use fixed-width fields, are naturally aligned (no padding) and little endian;
@@ -147,7 +147,7 @@ const char *ab_status_name(int status);
 
 uint32_t ab_crc32(const void *data, size_t n);
 /* A version number as text: "major.minor.patch", or the plain number below 1024, which systems built before
- * X.Y.Z were numbered with. Writes to out and returns it. See docs/updates.md, "Version numbers". */
+ * X.Y.Z were numbered with. Writes to out and returns it. See docs/system/updates.md, "Version numbers". */
 #define AB_VERSION_TEXT 16
 const char *ab_version_text(uint32_t version, char out[AB_VERSION_TEXT]);
 

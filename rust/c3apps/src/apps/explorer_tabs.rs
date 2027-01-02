@@ -1,4 +1,4 @@
-//! Files: tabs in the title bar (docs/ui-guide.md, "Files"). The tab shown is the window as it is (`State`);
+//! Files: tabs in the title bar (docs/ui/ui-guide.md, "Files"). The tab shown is the window as it is (`State`);
 //! each other one keeps only where it stood (`folder::Place`): no list of files, no thumbnails and no search,
 //! and its folder is read again when it is shown. The clipboard, undo and the pastes are the window's.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host side of the system apps that are updated on their own (docs/app-kernel-split.md, include/sysapp.h).
+"""Host side of the system apps that are updated on their own (docs/system/app-kernel-split.md, include/sysapp.h).
 
 usage: sysapp.py table [--on] <updatable.conf> <out.inc> <out_on.h>
        sysapp.py sign --conf <updatable.conf> --key <key file> --arch aarch64|x86_64 --id <app> [--version x.y.z]

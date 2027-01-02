@@ -137,7 +137,7 @@ static int cmd_hwclock(struct tty *t, int argc, char **argv)
 }
 
 /* tz <Zone/Name> [utc-seconds]      the local time in an IANA zone, now or at the given UTC instant.
- * Reads the time zone table built into the image (docs/clock.md); the system's own zone is not involved. */
+ * Reads the time zone table built into the image (docs/apps/clock.md); the system's own zone is not involved. */
 static int cmd_tz(struct tty *t, int argc, char **argv)
 {
     static const char *const days[7] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };

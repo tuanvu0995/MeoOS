@@ -1,4 +1,4 @@
-/* User processes on x86-64 (include/proc.h, docs/arch-porting.md): the CPU's set-up for ring 3, what goes with
+/* User processes on x86-64 (include/proc.h, docs/development/arch-porting.md): the CPU's set-up for ring 3, what goes with
  * a thread across task switches (address space, kernel stack, FS base, FPU/SSE/AVX state), system calls and the
  * faults of programs. System calls and faults run on the thread's own kernel stack with interrupts on and
  * without the kernel lock, so a handler may sleep and be preempted like any kernel task. */

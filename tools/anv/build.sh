@@ -1,5 +1,5 @@
 #!/bin/sh
-# Lays out what a Vulkan program needs on MeoOS amd64 with the Intel driver (docs/vulkan-package.md): Mesa's ANV,
+# Lays out what a Vulkan program needs on MeoOS amd64 with the Intel driver (docs/graphics/vulkan-package.md): Mesa's ANV,
 # libdrm, the test programs (tools/venus/vktest.c, tri.c, wsitest.c and compute.c) and the glibc libraries, as files of a
 # MeoOS disk. tools/venus/package.py --arch x86_64 makes packages of them.
 #
@@ -45,7 +45,7 @@ $cc -O2 -Wall -Wextra -no-pie -I"$src/../../sdk/third_party/libdrm" -I"$src/../.
     -Wl,--dynamic-linker=$installed/ld-linux-x86-64.so.2 -Wl,--disable-new-dtags -Wl,-rpath,$installed \
     -o "$tree/data/apps/drmtest/app.elf" "$src/../../sdk/tools/libdrm/drmtest.c" "$tree/$lib/libdrm.so.2"
 # The GPU composer. tools/venus/package.py puts it in meo-vulkan as libexec/composer, which is what a system starts
-# (docs/gpu-compositor.md); a test image (COMPOSER_ROOT=1) also takes this file, copied by hand to /data/composer/.
+# (docs/graphics/gpu-compositor.md); a test image (COMPOSER_ROOT=1) also takes this file, copied by hand to /data/composer/.
 mkdir -p "$tree/data/composer"
 $cc -O2 -Wall -Wextra -Wno-missing-field-initializers -no-pie -I"$venus" -I"$src/../../sdk/tools/venus" -I"$src/../../sdk/include" -I"$src/../../include" -I"$mesa/usr/include" \
     -Wl,--dynamic-linker=$installed/ld-linux-x86-64.so.2 -Wl,--disable-new-dtags -Wl,-rpath,$installed \

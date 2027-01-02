@@ -3,7 +3,7 @@
  * QEMU: -audiodev <backend>,id=a0 -device virtio-sound-device,audiodev=a0 (ARM64) or virtio-sound-pci (amd64)
  *
  * Built only with "make AUDIO=1". Playback is tested in QEMU 11.2.0 by tools/audio-qemu-test.py; capture has
- * not run yet (docs/audio-design.md).
+ * not run yet (docs/system/audio-design.md).
  *
  * Four queues: control (commands, polled), event (only counted), tx (playback) and rx (capture). The driver
  * uses the first output stream, and the first input stream, that take 48 kHz signed 16-bit; playback is

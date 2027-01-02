@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Send an approved kernel to a running MeoOS and start it (docs/kexec.md).
+"""Send an approved kernel to a running MeoOS and start it (docs/kernel/kexec.md).
 
     tools/kexec-send.py --approved <list> --key <private key> [--port N] <host> <c3os.bin>
 

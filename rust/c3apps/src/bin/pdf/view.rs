@@ -1,6 +1,6 @@
 //! The window: a document, its pages one under another, with zoom and printing. Pages are drawn by the program
 //! `pdfrender`, which has no permission (crate::doc); where they stand is in crate::layout. Scrolling is in logical
-//! pixels; the pages are drawn in the real pixels of the window (docs/ui-scale.md).
+//! pixels; the pages are drawn in the real pixels of the window (docs/graphics/ui-scale.md).
 //!
 //! `pdf [file]`. Without a file the window is small and offers to open one. A file given at the start that cannot
 //! be opened shows nothing but the error.

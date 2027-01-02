@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The service gpudesktop waits for the screen of a GPU driver module (docs/gpu-compositor.md, "At boot"), in QEMU.
+"""The service gpudesktop waits for the screen of a GPU driver module (docs/graphics/gpu-compositor.md, "At boot"), in QEMU.
 
     make SOC=qemu-pc MODULES=1 IGD=1 IGD_RENDER=1 KEXEC=1 TESTS=1 BUILD=<dir> all module-tests
     tools/gpudesktop-order-test.py <dir>

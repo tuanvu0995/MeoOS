@@ -1,7 +1,7 @@
 # Waiting: semaphores, futex, ppoll, epoll, and how a wait ends
 
 How a task sleeps inside the kernel, who wakes it, and what a kill or a signal does to a sleeper. It assumes
-[system-call-path.md](system-call-path.md). The scheduler itself is in [kernel.md](../kernel.md#scheduler).
+[system-call-path.md](system-call-path.md). The scheduler itself is in [kernel.md](overview.md#scheduler).
 
 **Covers:** `kernel/sched.c` (semaphores, kill), `kernel/ksync.c`, `kernel/poll.c`, `proc/futex.c`,
 `proc/poll.c`, `proc/epoll.c`, `proc/signal.c` (`wake`, `signal_pending`). Change this page together with those
@@ -161,8 +161,8 @@ flowchart TB
   holds the kernel lock.
 
 The tables of events per kind of descriptor and the limits are in
-[syscall-design.md](../syscall-design.md#waiting-for-several-things-ppoll-eventfd2-the-window-descriptor) and
-[the epoll section](../syscall-design.md#keeping-a-list-to-wait-on-epoll).
+[syscall-design.md](syscall-design.md#waiting-for-several-things-ppoll-eventfd2-the-window-descriptor) and
+[the epoll section](syscall-design.md#keeping-a-list-to-wait-on-epoll).
 
 ## How a kill ends a wait
 
@@ -187,8 +187,8 @@ shell command `pollslot` (`TESTS=1`, `proc/poll_test.c`) checks that the next us
 what was left.
 
 Inside a no-kill section a wait must be bounded and ask `task_kill_pending`, as network sockets do
-([network.md](../network.md#ending-a-task-that-is-using-the-network)). The rule is in
-[kernel.md](../kernel.md#a-task-is-never-torn-down-while-it-holds-a-kernel-lock).
+([network.md](../network/network.md#ending-a-task-that-is-using-the-network)). The rule is in
+[kernel.md](overview.md#a-task-is-never-torn-down-while-it-holds-a-kernel-lock).
 
 ## How a signal ends a wait
 
@@ -208,4 +208,4 @@ interrupted. On the way out of the kernel
 `signal_deliver` runs the handler. An `-EINTR` call is made again when no handler ran or it has `SA_RESTART`,
 except the calls listed in `restartable`: `ppoll`, `epoll_pwait`, `nanosleep`, `clock_nanosleep`, `sigsuspend`,
 `sigtimedwait` and `FUTEX_WAIT` with a timeout.
-Delivery: [signals.md](signals.md) and [syscall-design.md](../syscall-design.md#signals).
+Delivery: [signals.md](signals.md) and [syscall-design.md](syscall-design.md#signals).

@@ -1,4 +1,4 @@
-"""The web server against bad requests and slow clients, and the inbound firewall (docs/firewall.md; replaces the HTTP and
+"""The web server against bad requests and slow clients, and the inbound firewall (docs/network/firewall.md; replaces the HTTP and
 firewall checks of the removed security scripts).
 
 The test's computer reaches the guest through a port that QEMU forwards on 127.0.0.1; the guest sees these
@@ -95,7 +95,7 @@ def test_nothing_outside_the_web_folder(vm):
 
 
 def test_loopback_is_for_this_machine_alone(vm):
-    """A listener on 127.0.0.1 is reached from the machine itself, not through a forwarded port (docs/firewall.md)."""
+    """A listener on 127.0.0.1 is reached from the machine itself, not through a forwarded port (docs/network/firewall.md)."""
     vm.out('socktest loopback 7070 6 > /tmp/lo.txt 2>&1 &')
     wait_for(lambda: 'listening' in vm.out('cat /tmp/lo.txt'), 20, step=0.5, what="socktest to listen")
     try:

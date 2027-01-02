@@ -1,5 +1,5 @@
 /* Immutable system with A/B slots: kernel side. Architecture independent; everything it needs
- * from the platform is in struct update_port (include/update.h). See docs/updates.md and ab.h.
+ * from the platform is in struct update_port (include/update.h). See docs/system/updates.md and ab.h.
  *
  *   - at boot: finds the A/B superblock, hands the filesystem only the data partition, locks the
  *     running slot read-only in the block driver, reads what the stage loader decided

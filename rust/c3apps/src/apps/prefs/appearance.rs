@@ -1,4 +1,4 @@
-//! Appearance: light or dark, the accent color, and the wallpaper (docs/desktop.md).
+//! Appearance: light or dark, the accent color, and the wallpaper (docs/ui/desktop.md).
 use crate::desktop::pictures::{Painter, PICTURES};
 use crate::desktop::wallpaper::Position;
 use crate::desktop::grid::IconSize;
@@ -19,7 +19,7 @@ const THUMB_GAP: i32 = 6;
 const THUMB_PAD: i32 = 4;
 /// Between the name of the picture and "Choose...": closer than other rows of this kind, as drawn.
 const VALUE_GAP: i32 = meokit::ui::theme::SP2;
-/// The desktop's own settings that the panel also offers (docs/settings.md).
+/// The desktop's own settings that the panel also offers (docs/system/settings.md).
 const KEY_SHOW_ICONS: &str = "desktop.show_icons";
 const KEY_ICON_SIZE: &str = "desktop.icon_size";
 
@@ -69,7 +69,7 @@ pub fn page(ui: &mut Ui, st: &mut State) {
     }
 }
 
-/// Where the dock is, how large it is and when it gets out of the way (docs/dock.md).
+/// Where the dock is, how large it is and when it gets out of the way (docs/ui/dock.md).
 fn dock_group(ui: &mut Ui) {
     ui.section("Dock", Ui::group_height(3), |ui| {
         setting_row(ui, "Edge", &["Left", "Bottom", "Right"], "dock.edge", 1);

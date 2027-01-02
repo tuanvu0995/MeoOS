@@ -1,6 +1,6 @@
 /* e1000e: the log. A PC without a serial port shows nothing but this, on the screen and in KERNEL.LOG on the
  * boot stick, so while there is no address the driver says what the hardware sees: registers, the PHY's view
- * of the link, the hardware's own counters and every DHCP message (docs/e1000e.md). */
+ * of the link, the hardware's own counters and every DHCP message (docs/drivers/e1000e.md). */
 #include "e1000e_hw.h"
 
 #define FAST_PERIOD_US  (5 * 1000000ull)

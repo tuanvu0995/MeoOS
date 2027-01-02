@@ -1,5 +1,5 @@
 //! Keyboard: key repeat and the modifier keys (Typing), and the system's shortcuts, which can be given other
-//! keys (Shortcuts). The display server applies what is set here (docs/text-input.md, "Global shortcuts").
+//! keys (Shortcuts). The display server applies what is set here (docs/ui/text-input.md, "Global shortcuts").
 use super::mouse_rules::Range;
 use super::shortcut_rules::{self as rules, Keys, Pressed, Row};
 use alloc::format;

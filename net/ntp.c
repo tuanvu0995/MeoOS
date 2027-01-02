@@ -4,7 +4,7 @@
  * and port that were asked (the socket is connected), it echoes the random 64-bit value sent as the
  * transmit timestamp (so an off-path attacker cannot forge it), it is a server reply from a
  * synchronized server, and the time is plausible. Somebody who can read and answer the packets on
- * the path can still lie about the time; see docs/time.md.
+ * the path can still lie about the time; see docs/system/time.md.
  *
  * The switch "Set time automatically" is the setting "time.auto": while it is off the service sets nothing.
  * The server is the one of /etc/ntp.conf; System Settings changes it with time_server_set(). */

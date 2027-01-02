@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cost of the Linux system calls on MeoOS and on Linux, side by side (docs/syscall-performance.md).
+"""Cost of the Linux system calls on MeoOS and on Linux, side by side (docs/kernel/syscall-performance.md).
 
 usage: tools/syscall-bench.py [options] [filter ...]
 

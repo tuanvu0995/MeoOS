@@ -1,4 +1,4 @@
-//! Clock: world clock, alarms, timer, stopwatch. docs/clock.md describes the app and its data file.
+//! Clock: world clock, alarms, timer, stopwatch. docs/apps/clock.md describes the app and its data file.
 //!
 //! `crate::clock` is everything that can be tested without a screen; here one file per tab draws it,
 //! `editor.rs` is the window of one alarm, `widgets.rs` the pieces the tabs share, and `state.rs` ties them

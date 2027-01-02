@@ -1,4 +1,4 @@
-/* winscale.c - windows at an interface size: see include/winscale.h and docs/ui-scale.md, "Windows". */
+/* winscale.c - windows at an interface size: see include/winscale.h and docs/graphics/ui-scale.md, "Windows". */
 #include "winscale.h"
 #include "gfx.h"
 #include "win_scale.h"

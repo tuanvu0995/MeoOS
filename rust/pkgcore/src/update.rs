@@ -1,4 +1,4 @@
-//! System updates (docs/updates.md): the A/B slot state, and installing a signed update image from the folder
+//! System updates (docs/system/updates.md): the A/B slot state, and installing a signed update image from the folder
 //! `FOLDER`. Everything goes through the kernel's update interface (include/update.h); an installation runs in a
 //! kernel task, so a program only polls its progress and never waits for it.
 

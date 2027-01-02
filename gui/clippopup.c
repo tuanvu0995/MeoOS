@@ -1,4 +1,4 @@
-/* The clipboard history popup (gui/clippopup.h; docs/text-input.md, "Clipboard history"). */
+/* The clipboard history popup (gui/clippopup.h; docs/ui/text-input.md, "Clipboard history"). */
 #include "clippopup.h"
 #include "cliphistory.h"
 #include "clipboard.h"

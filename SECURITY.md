@@ -10,4 +10,4 @@ Report it like any other bug: open a public issue on GitHub. There is no private
 is affected, how to reproduce it and what an attacker gains. Leave out real passwords, keys and personal data.
 
 No response time or fix is promised. What protects what today, and the known gaps, are described in
-[docs/security.md](docs/security.md).
+[docs/security/security.md](docs/security/security.md).

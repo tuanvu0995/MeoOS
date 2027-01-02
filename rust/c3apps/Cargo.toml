@@ -11,7 +11,7 @@ meokit = { path = "../../sdk/rust/meokit" }
 pkgcore = { path = "../pkgcore" }
 printkit = { path = "../printkit", features = ["dialog"] }
 keyvault = { path = "../keyvault" }
-# Quick search: the name index, matching and ranking (docs/search.md)
+# Quick search: the name index, matching and ranking (docs/ui/search.md)
 searchcore = { path = "../searchcore" }
 thumbs = { path = "../thumbs" }
 c3audio = { path = "../c3audio" }
@@ -31,7 +31,7 @@ msh = { path = "../msh" }
 thumbs-helper = { path = "../thumbs-helper" }
 # Calendar: everything it does that needs no screen and no system call (no dependencies of its own).
 calcore = { path = "../calcore" }
-# Contacts: the vCard files, search and order, shared with programs that read the contacts (docs/vcard.md)
+# Contacts: the vCard files, search and order, shared with programs that read the contacts (docs/apps/vcard.md)
 vcard = { path = "../vcard" }
 
 # The VP8 encoder of screen recording (third_party/libvpx); built for ARM64 only so far

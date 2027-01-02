@@ -1,4 +1,4 @@
-/* The system calls of hand-off (include/handoff.h, docs/handoff.md; the sheet and the pending items are in
+/* The system calls of hand-off (include/handoff.h, docs/apps/handoff.md; the sheet and the pending items are in
  * gui/handoff.c). Everything a process gives is checked and copied here, and what it takes is copied out after the
  * display server has let go of it. Which apps take a type is read from what was signed: the table of the system
  * image and the file app.handoff of an installed package. */

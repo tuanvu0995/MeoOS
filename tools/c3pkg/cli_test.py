@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host test of the stable command line of sdk/tools/c3pkg.py (docs/packages.md, "Stable CLI").   make pkg-test
+"""Host test of the stable command line of sdk/tools/c3pkg.py (docs/packages/packages.md, "Stable CLI").   make pkg-test
 
 Builds and signs a package the way another tool would (a subprocess, a throw-away key, a made-up program), then
 checks the result byte for byte against the format, and that every failure is a non-zero exit status with exactly

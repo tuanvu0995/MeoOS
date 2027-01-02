@@ -1,4 +1,4 @@
-/* A driver for a device the system image has none for: QEMU's "edu" (docs/driver-modules.md, "Additional drivers").
+/* A driver for a device the system image has none for: QEMU's "edu" (docs/drivers/driver-modules.md, "Additional drivers").
  * It stands alone, so its name is unknown to the kernel it is loaded into. */
 #include "arch.h"
 #include "driver.h"

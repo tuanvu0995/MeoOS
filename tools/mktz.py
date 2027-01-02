@@ -3,7 +3,7 @@
 
 Reads third_party/tzdata/tzdata.zi (the zic source of one tzdata release in its compact form) and
 tools/tz-cities.txt, and writes one binary table with every zone and link name, the UTC offset changes of
-each zone from 2000 to 2040, and the city list. The format is described in docs/clock.md; the readers are
+each zone from 2000 to 2040, and the city list. The format is described in docs/apps/clock.md; the readers are
 lib/tz.c and sdk/rust/meokit/src/tz.rs.
 
 Usage: tools/mktz.py [-o tzdata.bin] [--links common|all|none] [--zi FILE] [--cities FILE] [--stats]

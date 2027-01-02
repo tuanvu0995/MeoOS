@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of the graphics package on Software's Drivers tab (docs/missing-drivers.md, "The graphics package") in QEMU,
+"""Test of the graphics package on Software's Drivers tab (docs/drivers/missing-drivers.md, "The graphics package") in QEMU,
 on amd64.
 
     make SOC=qemu-pc MODULES=1 IGD=1 IGD_RENDER=1 KEXEC=1 TEST=1 TESTS=1 DRIVER_REPO=/data/drivers BUILD=<dir> all module-tests

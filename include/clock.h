@@ -1,4 +1,4 @@
-/* Wall clock: real time on top of the monotonic platform timer. See docs/time.md. */
+/* Wall clock: real time on top of the monotonic platform timer. See docs/system/time.md. */
 #pragma once
 #include <stdint.h>
 #include <stddef.h>

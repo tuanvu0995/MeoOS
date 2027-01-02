@@ -6,7 +6,7 @@
  * the jacks as they are (which output is in use is the caller's choice, hda_stream.c). Only verbs of the HDA specification are sent, with one
  * exception: Intel's display codec 8086:2816 shows one pin and one converter until its vendor verb makes all of
  * them visible.
- * See docs/audio-design.md, "HDMI and DisplayPort". */
+ * See docs/system/audio-design.md, "HDMI and DisplayPort". */
 #pragma once
 #include "hda_codec.h"
 #include "igd_audio.h"

@@ -1,5 +1,5 @@
 //! POSIX regular expressions, basic and extended, with the GNU additions scripts use (`\+ \? \|` in the basic
-//! syntax, `\w \W \s \S \b \B \< \>`, `\n \t`). See docs/text-tools.md.
+//! syntax, `\w \W \s \S \b \B \< \>`, `\n \t`). See docs/system/text-tools.md.
 //!
 //! Matching never backtracks: all ways through the pattern are followed at once (a Pike VM), so the time is
 //! bounded by pattern size times text length and the memory by the pattern size, whatever the pattern is. The

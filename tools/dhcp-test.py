@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of how a DHCP address is taken into use and checked for a conflict (docs/netif.md, "Address conflicts").
+"""Test of how a DHCP address is taken into use and checked for a conflict (docs/drivers/netif.md, "Address conflicts").
 
 usage: tools/dhcp-test.py [build directory]     (default: build-arm64; build it first)
 

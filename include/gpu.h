@@ -1,4 +1,4 @@
-/* The GPU core (proc/gpu.c) and what a GPU driver gives it (docs/gpu-device.md). The core owns /dev/gpu0, the
+/* The GPU core (proc/gpu.c) and what a GPU driver gives it (docs/graphics/gpu-device.md). The core owns /dev/gpu0, the
  * handle table of each open file, buffer lifetimes, mmap, fences and clean-up; the driver owns what the buffers
  * and commands are. Nothing here assumes virtio. */
 #pragma once
@@ -80,7 +80,7 @@ struct gpu_driver {
 bool gpu_register(const struct gpu_driver *driver);
 bool gpu_registered(void);              /* also true for a driver that was lost since */
 /* The trap handler: the module that occupies these bytes has faulted. If the registered driver is in it, the GPU is
- * given up until the next start (docs/gpu-driver-module.md, "Giving the GPU up"): every open fence signals as
+ * given up until the next start (docs/drivers/gpu-driver-module.md, "Giving the GPU up"): every open fence signals as
  * failed, the driver is not called again and no memory it gave to the GPU is used again. */
 void gpu_module_lost(const void *start, size_t size);
 /* The driver was given up. A driver's task that still runs asks after taking the driver's lock and before it writes
@@ -99,7 +99,7 @@ void gpu_page_free(void *page);
 int  gpu_from_user(struct proc *p, void *dst, uint64_t uaddr, size_t n);
 int  gpu_to_user(struct proc *p, uint64_t uaddr, const void *src, size_t n);
 /* The core's word on one file: true if the process that opened it, which is the caller, is the composer the kernel
- * started, also before it opens /dev/compose, and was not given up (docs/gpu-compositor.md, "Who may compose").
+ * started, also before it opens /dev/compose, and was not given up (docs/graphics/gpu-compositor.md, "Who may compose").
  * Never from anything the program says. It takes the composer's lock: ask before taking a lock of the driver's, and
  * use the answer for this call only. */
 bool gpu_file_composer(const struct gpu_file *f);
@@ -171,7 +171,7 @@ void gpu_fence_publish(struct gpu_fence *fence, bool submitted);
  * gpu_fence_waits_for() and gpu_fence_hold(). */
 int  gpu_fence_fd(struct gpu_fence *fence, struct proc *p);
 
-/* ---- the job queue (proc/gpu_queue.c; docs/gpu-device.md, "The job queue") ----
+/* ---- the job queue (proc/gpu_queue.c; docs/graphics/gpu-device.md, "The job queue") ----
  * For a driver whose device takes one job at a time from the processor: the ioctl queues the job and returns, and
  * a task of the core runs it once its fence's dependencies have signalled. Jobs of one file keep their order.
  * The composer's go first, then the program that has had the least GPU time. A driver whose device queues by

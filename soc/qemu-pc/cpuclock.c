@@ -1,4 +1,4 @@
-/* The PC's side of the processor power front (include/cpupower.h, docs/cpu-power.md): its backends, in order of
+/* The PC's side of the processor power front (include/cpupower.h, docs/platforms/cpu-power.md): its backends, in order of
  * preference, the CPUID helpers they share, and the clock each core is measured to run at. The front picks one
  * backend of each kind and sets up only that one: Intel HWP (cpuclock_hwp.c) or Enhanced SpeedStep
  * (cpuclock_eist.c) for the clock, MWAIT (cpuidle_mwait.c) for deep idle, RAPL (rapl.c) for the energy.

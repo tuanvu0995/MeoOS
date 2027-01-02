@@ -1,4 +1,4 @@
-/* execbuf.h. The checks and their errors follow Linux's i915 (NOTICE.md). On hardware: "State" in docs/intel-render-design.md. */
+/* execbuf.h. The checks and their errors follow Linux's i915 (NOTICE.md). On hardware: "State" in docs/graphics/intel-render-design.md. */
 #include <stddef.h>
 #include <string.h>
 #include "execbuf.h"

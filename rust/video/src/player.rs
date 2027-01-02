@@ -1,5 +1,5 @@
 //! The player process: the one that reads the film. It opens what it needs, gives up every other right and only then
-//! reads the first byte (docs/video.md, "Reading strangers' files").
+//! reads the first byte (docs/apps/video.md, "Reading strangers' files").
 //!
 //!     video --player [--check-restriction] WIDTH HEIGHT VOLUME MUTED START_MS ADDON NAME
 //!

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the file system for the data partition of a boot stick (docs/pc-boot.md, docs/stick-layout.md): a SenFS
+"""Make the file system for the data partition of a boot stick (docs/platforms/pc-boot.md, docs/system/stick-layout.md): a SenFS
 volume of exactly the partition's size. With --ssh-key it holds the public key that may log in as root, an SSH
 server configuration that accepts keys only, and the switch that turns the server on; without, it is empty.
 Writes an image FILE (sparse); the system creates everything else at its first start.
@@ -15,7 +15,7 @@ The key is read from a file outside the repository and ends up only in what is b
 import argparse, os, string, subprocess, sys, tempfile
 
 SSHD_CONFIG = "PasswordAuthentication no\nPermitRootLogin prohibit-password\n"
-SERVICES = "+sshd\n"                    # /etc/services.off: "+name" switches a service on (docs/services.md)
+SERVICES = "+sshd\n"                    # /etc/services.off: "+name" switches a service on (docs/system/services.md)
 
 
 def main():

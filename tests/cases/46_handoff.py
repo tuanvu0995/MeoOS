@@ -1,4 +1,4 @@
-"""Handing data from one app to another (docs/handoff.md) and the contacts permission.
+"""Handing data from one app to another (docs/apps/handoff.md) and the contacts permission.
 
 The package rust/pkg-samples/handoff-pkg sends to itself and writes what happens to the file "log" in its data
 folder. The test app `sample` stands for a system app as the sender; only an image built with TESTS=1 has it."""

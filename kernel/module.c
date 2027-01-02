@@ -1,4 +1,4 @@
-/* Driver modules: drivers in signed files of their own, loaded when the system starts (docs/driver-modules.md).
+/* Driver modules: drivers in signed files of their own, loaded when the system starts (docs/drivers/driver-modules.md).
  *
  * The system image has one of each. Root can install another on the data partition ("module install"), and the next
  * start uses that one, so a driver changes without a new kernel. The way back needs nobody: an installed module that
@@ -676,7 +676,7 @@ static int proc_line(char *b, int max, const char *name, uint32_t version, const
     return n < max ? n : 0;                 /* a line that does not fit is left out */
 }
 
-/* /proc/modules: the interface of this kernel, then a line for each installed module (docs/driver-modules.md) */
+/* /proc/modules: the interface of this kernel, then a line for each installed module (docs/drivers/driver-modules.md) */
 int modules_proc(char *b, int max)
 {
     char hex[65];

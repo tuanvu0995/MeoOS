@@ -70,7 +70,7 @@ impl Decoder {
                 .with_extra_data(stream_info(config)?.into()),
             Codec::Vorbis => params.for_codec(CODEC_ID_VORBIS).with_extra_data(config.into()),
             Codec::Opus => params.for_codec(CODEC_ID_OPUS).with_extra_data(config.into()),
-            // there is no AAC decoder (docs/audio-decoding.md, "Patents")
+            // there is no AAC decoder (docs/apps/audio-decoding.md, "Patents")
             Codec::Aac | Codec::Pcm => return Err(Error::Unsupported),
         };
         Decoder::from_params(&params)

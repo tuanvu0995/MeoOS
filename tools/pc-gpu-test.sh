@@ -1,4 +1,4 @@
-# The film and composer measurements of a test machine, in one command (docs/pc-gpu-test.md). Run as root:
+# The film and composer measurements of a test machine, in one command (docs/graphics/pc-gpu-test.md). Run as root:
 #
 #   sh /data/composer/pc-gpu-test.sh [--all] [--force] [--no-composer]
 #

@@ -1,4 +1,4 @@
-/* Names and paths of the helper programs of installed apps (include/helper.h, docs/helpers.md) */
+/* Names and paths of the helper programs of installed apps (include/helper.h, docs/packages/helpers.md) */
 #include "helper.h"
 #include "helper_name.h"
 #include <string.h>

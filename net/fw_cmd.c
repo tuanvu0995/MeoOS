@@ -1,4 +1,4 @@
-/* The "firewall" command, with the words of ufw (docs/firewall.md). Root only. */
+/* The "firewall" command, with the words of ufw (docs/network/firewall.md). Root only. */
 #include "fw.h"
 #include "pkg.h"
 #include "shell.h"

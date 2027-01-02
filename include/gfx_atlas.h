@@ -1,5 +1,5 @@
 /* gfx_atlas.h - the atlases and icon masks of the interface sizes 90, 125 and 150 %, as the image holds them:
- * packed, one block for each size and one for all icon masks (docs/ui-scale.md). */
+ * packed, one block for each size and one for all icon masks (docs/graphics/ui-scale.md). */
 #pragma once
 #include <stdbool.h>
 #include "gfx.h"

@@ -1,4 +1,4 @@
-//! The codec add-on (docs/codecs.md), the part that runs without privileges: get the Debian packages of the pinned
+//! The codec add-on (docs/packages/codecs.md), the part that runs without privileges: get the Debian packages of the pinned
 //! list over HTTPS from snapshot.debian.org and unpack the files the list
 //! names into one folder. Nothing here is trusted: the kernel checks every file again before it installs it
 //! (kernel/pkg_codecs.c). A download that stopped is continued, and a package that was unpacked, or whose files are

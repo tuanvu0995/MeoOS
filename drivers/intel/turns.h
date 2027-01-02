@@ -1,4 +1,4 @@
-/* How much GPU memory each program has (docs/intel-render-design.md, "Sharing the GPU"). A program is named by a
+/* How much GPU memory each program has (docs/graphics/intel-render-design.md, "Sharing the GPU"). A program is named by a
  * number the kernel gives (its user and application). Whose turn it is to run, and a program that keeps hanging
  * the engine, are the core's job queue (proc/gpu_sched.h). Plain bookkeeping: the caller serialises the calls. */
 #pragma once

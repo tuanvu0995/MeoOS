@@ -1,4 +1,4 @@
-/* The job queue of the GPU core (include/gpu.h; docs/gpu-device.md, "The job queue"): a driver's submission is
+/* The job queue of the GPU core (include/gpu.h; docs/graphics/gpu-device.md, "The job queue"): a driver's submission is
  * queued and its ioctl returns; the task "gpuq" hands the jobs to the driver, one at a time, in the order
  * gpu_sched.c chooses. Every job's fence is signalled: by the driver once it has run, else here as failed.
  *

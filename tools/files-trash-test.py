@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QEMU test of the Trash in Files (docs/ui-guide.md, "Files"): moving to the Trash, the Trash view, its
+"""QEMU test of the Trash in Files (docs/ui/ui-guide.md, "Files"): moving to the Trash, the Trash view, its
 actions and the dialogs that delete for good.
 
 usage: tools/files-trash-test.py [build directory] [--shots <directory>]     (default: build-arm64)

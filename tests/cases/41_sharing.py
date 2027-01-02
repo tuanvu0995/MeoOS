@@ -1,4 +1,4 @@
-"""Folders shared on the local network (docs/sharing.md): the confinement of the server, the dialogs, and the
+"""Folders shared on the local network (docs/network/sharing.md): the confinement of the server, the dialogs, and the
 server itself as other machines use it, through a port that QEMU forwards on 127.0.0.1.
 
 The screen is saved along the way (share-*.png in the output folder), to compare with the design.

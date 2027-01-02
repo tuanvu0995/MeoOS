@@ -1,4 +1,4 @@
-//! Installed apps (signed `.c3pkg` packages, docs/packages.md): list, verify, install and remove.
+//! Installed apps (signed `.c3pkg` packages, docs/packages/packages.md): list, verify, install and remove.
 //! Thin bindings to the C library for apps (user/lib/pkg.c), which asks the kernel: every check on a package
 //! is made there, by the one installer (kernel/pkg.c). Installing and removing need the "system" permission,
 //! and root or an administrator's approval (crate::admin).

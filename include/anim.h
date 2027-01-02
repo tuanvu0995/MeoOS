@@ -1,5 +1,5 @@
 /* anim.h - transitions of windows: which pose (rectangle and opacity) to draw at a given time.
- * See docs/animations.md.
+ * See docs/ui/animations.md.
  *
  * This is only the arithmetic. It draws nothing, reads no clock and starts no timer: the caller passes the
  * monotonic time in microseconds (platform_time_us) and asks for one step per frame. With no transition

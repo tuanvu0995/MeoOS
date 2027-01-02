@@ -1,5 +1,5 @@
 /* What is recorded about an installed package (pkg.info), and what that says about shared libraries: who needs
- * one, and whether what is installed satisfies an app (include/pkg.h; docs/packages.md, "Dependencies"). Reads
+ * one, and whether what is installed satisfies an app (include/pkg.h; docs/packages/packages.md, "Dependencies"). Reads
  * only root-owned files and takes no lock: the installer (kernel/pkg.c) holds its own, and pkg_dependencies() may
  * be asked by anybody. */
 #include "kernel.h"

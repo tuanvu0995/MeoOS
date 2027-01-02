@@ -62,7 +62,7 @@ static const char *ended_s(const struct service *s, char *buf, size_t n)
     return buf;
 }
 
-/* One line per service; fields are separated by one space and OWNER stays last (docs/services.md) */
+/* One line per service; fields are separated by one space and OWNER stays last (docs/system/services.md) */
 int init_proc_services(char *b, int max)
 {
     int n = ksnprintf(b, (size_t)max, "NAME STATE PID START RESTARTS LAST_END UPTIME_S RSS_KB BOOT ENDED_S OWNER\n");

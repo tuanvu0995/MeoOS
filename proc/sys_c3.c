@@ -523,7 +523,7 @@ static int coord(uint64_t v)
     return n < -32768 ? -32768 : n > 32767 ? 32767 : n;
 }
 
-/* win_gpu_attach, _present, _detach (include/win.h; docs/gpu-window-buffers.md) */
+/* win_gpu_attach, _present, _detach (include/win.h; docs/graphics/gpu-window-buffers.md) */
 static long win_gpu_ctl(struct proc *p, int id, uint64_t op, uint64_t arg)
 {
     if (op == 28) return win_gpu_detach(id, (int)arg) ? -C3_EINVAL : 0;
@@ -942,7 +942,7 @@ SYSCALL(C3_clip_set_secret, PERM_NONE, sys_clip_set_secret);
 static long sys_clip_clear_own(struct proc *p, const uint64_t *a) { return win_clip_clear_own(); }
 SYSCALL(C3_clip_clear_own, PERM_NONE, sys_clip_clear_own);
 
-/* May p read the clipboard now? A paste the user just made needs no permission (docs/sandbox-design.md,
+/* May p read the clipboard now? A paste the user just made needs no permission (docs/security/sandbox-design.md,
  * "Paste"); anything else is the app's own reading and needs "clipboard". A masked or restricted process gets
  * nothing from a paste. *by_paste: the paste is what allowed it, and *serial is the pasted content. */
 static int clip_may_read(struct proc *p, bool use, bool *by_paste, uint32_t *serial)

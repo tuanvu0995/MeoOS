@@ -5,7 +5,7 @@
 //! serve_media(&mut Stdio::open(), |file, side| answer(file, side, thumbs_helper::unzip));
 //! ```
 //!
-//! The program that wants the previews starts it with `Command::no_permissions` (docs/images.md, "Previews").
+//! The program that wants the previews starts it with `Command::no_permissions` (docs/apps/images.md, "Previews").
 #![no_std]
 #![forbid(unsafe_code)]
 

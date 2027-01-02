@@ -16,7 +16,7 @@ pub struct State;
 
 /// The name to show for a poster. Only the system's own programs get a friendly name: an installed app is
 /// shown as `app:<id>` whatever it calls itself, so it cannot pass for a part of the system
-/// (docs/notifications.md, "Identity").
+/// (docs/ui/notifications.md, "Identity").
 fn title(poster: &notify::Poster) -> String {
     match app_names::system_name(&poster.name).filter(|_| poster.system) {
         Some(n) => String::from(n),

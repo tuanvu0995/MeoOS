@@ -1,7 +1,7 @@
 /* The Wi-Fi service (kernel/wifi.c): the one owner of a Wi-Fi adapter. A driver hands its adapter over and
  * gives it the frames it receives; the service runs the Wi-Fi core (include/wifi.h) in its own task, adds the
  * adapter to the network as a wl interface, joins the networks the user chose and remembers them. The `wifi`
- * command and System Settings (the C3_wifi_* calls, include/netapi.h) drive it. See docs/wifi.md. */
+ * command and System Settings (the C3_wifi_* calls, include/netapi.h) drive it. See docs/drivers/wifi.md. */
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

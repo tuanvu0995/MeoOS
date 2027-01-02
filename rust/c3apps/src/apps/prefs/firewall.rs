@@ -1,5 +1,5 @@
 //! Firewall: the switch, the rules in the order they are tried, and what services and apps have opened
-//! (docs/firewall.md). The switch and the rules are a draft that Apply saves, with an administrator's consent;
+//! (docs/network/firewall.md). The switch and the rules are a draft that Apply saves, with an administrator's consent;
 //! taking an app's port back takes effect at once. Design: firewall-light.png, firewall-dark.png.
 use crate::pkg;
 use meokit::appicon;

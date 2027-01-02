@@ -1,5 +1,5 @@
 //! Task Manager: titled panels for CPU, memory and network, and the process table (design-system.md,
-//! "Task Manager"). See docs/taskmgr.md.
+//! "Task Manager"). See docs/apps/taskmgr.md.
 //!
 //! It samples once a second, keeps history in fixed ring buffers and asks the toolkit for its next frame
 //! only when the next sample is due. What it knows about a task, and every decision about one, is in

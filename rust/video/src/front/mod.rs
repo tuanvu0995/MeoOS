@@ -1,6 +1,6 @@
 //! The front part: the process that was started. It opens files and parses none of them: what is in a film or a
 //! subtitle file is read by the player process alone, and even the size of a film comes from a helper without rights
-//! (docs/video.md, "Reading strangers' files"). It has a window only when there is no film to show: at the start
+//! (docs/apps/video.md, "Reading strangers' files"). It has a window only when there is no film to show: at the start
 //! without a file, under the Open window, and to say why a file cannot be played.
 
 mod addon;

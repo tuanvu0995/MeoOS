@@ -1,7 +1,7 @@
 /* The listening sockets of services with "start = demand". init opens one, waits for the first connection
  * without polling, starts the service and lets it take the socket; the service accepts the connection
  * itself. When the service ends, the socket stays with init, or is opened anew if the service did not end
- * on purpose. docs/services.md, "Start on demand".
+ * on purpose. docs/system/services.md, "Start on demand".
  *
  * Init is woken through the socket's netconn callback: the callback lwIP installed is kept and called first,
  * so poll() and accept() work as before. A connection accepted from such a socket inherits the callback,

@@ -1,6 +1,6 @@
 //! The Voice Recorder's logic without its window: names of recordings, the list, rename and delete rules,
 //! when to write the header and when to stop, and the arithmetic of playing and seeking
-//! (docs/audio-design.md, "Voice Recorder"). No file access, no sound and no clock in here: the app passes
+//! (docs/system/audio-design.md, "Voice Recorder"). No file access, no sound and no clock in here: the app passes
 //! in what it read and does what it is told, so all of this is tested on the host (`tools/audio-test.sh`).
 
 use crate::wav;

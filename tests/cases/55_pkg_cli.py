@@ -1,4 +1,4 @@
-"""The terminal's package and update commands (docs/packages.md, "Stable CLI"; docs/updates.md).
+"""The terminal's package and update commands (docs/packages/packages.md, "Stable CLI"; docs/system/updates.md).
 
 The sample rust/pkg-samples/hello-pkg is built on this computer and put into /data/inbox of the machine's disk.
 Root installs and removes it; an ordinary user, bob, is asked for an administrator on the terminal first. The

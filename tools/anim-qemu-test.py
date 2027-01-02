@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QEMU test of window transitions against what must interrupt them (docs/animations.md, "Test").
+"""QEMU test of window transitions against what must interrupt them (docs/ui/animations.md, "Test").
 
 usage: tools/anim-qemu-test.py [build directory]        (default: build-arm64)
 

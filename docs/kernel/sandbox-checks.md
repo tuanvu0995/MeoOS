@@ -2,7 +2,7 @@
 
 Which code says no to a sandboxed or restricted process, in what order, and how a permission question gets to
 the screen. The permissions, the manifest and the path rule are described in
-[sandbox-design.md](../sandbox-design.md). This page assumes [system-call-path.md](system-call-path.md).
+[sandbox-design.md](../security/sandbox-design.md). This page assumes [system-call-path.md](system-call-path.md).
 
 **Covers:** `proc/syscall.c` (`dispatch`, `user_path`), `proc/restrict.c`, `proc/sys_restrict.c`,
 `include/perm.h`, `kernel/sandbox.c`, `kernel/sandbox_sys.c`, `net/net_syscalls.c` (`allowed`),
@@ -39,7 +39,7 @@ flowchart TB
 
 - **The restriction table** (`proc/restrict.c`) lists what such a process may call, and which arguments (no
   `PROT_EXEC`, only some `ioctl` requests). Everything else is `-EPERM` with no question.
-  Levels and masks: [sandbox-design.md](../sandbox-design.md#restricted-processes), [helpers.md](../helpers.md).
+  Levels and masks: [sandbox-design.md](../security/sandbox-design.md#restricted-processes), [helpers.md](../packages/helpers.md).
 - **A class** is named in the `SYSCALL()` registration. `perm_check` maps it to a permission with
   `class_to_perm`. `PERM_SYSTEM` maps to nothing, so a sandboxed app always gets `-EACCES`.
 
@@ -51,7 +51,7 @@ A call registered with `PERM_NONE` can still be checked, because the answer depe
 |---|---|---|
 | any path argument | `user_path` and the `*at` calls | no-files mask, then `perm_check_path` |
 | sockets by family | `allowed()` in `net/net_syscalls.c` | local families pass, others need `PERM_NETWORK` |
-| incoming connections | `may_listen()` in `net/net_syscalls.c` | `listen`, `accept`, raw sockets and datagram binds to a chosen port also need `PERM_NET_LISTEN` ([network.md](../network.md#incoming-connections)) |
+| incoming connections | `may_listen()` in `net/net_syscalls.c` | `listen`, `accept`, raw sockets and datagram binds to a chosen port also need `PERM_NET_LISTEN` ([network.md](../network/network.md#incoming-connections)) |
 | device files | `sys_openat` | a device may name its own class (`devfile.perm`) |
 | sound (`AUDIO=1` builds) | `audio/dev_dsp.c` | opening to record asks for the microphone |
 | starting a program | `sys_launch`, `sys_spawn` | `perm_check_launch`, installed apps spawn only their helpers |
@@ -61,7 +61,7 @@ A call registered with `PERM_NONE` can still be checked, because the answer depe
 | sandbox calls | `kernel/sandbox_sys.c` | changing grants: `prefs` only, answering: `permd` only |
 
 `perm_check_path` asks `sbx_core_path` first. It answers `SBX_PATH_OK`, `SBX_PATH_NEVER`
-([path rule](../sandbox-design.md#path-rule)) or the permission that is needed. The kernel checks and uses its
+([path rule](../security/sandbox-design.md#path-rule)) or the permission that is needed. The kernel checks and uses its
 own copy of the path, so another thread cannot change it in between.
 
 ## How a question reaches the user
@@ -93,7 +93,7 @@ sequenceDiagram
 - A kill ends the asking task where it sleeps, and the queue drops its stale question. A signal does not end the
   wait: its handler runs after the answer.
 
-Queue limits and timeouts: [the first-use prompt](../sandbox-design.md#the-first-use-prompt).
+Queue limits and timeouts: [the first-use prompt](../security/sandbox-design.md#the-first-use-prompt).
 
 A system service can also ask for another app (`C3_sbx_request_for`), without the window condition.
 

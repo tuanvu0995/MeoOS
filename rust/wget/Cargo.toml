@@ -3,7 +3,7 @@ name = "wget"
 version = "0.1.0"
 edition = "2021"
 license = "AGPL-3.0-or-later"
-description = "The wget program of MeoOS: download over HTTP and HTTPS (docs/https.md)"
+description = "The wget program of MeoOS: download over HTTP and HTTPS (docs/network/https.md)"
 
 [[bin]]
 name = "wget"

@@ -1,4 +1,4 @@
-/* barmenu.h - which menus the top bar shows for a window, and in which order (docs/gui.md, "The top bar").
+/* barmenu.h - which menus the top bar shows for a window, and in which order (docs/graphics/gui.md, "The top bar").
  * The app declares its own (gui/appmenu.h); the system adds what every window has. Pure, also built on the
  * development computer (tools/test-input.sh). */
 #pragma once

@@ -1,4 +1,4 @@
-//! Software's Available and Repositories tabs (docs/repositories.md): what the added repositories offer, with
+//! Software's Available and Repositories tabs (docs/packages/repositories.md): what the added repositories offer, with
 //! Install and Update, and the repositories themselves, with Add, Remove and the view of a changed key. The work
 //! is pkgcore's (`repo`), in a thread for each request (task.rs), so that this window goes on drawing; what a
 //! server sends is read by pkgcore's sandboxed reader, never here. This file is only what is shown.

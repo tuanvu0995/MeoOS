@@ -176,7 +176,7 @@ def test_task_manager_lists_and_ends_tasks(vm):
     vm.sh('burn 120 &')
     w = vm.launch('taskmgr', 'Task Manager')
     check(vm.wait_text('burn', w), "the burn task is not listed")
-    vm.key('a')                                 # a sleeping system task is listed only with "All" (docs/taskmgr.md)
+    vm.key('a')                                 # a sleeping system task is listed only with "All" (docs/apps/taskmgr.md)
     check(vm.wait_text('gui', w), "the display server is not listed with all tasks shown")
     vm.click_text('burn', w)
     vm.click_text('End task', w)

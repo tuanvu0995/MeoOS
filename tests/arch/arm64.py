@@ -1,5 +1,5 @@
 """ARM64 on QEMU's "virt" machine. Everything the tests need to know about one architecture is in this file;
-see docs/testing.md ("Adding an architecture")."""
+see docs/development/testing.md ("Adding an architecture")."""
 
 SOC = 'qemu-virt'                       # make SOC=...
 UNAME = ('arm64', 'QEMU virt')          # what `uname -a` names: architecture and machine

@@ -1,6 +1,6 @@
 //! The Updates page of System Settings: shows the A/B slot state and installs a signed
 //! update image from the folder `FOLDER` of the data partition. Everything it shows and does goes through the kernel's
-//! update interface (include/update.h, docs/updates.md); the installation runs in a kernel task,
+//! update interface (include/update.h, docs/system/updates.md); the installation runs in a kernel task,
 //! so the page only polls its progress and never waits for it. Before an installation the system asks
 //! for an administrator: the page only names the image, the dialog and the password are the system's.
 use meokit::fs;

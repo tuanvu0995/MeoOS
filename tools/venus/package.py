@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the package meo-vulkan and the Vulkan sample programs as app packages (docs/vulkan-package.md). ARM64 with Mesa's Venus, amd64 with its Intel driver ANV.
+"""Make the package meo-vulkan and the Vulkan sample programs as app packages (docs/graphics/vulkan-package.md). ARM64 with Mesa's Venus, amd64 with its Intel driver ANV.
 
     tools/venus/package.py --tree <tree> --sysroot <dir> --keys <build>/keys --out <dir>
     tools/venus/package.py --arch x86_64 --tree <tree> --keys <build>/keys --out <dir>

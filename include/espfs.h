@@ -1,5 +1,5 @@
 /* A fresh FAT32 system partition with the files a firmware and the kernel need (lib/espfs.c,
- * docs/installer-design.md). The kernel side of tools/mkesp.py: 512-byte sectors, one sector per cluster, 8.3
+ * docs/system/installer-design.md). The kernel side of tools/mkesp.py: 512-byte sectors, one sector per cluster, 8.3
  * names. No heap and no kernel services, so it is tested on the build host (tests/host/espfs_test.c). */
 #pragma once
 #include "gpt.h"

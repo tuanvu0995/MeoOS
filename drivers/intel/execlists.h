@@ -1,10 +1,10 @@
-/* The engine back end of the render side (docs/intel-render-design.md, "Engine back end"): one batch at a time on
+/* The engine back end of the render side (docs/graphics/intel-render-design.md, "Engine back end"): one batch at a time on
  * the render or the copy engine, by execlist submission, waited for by polling.
  *
  * The machine is reached through struct igd_hw and struct igd_mem only, so it runs against the mock of
  * tests/host/execlists_test.c. No register is touched before the first submission.
  *
- * On hardware: "State" in docs/intel-render-design.md. */
+ * On hardware: "State" in docs/graphics/intel-render-design.md. */
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -49,7 +49,7 @@ struct igd_hw {
 #define EL_HWSP_PAGES       2                           /* one status page per engine */
 /* The part of the global GTT the engines' memory is mapped in: from 512 MB on, far above the firmware's block and
  * the 256 MB aperture the display driver allocates from. Which range is taken, and what may be in its entries, is
- * decided by choose_range() (docs/intel-render-design.md, "Where in the global GTT"). */
+ * decided by choose_range() (docs/graphics/intel-render-design.md, "Where in the global GTT"). */
 #define EL_GGTT_ENTRY       GGTT_RENDER_ENTRY   /* below it is the display's (ggtt.h) */
 #define EL_GGTT_SEARCH_END  0x40000u                    /* a 2 MB table, the smallest taken, ends here */
 #define EL_GGTT_SEARCH_STEP 0x400u
@@ -138,7 +138,7 @@ struct igd_execlists {
     uint32_t seen_fault[3];
     uint32_t seen_at[2][3];
     uint8_t moving[2];                              /* looks in a row at which the engine had moved */
-    /* The GT clock (docs/intel-render-design.md, "The GT clock"). 'on': the take-over found a usable range and the
+    /* The GT clock (docs/graphics/intel-render-design.md, "The GT clock"). 'on': the take-over found a usable range and the
      * requests are ours until the engines are put back. 'asked': the last one, in the units of clock.h; 0: none. */
     struct {
         bool on, armed;                             /* armed: a call of igd_execlists_idle() is on its way */
@@ -187,7 +187,7 @@ bool igd_execlists_choose(struct igd_execlists *e);
 /* Put the engines back (with give_back set, the release of a whole file does this by itself): reset them, give the registers their old values and unmap the status pages. Does nothing
  * while a context has an image. The next submission takes the engines over again. */
 void igd_execlists_stop(struct igd_execlists *e);
-/* The last stop, before a kexec, a restart or a power-off (docs/intel-render-design.md, "Stopping for a kexec or a
+/* The last stop, before a kexec, a restart or a power-off (docs/graphics/intel-render-design.md, "Stopping for a kexec or a
  * restart"). May be called with interrupts off and the other cores parked, whatever those were doing: takes no lock,
  * does not sleep, and every wait is bounded. Refuses further submissions, gives a running batch EL_STOP_WAIT_US,
  * resets both engines, gives the registers their old values and clears the global GTT range. True: the GPU reaches

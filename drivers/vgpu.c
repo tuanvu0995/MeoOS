@@ -2,7 +2,7 @@
  * control queue is in vgpu_queue.c and the display backend (the 2D commands) in vgpu_display.c; all go through
  * vgpu_core.h. PCI, because the host-visible window of 3D is a PCI shared memory region, which virtio-mmio
  * devices on this machine do not have. QEMU options: -device virtio-gpu-pci (display only) or
- * -device virtio-gpu-gl-pci,hostmem=256M,blob=true,venus=true (display and Vulkan), docs/virtio-gpu.md.
+ * -device virtio-gpu-gl-pci,hostmem=256M,blob=true,venus=true (display and Vulkan), docs/graphics/virtio-gpu.md.
  *
  * Completion comes by interrupt (polled where the line cannot be routed). The map of the window is touched with
  * interrupts masked; everything else here is per call. */

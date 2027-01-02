@@ -1,5 +1,5 @@
 /* What is on a disk: its partition table, its partitions and whether an operating system lives there
- * (lib/diskscan.c, docs/internal-disks.md). Only reads. No heap and no kernel services, so the same code is
+ * (lib/diskscan.c, docs/drivers/internal-disks.md). Only reads. No heap and no kernel services, so the same code is
  * tested on the build host (tests/host/diskscan_test.c).
  *
  * The disks are somebody else's: every field is checked, and what cannot be read or understood counts against

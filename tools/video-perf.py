@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What playing costs in the running system (docs/video.md, "Cost"): processor time, pictures dropped and memory for
+"""What playing costs in the running system (docs/apps/video.md, "Cost"): processor time, pictures dropped and memory for
 VP9 and AV1 films of 1280x720 and 1920x1080 at 30 pictures a second, with sound.
 
 usage: python3 tools/video-perf.py [--dir DIR] BUILD

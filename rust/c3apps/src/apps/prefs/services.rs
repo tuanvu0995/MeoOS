@@ -1,5 +1,5 @@
 //! Services: the background tasks of apps, each with its switch, and the system's services. What there is and
-//! how it stands comes from /proc/services; the switch is the service manager's (docs/services.md). Whether an
+//! how it stands comes from /proc/services; the switch is the service manager's (docs/system/services.md). Whether an
 //! app may run in the background at all is a permission, set on the Privacy page.
 use crate::pkg;
 use meokit::appicon;
@@ -44,7 +44,7 @@ struct App {
     icon: Option<Vec<u8>>,
 }
 
-/// One line of /proc/services (docs/services.md): the fields the page shows.
+/// One line of /proc/services (docs/system/services.md): the fields the page shows.
 struct Service {
     name: String,
     state: String,

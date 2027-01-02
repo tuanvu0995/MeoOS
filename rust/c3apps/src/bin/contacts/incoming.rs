@@ -1,4 +1,4 @@
-//! What to do with a vCard that another app handed over (docs/handoff.md). Pure; the bytes are untrusted.
+//! What to do with a vCard that another app handed over (docs/apps/handoff.md). Pure; the bytes are untrusted.
 
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
@@ -22,7 +22,7 @@ pub enum Incoming {
 }
 
 /// The most items kept here. The system holds one more for the app and says "busy" to senders after that; an item
-/// it holds is dropped after 60 s (docs/handoff.md), so what has been fetched is kept here, in order.
+/// it holds is dropped after 60 s (docs/apps/handoff.md), so what has been fetched is kept here, in order.
 pub const MAX_WAITING: usize = 8;
 
 /// Items fetched from the system that have not been shown yet, oldest first.

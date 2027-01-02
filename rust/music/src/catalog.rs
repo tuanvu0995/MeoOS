@@ -1,5 +1,5 @@
 //! The music on disk and what the app keeps about it: the library and its scan, playlists, favourites and play
-//! counts, and the extra folders. Formats: docs/music.md, "Files".
+//! counts, and the extra folders. Formats: docs/apps/music.md, "Files".
 
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -57,7 +57,7 @@ pub fn load(path: &str) -> Option<Vec<u8>> {
 }
 
 /// What a song file says about itself; `None` when it is not sound that can be played. The one place where the
-/// app reads tags: it moves to the song helper process (docs/audio-decoding.md).
+/// app reads tags: it moves to the song helper process (docs/apps/audio-decoding.md).
 fn read_tags(path: &str, picture: Option<&str>) -> Option<Details> {
     let (info, tags) = songfile::describe(FileSource::open(path)?).ok()?;
     // a tag can hold line breaks and other control characters, which no list shows

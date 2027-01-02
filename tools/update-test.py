@@ -17,7 +17,7 @@ QEMU_SMP in the environment sets the number of cores (default 2).
 
 Needs qemu-system-aarch64, the cross compiler and python3. Uses no network ports: the console is a
 pipe and update files reach the guest through QEMU's fw_cfg ("update fetch"). The disk image and
-every other file it writes are below <build dir>. See docs/updates.md."""
+every other file it writes are below <build dir>. See docs/system/updates.md."""
 import atexit, glob, hashlib, os, re, shutil, struct, subprocess, sys, threading, time, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

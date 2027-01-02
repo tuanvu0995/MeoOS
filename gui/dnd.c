@@ -1,6 +1,6 @@
 /* dnd.c - drag and drop inside the display server: the one drag, its data, the token of the last drop and the
  * plate beside the pointer (include/win.h, "Drag and drop"; gui/dnd.h for the boundary to compositor.c;
- * docs/gui.md, "Drag and drop").
+ * docs/graphics/gui.md, "Drag and drop").
  *
  * All state is guarded by the display server's lock. Nothing here waits for an app: a window that has not
  * answered refuses. The data of a drag lies in whole pages, at most WIN_DRAG_DATA_MAX bytes, and is freed on every

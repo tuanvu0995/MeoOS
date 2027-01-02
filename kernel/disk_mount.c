@@ -1,4 +1,4 @@
-/* Mounted volumes of other disks (docs/disks-design.md 4.3): which partition of which disk is where. The list of
+/* Mounted volumes of other disks (docs/system/disks-design.md 4.3): which partition of which disk is where. The list of
  * disks gives the view (disk_volume_open(), which decides whether it can be written); the VFS mounts it. */
 #include "kernel.h"
 #include "ksync.h"

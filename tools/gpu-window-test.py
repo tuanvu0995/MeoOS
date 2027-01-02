@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Windows that show GPU buffers (docs/gpu-window-buffers.md), in QEMU without a GPU.
+"""Windows that show GPU buffers (docs/graphics/gpu-window-buffers.md), in QEMU without a GPU.
 
     make SOC=qemu-pc MODULES=1 IGD=1 IGD_RENDER=1 KEXEC=1 TESTS=1 TEST=1 BUILD=<dir> all module-tests
     tools/gpu-window-test.py <dir>

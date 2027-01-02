@@ -1,5 +1,5 @@
 /* Host-side tests of the table of what plays (gui/media_core.c): what a hostile app can send, and the rules of
- * docs/media-controls.md. Run with tools/media-test.sh (needs only the build machine's C compiler). */
+ * docs/ui/media-controls.md. Run with tools/media-test.sh (needs only the build machine's C compiler). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

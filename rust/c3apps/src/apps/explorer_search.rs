@@ -1,4 +1,4 @@
-//! Files: the search box also looks in the folders below the one shown (docs/search.md, "Search in Files").
+//! Files: the search box also looks in the folders below the one shown (docs/ui/search.md, "Search in Files").
 //! The open folder is filtered at once; a moment after the last key the walk of quick search (`searchcore`)
 //! starts, a slice in every frame, and its matches follow as rows. Nothing is indexed or kept afterwards.
 

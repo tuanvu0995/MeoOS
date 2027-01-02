@@ -1,7 +1,7 @@
 /* Sound over HDMI and DisplayPort: what the graphics driver does for the sound driver. The display codec of the
  * HDA controller carries samples to a port, but only the graphics unit can let them into the picture signal.
  *
- * The Intel implementation is drivers/intel/hdmi_audio_c3os.c, built with IGD_AUDIO=1 (docs/intel-gpu-design.md,
+ * The Intel implementation is drivers/intel/hdmi_audio_c3os.c, built with IGD_AUDIO=1 (docs/graphics/intel-gpu-design.md,
  * "HDMI sound"). It registers itself with audio/igd_audio.c; until then, and in every other build, the functions fail,
  * so the sound driver leaves the display codec as it is. Functions return 0 or a negative errno
  * (C3_E*). Task context. */

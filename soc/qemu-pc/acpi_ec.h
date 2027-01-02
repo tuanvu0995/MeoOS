@@ -1,4 +1,4 @@
-/* The embedded controller of a laptop and what hangs on it: battery, charger, lid (docs/pc-boot.md, "Battery,
+/* The embedded controller of a laptop and what hangs on it: battery, charger, lid (docs/platforms/pc-boot.md, "Battery,
  * charger and lid"). No AML is run. acpi_ec_scan() finds by their bytes in the DSDT what Linux gets from the
  * namespace; the EC, its SMBus host controller and the Smart Battery are then talked to directly, as the ACPI and
  * Smart Battery specifications describe them. Pure logic over port callbacks, so a fake EC tests it on the

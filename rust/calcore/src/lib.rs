@@ -1,7 +1,7 @@
 //! Calendar logic without any OS or toolkit dependency: civil date math, reading and writing iCalendar
 //! (RFC 5545) files, expanding repeating events and finding the next reminder. The Calendar app is a window on
 //! top of this crate; the crate itself builds for the host (`cargo test`) and for MeoOS unchanged.
-//! Design, the supported file-format subset and the limits are in docs/calendar.md.
+//! Design, the supported file-format subset and the limits are in docs/apps/calendar.md.
 #![no_std]
 
 extern crate alloc;

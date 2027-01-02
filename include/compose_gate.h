@@ -1,4 +1,4 @@
-/* Who may open /dev/compose and draw the screen (proc/composer.c, docs/gpu-device.md). The rule alone, without the
+/* Who may open /dev/compose and draw the screen (proc/composer.c, docs/graphics/gpu-device.md). The rule alone, without the
  * kernel's types, so that tests/host/compose_gate_test.c can walk through it. */
 #pragma once
 #include <stdbool.h>

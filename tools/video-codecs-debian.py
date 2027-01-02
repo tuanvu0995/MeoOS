@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Debian's FFmpeg for the tests of the codec add-on (docs/video.md, "The codec add-on"). Nothing it downloads is
+"""Debian's FFmpeg for the tests of the codec add-on (docs/apps/video.md, "The codec add-on"). Nothing it downloads is
 committed or goes into an image that is handed out: it is Debian's software, with its own licences and patents.
 
     video-codecs-debian.py libs <dir>      FFmpeg's libraries and all they load, as the add-on lays them out on a

@@ -1,4 +1,4 @@
-/* System calls that install and remove device firmware (include/c3os_syscall.h, docs/firmware.md). Firmware is fed
+/* System calls that install and remove device firmware (include/c3os_syscall.h, docs/drivers/firmware.md). Firmware is fed
  * to hardware by the kernel, so root does it, or a program with an administrator's consent to exactly this file
  * under exactly this name, and only for a name a driver has asked for. */
 #include "kernel.h"

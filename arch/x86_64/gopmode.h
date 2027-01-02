@@ -1,4 +1,4 @@
-/* Which of the firmware's screen modes to start in (docs/pc-boot.md, "The screen mode"). Pure functions, used by
+/* Which of the firmware's screen modes to start in (docs/platforms/pc-boot.md, "The screen mode"). Pure functions, used by
  * the UEFI stage (efi.c) and tested on the build host (tests/host/gopmode_test.c). No statics: an image started
  * from a system slot has no memory for them. */
 #pragma once

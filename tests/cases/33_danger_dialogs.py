@@ -1,4 +1,4 @@
-"""The rule of a dialog whose button destroys something (docs/ui-guide.md, "Keyboard focus"): the focus starts
+"""The rule of a dialog whose button destroys something (docs/ui/ui-guide.md, "Keyboard focus"): the focus starts
 on Cancel, Enter never presses the red button, not even with the ring on it, and Space presses what has the
 ring. Delete permanently and Empty Trash of Files; the Replace question of the file chooser is the same dialog."""
 import time

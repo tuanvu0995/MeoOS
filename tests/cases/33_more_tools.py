@@ -1,4 +1,4 @@
-"""The second group of small commands, the pagers in a pipeline, and watch (docs/text-tools.md)."""
+"""The second group of small commands, the pagers in a pipeline, and watch (docs/system/text-tools.md)."""
 import time
 from c3test import *
 

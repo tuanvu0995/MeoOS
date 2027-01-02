@@ -1,4 +1,4 @@
-/* The alarm table as seen by processes: system calls 0x1080-0x1083 (include/alarm.h, docs/alarms.md).
+/* The alarm table as seen by processes: system calls 0x1080-0x1083 (include/alarm.h, docs/system/alarms.md).
  *
  * The entries a process reaches are those of its own app and user. App id, origin and user come from the
  * kernel's record of the caller (proc->app_id, is_system and exe, set by the loader from where the program

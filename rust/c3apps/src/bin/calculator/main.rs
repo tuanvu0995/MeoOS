@@ -1,5 +1,5 @@
 //! Calculator: a running bill, like a paper tape. Each line has an operator and an expression; Enter adds it to
-//! the total. docs/calculator.md describes the app.
+//! the total. docs/apps/calculator.md describes the app.
 //!
 //! `dec.rs` (exact decimal numbers), `expr.rs` (the expression of a line) and `bill.rs` (lines, total, undo,
 //! the copied and exported text) need no screen and are tested on the host (`hosttest.rs`); this file draws the

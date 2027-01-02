@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds what a Vulkan program needs on MeoOS (docs/gpu-device.md) for ARM64 glibc: Mesa's Venus driver without
+# Builds what a Vulkan program needs on MeoOS (docs/graphics/gpu-device.md) for ARM64 glibc: Mesa's Venus driver without
 # LLVM, libdrm and the test programs (vktest, tri), laid out as files of a MeoOS disk.
 # Usage: tools/venus/build.sh <toolchain dir> <sysroot dir> <mesa orig tarball> <work dir>
 # The toolchain and sysroot are those of lara/tools/lara-engine.py. Mesa's build downloads venus-protocol.

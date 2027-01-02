@@ -13,7 +13,7 @@
 #   C3_SKIP_BUILD=1              do not rebuild the test image
 #   C3_OUT=dir                   where logs, disk images and screenshots go (default tests/out/<time>-<pid>)
 #   C3_KEEP=1                    keep that directory even when everything passed
-#   C3_DISK, C3_SOCKDIR, C3_QEMU, C3_MEM, C3_QEMU_EXTRA, C3_TIMEOUT_SCALE   see docs/testing.md
+#   C3_DISK, C3_SOCKDIR, C3_QEMU, C3_MEM, C3_QEMU_EXTRA, C3_TIMEOUT_SCALE   see docs/development/testing.md
 # Every run uses its own disk image and its own unix sockets, so runs in parallel do not disturb each other.
 set -e
 cd "$(dirname "$0")/.."

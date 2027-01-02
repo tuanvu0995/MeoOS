@@ -1,4 +1,4 @@
-//! The developer tools (docs/developer-tools.md): `devtools install` puts Debian's gcc, make, Python, git, bash and what they need into
+//! The developer tools (docs/packages/developer-tools.md): `devtools install` puts Debian's gcc, make, Python, git, bash and what they need into
 //! /usr. The packages are those of a pinned list, fetched from snapshot.debian.org or taken from a folder that has
 //! them, and each is checked against its SHA-256 before a byte of it is unpacked. A package of a folder is copied
 //! first: what is checked and unpacked is always a file that only root can change. Runs as root. Every name that is

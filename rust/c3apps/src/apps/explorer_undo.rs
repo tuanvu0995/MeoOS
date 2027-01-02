@@ -1,4 +1,4 @@
-//! Undo and redo in Files (docs/ui-guide.md, "Undo and redo"): what an action changed is noted here, and a
+//! Undo and redo in Files (docs/ui/ui-guide.md, "Undo and redo"): what an action changed is noted here, and a
 //! step is carried out item by item. The list of steps is `crate::undo`.
 //!
 //! Nothing is overwritten and nothing is deleted: an item moves only while it is still the one that was left

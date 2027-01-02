@@ -1,5 +1,5 @@
 /* What the GPU memory code (ppgtt.c, render.c) needs from the machine, so that it runs against a mock on the
- * development computer (docs/intel-render-design.md). */
+ * development computer (docs/graphics/intel-render-design.md). */
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

@@ -1,4 +1,4 @@
-/* Reading a FAT32 volume that someone else wrote, a USB stick above all (lib/fatread.c, docs/filesystem.md
+/* Reading a FAT32 volume that someone else wrote, a USB stick above all (lib/fatread.c, docs/system/filesystem.md
  * "FAT32 volumes"). It never writes.
  * No heap and no kernel services: the drive is the callback of struct fatread_io and all memory is the caller's,
  * so the same code is tested on the build host (tests/host/fatread_test.c). Nothing here locks: one caller at a

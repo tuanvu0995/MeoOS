@@ -1,4 +1,4 @@
-/* winanim.c - running window transitions and their pictures (gui/winanim.h, docs/animations.md).
+/* winanim.c - running window transitions and their pictures (gui/winanim.h, docs/ui/animations.md).
  * Compiled for the host by tools/anim-test.sh. */
 #include "kernel.h"
 #include "winanim.h"

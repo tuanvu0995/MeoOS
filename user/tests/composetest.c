@@ -1,6 +1,6 @@
 /* TEST PROGRAM (user/tests): built into the image only with `make TESTS=1`. Not an app.
  *
- * A composer that draws with the CPU (docs/gpu-compositor.md): it tries /dev/compose, the buffers, the lock
+ * A composer that draws with the CPU (docs/graphics/gpu-compositor.md): it tries /dev/compose, the buffers, the lock
  * screen and what happens when a composer goes wrong, without Vulkan. Run by root, on a virtio-gpu with Venus
  * (its output buffers are buffers of /dev/gpu0), or on the test driver tests/kmod/fakegpu/share.c, whose buffers can
  * be shared: then it reads the GPU buffers of other programs where they are, as the real composer does.

@@ -1,6 +1,6 @@
 /* splash.h - what the screen shows while the desktop is not there: the boot screen (logo and progress bar),
  * the restart and shutdown screen (logo) and the kernel panic screen. Code: gui/splash.c. Described in
- * docs/boot-screen.md.
+ * docs/ui/boot-screen.md.
  *
  * The screen has one owner at a time: the splash from the moment a framebuffer is there, then the display
  * server (splash_finish), then the splash again for good (splash_shutdown, splash_panic). The kernel calls

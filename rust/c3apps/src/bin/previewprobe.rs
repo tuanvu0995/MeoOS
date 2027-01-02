@@ -1,4 +1,4 @@
-//! Test of a preview helper (docs/images.md, "Previews"), only in images built with TESTS=1:
+//! Test of a preview helper (docs/apps/images.md, "Previews"), only in images built with TESTS=1:
 //!
 //!     previewprobe SIDE PROGRAM [ARGUMENT] -- FILE...
 //!

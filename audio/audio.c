@@ -1,6 +1,6 @@
 /* The audio layer's kernel side: the sound device, the "audio" task that mixes one period whenever the
  * device has room, and the calls in include/audio.h. The arithmetic is in the mixer core (mixer.h), which
- * this file wraps with one lock, memory and waiting. See docs/audio-design.md.
+ * this file wraps with one lock, memory and waiting. See docs/system/audio-design.md.
  *
  * Built only with "make AUDIO=1". Tested in QEMU by tools/audio-qemu-test.py; capture from the device's own
  * input has not run yet (QEMU's wav backend has none).
@@ -126,7 +126,7 @@ static void check_permissions(void)
     }
 }
 
-/* Volume, mute and balance are system settings (docs/settings.md): read them again when any setting changed */
+/* Volume, mute and balance are system settings (docs/system/settings.md): read them again when any setting changed */
 static void apply_settings(void)
 {
     uint32_t v = settings_version();

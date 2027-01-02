@@ -1,6 +1,6 @@
 /* Intel gigabit Ethernet, e1000e family: an Ethernet interface for the network device layer (include/netdev.h).
  * Supported: the 82574L (QEMU: -netdev user,id=n1 -device e1000e,netdev=n1) and the I219-V, whose MAC is part
- * of the PC chipset. See docs/e1000e.md for what has and has not run on hardware, and e1000e_hw.h for the
+ * of the PC chipset. See docs/drivers/e1000e.md for what has and has not run on hardware, and e1000e_hw.h for the
  * driver's parts.
  *
  * Receive and link changes are picked up by the "e1000e" task. The INTx interrupt wakes it where the platform
@@ -26,7 +26,7 @@
 #define BUF_SIZE        2048
 #define FRAME_MAX       1514
 /* The poll while no interrupt has been seen, by how long ago the last frame for this machine moved. The times
- * between polls are the most that a received frame waits (docs/e1000e.md, "How often the task looks"). */
+ * between polls are the most that a received frame waits (docs/drivers/e1000e.md, "How often the task looks"). */
 #define POLL_BUSY_MS    1               /* frames are moving (the tick is 1 ms) */
 #define POLL_BUSY_US    100000          /* ... for this long after the last one */
 #define POLL_QUIET_MS   10              /* a pause: between key presses, between requests */

@@ -1,13 +1,13 @@
 //! The program of `wget` and `curl` (curl.rs); it looks at the name it was called by.
 //!
-//! wget: download an `http://` or `https://` URL to a file or to the output (docs/https.md).
+//! wget: download an `http://` or `https://` URL to a file or to the output (docs/network/https.md).
 //!
 //!     wget <url> [-O file|-]
 //!
 //! Exit codes: 0 success, 1 failure, 2 wrong usage.
 //!
 //! A crate of its own, not one of the programs of c3apps: the cryptography under HTTPS needs the FP/SIMD
-//! registers (docs/https-design.md).
+//! registers (docs/network/https-design.md).
 #![no_std]
 #![no_main]
 

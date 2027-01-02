@@ -1,5 +1,5 @@
 //! Wi-Fi: the switch, whether to ask before joining a new network, and the networks in range with what joins,
-//! leaves and forgets them (docs/wifi.md). The list is re-read on every frame; a join goes on in the system and
+//! leaves and forgets them (docs/drivers/wifi.md). The list is re-read on every frame; a join goes on in the system and
 //! its result shows here. Design: lara-bridge design/wifi, "System-setting-Wi-Fi".
 use meokit::gfx::{font_height, text_width, Color, Font};
 use meokit::settings;

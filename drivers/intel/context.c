@@ -1,4 +1,4 @@
-/* context.h. The calls and their errors follow Linux's i915 (NOTICE.md). On hardware: "State" in docs/intel-render-design.md. */
+/* context.h. The calls and their errors follow Linux's i915 (NOTICE.md). On hardware: "State" in docs/graphics/intel-render-design.md. */
 #include <stddef.h>
 #include <string.h>
 #include "context.h"

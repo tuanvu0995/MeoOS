@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Does UEFI firmware start a disk that lib/installwrite.c made? (docs/installer-design.md)
+"""Does UEFI firmware start a disk that lib/installwrite.c made? (docs/system/installer-design.md)
 
     tools/installed-boot-test.py [build dir]
         (default: build-amd64; needs `make SOC=qemu-pc BUILD=<dir> <dir>/c3os.bin <dir>/system.upd` first)

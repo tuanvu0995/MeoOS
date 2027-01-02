@@ -1,4 +1,4 @@
-/* The codec add-on (docs/codecs.md): FFmpeg and what it loads, Debian's own files, in PKG_CODECS_DIR. The program
+/* The codec add-on (docs/packages/codecs.md): FFmpeg and what it loads, Debian's own files, in PKG_CODECS_DIR. The program
  * that downloads and unpacks them (rust/pkgcore, in the Software app) runs as the user and is not trusted: what may be installed is
  * decided here, from the pinned list compiled into the image (codecs/ffmpeg63-<arch>.list). Every file of the list
  * is copied from the folder the program prepared into a folder only root can write, and hashed while it is copied,

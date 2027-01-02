@@ -1,4 +1,4 @@
-"""Move an A/B disk image to larger system slots: "tools/c3update.py migrate" (docs/updates.md).
+"""Move an A/B disk image to larger system slots: "tools/c3update.py migrate" (docs/system/updates.md).
 
 The input is only read. The result is a new file: a new superblock, the boot state and both slots byte for byte,
 and the data partition byte for byte at its new place and with its old size (the volume in it holds no disk

@@ -1,5 +1,5 @@
 /* TEST PROGRAM (make TESTS=1, tools/gpu-window-test.py): a window that shows buffers of the GPU (include/win.h,
- * win_gpu_attach; docs/gpu-window-buffers.md). Needs the driver tests/kmod/fakegpu/share.c. It draws with the CPU
+ * win_gpu_attach; docs/graphics/gpu-window-buffers.md). Needs the driver tests/kmod/fakegpu/share.c. It draws with the CPU
  * into buffers of /dev/gpu0 and says "gpuwintest: step N" when the screen should show what the script looks for;
  * it goes on when the file /tmp/gpuwin.N is there.
  *   gpuwintest          the steps

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The codec add-on (docs/codecs.md) on QEMU, end to end, with the real files: Video's way of asking for them,
+"""The codec add-on (docs/packages/codecs.md) on QEMU, end to end, with the real files: Video's way of asking for them,
 the download from snapshot.debian.org inside the guest, the administrator's password, what is installed, Debian's
 own loader over it, GStreamer's plugin being added only where the browser's engine is installed (its package is
 stood in for by the one file the kernel looks at), the refusal of a changed file, and removal. With a network; about
@@ -109,7 +109,7 @@ def installed_files(vm, version, names):
     beside = vm.sh("ls -a /data/codecs")[1]
     note(len(rows) == len(names) and all("root" in w for w in rows) and ".staging" not in beside and ".old" not in beside,
          "root's, and nothing left beside the folder", out[:600] + beside)
-    # every app may read the codec libraries (docs/sandbox-design.md, "The codec folder")
+    # every app may read the codec libraries (docs/security/sandbox-design.md, "The codec folder")
     st, out = vm.sh(loader(ROOT + "/lib"), 120)
     note(st == 0 and "not found" not in out, "a program without the files right reads the libraries", out)
     # the same files in a folder of their own, from which the refusal is tried below

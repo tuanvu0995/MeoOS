@@ -1,6 +1,6 @@
 //! Login items: the apps a user's session starts again after signing in, one program name per line in
 //! `<home>/.login-items`. The session (`login_items()` in gui/session.c) runs each as `<name> --restore` and
-//! decides what it accepts; an app only adds and removes its own name here. See docs/login-lock.md.
+//! decides what it accepts; an app only adds and removes its own name here. See docs/ui/login-lock.md.
 //! Tested on the host (tools/test-notes.sh).
 
 use crate::notestore::{Result, Storage};

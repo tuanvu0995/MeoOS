@@ -1,4 +1,4 @@
-//! Archives: listing, extracting and creating zip, tar and gzip files. See docs/archives.md.
+//! Archives: listing, extracting and creating zip, tar and gzip files. See docs/apps/archives.md.
 //!
 //! The library opens no files itself: the caller supplies a `Source` (bytes in), a `Sink` (bytes out) or an
 //! `Fs` (a file system). Work is done in steps of at most `CHUNK` bytes, so a window can draw progress and offer

@@ -11,7 +11,7 @@ pub enum IconSize {
     Large,
 }
 
-/// Measures of one icon size, in pixels unless said otherwise (docs/desktop.md, "Icon sizes").
+/// Measures of one icon size, in pixels unless said otherwise (docs/ui/desktop.md, "Icon sizes").
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Metrics {
     /// Side of the coloured tile.

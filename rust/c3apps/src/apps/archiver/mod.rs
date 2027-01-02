@@ -1,5 +1,5 @@
 //! Archiver: shows what is in an archive, extracts it, and compresses files into a zip file. All format code is
-//! in rust/archive. See docs/archiver.md.
+//! in rust/archive. See docs/apps/archiver.md.
 //!
 //!     archiver ARCHIVE                  the window with the contents
 //!     archiver extract ARCHIVE          extract beside the archive, then end

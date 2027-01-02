@@ -1,4 +1,4 @@
-//! Quick search (docs/search.md): a box over the desktop that finds apps, settings pages and the files of the
+//! Quick search (docs/ui/search.md): a box over the desktop that finds apps, settings pages and the files of the
 //! signed-in user by name. The display server starts it on its shortcut and asks it to close; the box ends
 //! itself on Esc, when it loses the keyboard and after opening what was chosen. Nothing stays behind it.
 #![no_std]

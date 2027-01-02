@@ -1,4 +1,4 @@
-"""The system calls take symbolic links as docs/links-design.md says: which follow, what is checked, and that a
+"""The system calls take symbolic links as docs/system/links-design.md says: which follow, what is checked, and that a
 name swapped while it is opened never leads to another file. The links are planted (c3test/links.py); the calls
 are made by user/tests/linktest.c, as a program of the system and as an installed app."""
 import os

@@ -1,4 +1,4 @@
-/* dockview.h - how the dock looks (docs/design-system.md, "Dock"). It draws what the display server hands it
+/* dockview.h - how the dock looks (docs/ui/design-system.md, "Dock"). It draws what the display server hands it
  * and keeps nothing: the windows, the menus and the pointer are gui/compositor.c's. */
 #pragma once
 #include "dock.h"

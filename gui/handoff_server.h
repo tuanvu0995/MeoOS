@@ -1,4 +1,4 @@
-/* Hand-off in the display server (include/handoff.h, docs/handoff.md): the pending items, the sheet that shows
+/* Hand-off in the display server (include/handoff.h, docs/apps/handoff.md): the pending items, the sheet that shows
  * who receives, and the delivery. The system calls are in proc/sys_handoff.c. */
 #pragma once
 #include <stdbool.h>

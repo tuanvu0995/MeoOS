@@ -1,4 +1,4 @@
-/* frame_test.h - what a test build of the display server offers gui/frame_gtest.c (docs/frame-timing.md). Only
+/* frame_test.h - what a test build of the display server offers gui/frame_gtest.c (docs/graphics/frame-timing.md). Only
  * with -DC3_TESTS; a normal or release build has none of it. */
 #pragma once
 #include <stdbool.h>

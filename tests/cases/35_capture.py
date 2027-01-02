@@ -1,4 +1,4 @@
-"""The Capture app (docs/capture-design.md): the shortcuts, the bar, and a picture of the screen, of an area and
+"""The Capture app (docs/apps/capture-design.md): the shortcuts, the bar, and a picture of the screen, of an area and
 of a window, each saved as a PNG. The screen dumps are the pictures for the design check. The permission rule
 and what a capture must never show are in tools/capture-qemu-test.py."""
 import re

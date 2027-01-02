@@ -1,4 +1,4 @@
-/* Checks of the window-system layer (wsi.c, docs/vulkan-package.md "Window output") on a MeoOS window.
+/* Checks of the window-system layer (wsi.c, docs/graphics/vulkan-package.md "Window output") on a MeoOS window.
  *   wsitest              surfaces, swapchains, pixels in the window, resize, two windows, closed windows;
  *                        ends with "wsitest: passed". With frames that are copied (MEOOS_WSI_COPY): only those
  *                        are in the window's own pixels, where a program can look

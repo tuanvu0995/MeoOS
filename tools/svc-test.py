@@ -17,7 +17,7 @@ $SVC_TEST_JOBS jobs, default 2) and boots that one: the cases about programs run
 qemu-system-aarch64, the cross compiler and python3. The guest's web server is
 reached at 127.0.0.1:$SVC_TEST_HTTP_PORT (default 54080), a test service at the port after it and the SSH
 server at the one after that. The disk image and
-every other file it writes are below <build dir>/svc-test. See docs/services.md."""
+every other file it writes are below <build dir>/svc-test. See docs/system/services.md."""
 import atexit, os, re, socket, subprocess, sys, threading, time, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -372,7 +372,7 @@ def main():
     # ---- start on demand: a service that waits, and one that crashes at every connection ----
     q.cmd("firewall allow from lan to 8081")          # a service of its own gets no port by itself
     write_file(q, "/etc/services.d/crash-d.svc", "exec = true", "start = demand", "listen = tcp:8081")
-    q.cmd("firewall allow 8081/tcp")          # a service of /etc/services.d needs a rule (docs/firewall.md)
+    q.cmd("firewall allow 8081/tcp")          # a service of /etc/services.d needs a rule (docs/network/firewall.md)
     q.cmd("service reload")
     time.sleep(1)
     waiting = table(q).get("crash-d", {})

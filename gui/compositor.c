@@ -83,7 +83,7 @@
 
 /* The screen size is the display's, read once when the display server starts. GUI_W and GUI_H given at
  * build time are only the size asked for where the display lets us choose (QEMU ramfb). Two sizes from here
- * on (docs/ui-scale.md, "Where the server is logical and where real"):
+ * on (docs/graphics/ui-scale.md, "Where the server is logical and where real"):
  *   screen_w, screen_h   real pixels: the scene, damage, what is presented, the pointer, window buffers
  *   GUI_W, GUI_H         logical pixels: window places, layout and hit tests
  * They are the same at 100 %. PX() turns a logical edge into a real one; gfx draws logical coordinates into
@@ -137,7 +137,7 @@ static uint32_t theme_accent;
 static int accent_idx;          /* setting ui.accent */
 #define PAL(n)        (dark ? UI_DARK_##n : UI_LIGHT_##n)       /* include/uitheme.h */
 #define ONC           PAL(ON_COLOR)                           /* text on accent colors and colored blocks */
-#define DS(n)         (dark ? UI_DS_DARK_##n : UI_DS_LIGHT_##n) /* design system colors (docs/design-system.md) */
+#define DS(n)         (dark ? UI_DS_DARK_##n : UI_DS_LIGHT_##n) /* design system colors (docs/ui/design-system.md) */
 
 /* The chosen accent as a thin line (border of the active window): the accent itself in the dark theme, its
  * text variant in the light theme, where the pastel fill would not show against the background. */
@@ -153,7 +153,7 @@ uint32_t gui_accent_line(void) { return accent_line(); }
 
 struct win {
     /* Every window, oldest first, so that ids rise along it: the only list there is, as long as the windows
-     * are (docs/gui.md, "How many windows"). A closed window stays in it, not `used`, until the server loop
+     * are (docs/graphics/gui.md, "How many windows"). A closed window stays in it, not `used`, until the server loop
      * frees it (reap_dead), so whoever walks the list may close windows on the way. */
     struct win *next, *prev;
     struct win *hnext;              /* the bucket of by_id() */
@@ -319,13 +319,13 @@ static struct gfx_surface scene;
 static const struct display *disp;      /* the screen: pixels reach it only through disp->present() */
 static int mx, my, mbuttons;            /* the pointer in logical pixels, for hit tests */
 static int rmx, rmy;                    /* and where it is on the screen, in real ones */
-/* Mouse settings (pointer.h, docs/pointer.md). Everything they do happens here, before an event reaches a
+/* Mouse settings (pointer.h, docs/ui/pointer.md). Everything they do happens here, before an event reaches a
  * window, so apps need no code for them and a change takes effect with the next event. */
 static struct ptr_config pcfg = { .speed = PTR_SPEED_DEF, .scroll_speed = PTR_SPEED_DEF, .double_ms = PTR_DOUBLE_DEF, .accel = PTR_ACCEL_DEF };
 static struct ptr_state pstate;
 static int rel_x, rel_y;                /* relative motion since the last EV_SYN, in device counts */
 static bool rel_pending, rel_seen;      /* rel_seen: a relative pointer has moved since boot (win_pointer_info) */
-/* Trackpads (trackpad.h, docs/pointer.md) */
+/* Trackpads (trackpad.h, docs/ui/pointer.md) */
 static struct { int speed; bool natural, tap; } tcfg = { TRACKPAD_SPEED_DEF, true, true };
 static struct ptr_state tpstate;        /* only how fast the finger moves */
 static int64_t tprem[2];
@@ -362,7 +362,7 @@ static struct { int pid; uint32_t at; } launching;
 /* The press the next window grows out of (transition_open): real pixels. ms 0: none, or a key came since */
 static struct { int x, y; uint32_t ms; } click;
 #define CLICK_OPENS_MS  5000u
-/* The dock's icon of the app that is starting (docs/dock.md). app empty: none. stop: when it may end, 0 until
+/* The dock's icon of the app that is starting (docs/ui/dock.md). app empty: none. stop: when it may end, 0 until
  * a window of the app is there; it always runs whole pushes. */
 static struct { char app[INST_APP_MAX]; int pid; uint64_t t0, stop; } push;
 #define PUSH_MAX_US   8000000u                /* a program that never opens a window */
@@ -404,7 +404,7 @@ static bool is_overlay(const struct win *w) { return (w->flags & WIN_F_OVERLAY) 
 #define OVERLAY_MIN_H 20            /* an overlay that is one text field is lower than WIN_MIN_H */
 static int min_client_h(const struct win *w) { return is_overlay(w) ? OVERLAY_MIN_H : WIN_MIN_H; }
 static int top_h(const struct win *w);
-/* A window with tabs in its title bar (WIN_F_TITLE_TABS, docs/gui.md): its pixels begin at the top of the frame.
+/* A window with tabs in its title bar (WIN_F_TITLE_TABS, docs/graphics/gui.md): its pixels begin at the top of the frame.
  * The system draws the bar, and from those pixels only a strip of the bar: TITLE_H rows, from TABS_X, as wide as
  * the app asked but never over the last TABS_FREE columns. Only there does the app get input in the bar; all
  * else moves the window. In full screen there is no bar and the flag does nothing. */
@@ -615,7 +615,7 @@ static void push_event(struct win *w, const struct win_event *in)
 static int held_code = -1;          /* key being auto-repeated (evdev code), see the keyboard section */
 static unsigned mods;               /* WIN_MOD_* held right now */
 
-/* Typing latency probe, built only with SOC_CFLAGS=-DINPUT_LATENCY (docs/text-input.md, "Typing latency").
+/* Typing latency probe, built only with SOC_CFLAGS=-DINPUT_LATENCY (docs/ui/text-input.md, "Typing latency").
  * One key press at a time is followed from the moment the display server reads it to the end of the
  * composite that shows the app's finished frame; one "[lat]" line per key goes to the console. */
 #ifdef INPUT_LATENCY
@@ -1219,7 +1219,7 @@ void win_set_title(int id, const char *title)
 volatile uint32_t win_test_wait_gap_ms;     /* test only (SOC_CFLAGS=-DWIN_WAIT_TEST): see win_wait and gtest waitrace */
 #endif
 
-/* ---- second buffer (include/win.h, win_buffer_add; docs/frame-timing.md) ----
+/* ---- second buffer (include/win.h, win_buffer_add; docs/graphics/frame-timing.md) ----
  * The server reads px only. The app draws into 'back' and asks for a swap, which collect_presents() makes under
  * the lock, so nothing is read while it is written. 'back' and 'flip_due' change with interrupts masked too:
  * win_flip() and the presents look at them without the lock. */
@@ -1395,7 +1395,7 @@ int win_buffer_drop(int id)
     return r;
 }
 
-/* ---- GPU picture (include/win.h, win_gpu_attach; gui/gpuwin.h; docs/gpu-window-buffers.md) ----
+/* ---- GPU picture (include/win.h, win_gpu_attach; gui/gpuwin.h; docs/graphics/gpu-window-buffers.md) ----
  * The composer reads the shown buffer itself (gpu_layers()). Whatever the CPU draws takes the part it needs into the
  * window's own pixels first (gpu_pull()): px under the picture is nobody else's. */
 static volatile bool gpu_waiting;       /* a presented picture waits for its fence */
@@ -1689,7 +1689,7 @@ int win_clip_has(void)
     return caller_has_focus() ? clip_size(CLIP_TEXT) > 0 : -1;
 }
 
-/* ---- paste by the user's own action (docs/sandbox-design.md, "Paste") ----
+/* ---- paste by the user's own action (docs/security/sandbox-design.md, "Paste") ----
  * Only this file calls it, where it sees for itself that a person pasted: never for what an app says or for
  * injected input. */
 static void paste_allow(int id)
@@ -1713,7 +1713,7 @@ bool win_clip_pasted(bool use, uint32_t *serial)
     return ok;
 }
 
-/* ---- one instance per app (docs/apps.md, "One instance") ----
+/* ---- one instance per app (docs/apps/apps.md, "One instance") ----
  * win_launch() is the one launch call of the Start menu, the bar, Files and apps that start apps. For a
  * single-instance app that is already running or starting it hands the argument to that instance instead of
  * starting another. All of it is guarded by `lock`, which is what makes two launches at once safe. */
@@ -2078,7 +2078,7 @@ static void blit_rounded(struct gfx_surface *d, int dx, int dy, const struct gfx
 }
 
 /* A window on the screen, in real pixels. It is rounded from its own corner, so that its size does not change
- * when it moves (docs/ui-scale.md): x, y the corner, w x h the frame, the client area begins 'top' rows down. */
+ * when it moves (docs/graphics/ui-scale.md): x, y the corner, w x h the frame, the client area begins 'top' rows down. */
 struct wgeo { int x, y, w, h, top, ch; };
 static struct wgeo geo(const struct win *w)
 {
@@ -2119,7 +2119,7 @@ static void update_cpu(void)
 }
 
 /* ---- popups: the start menu (its list and the "All apps" grid), quick controls, the power menu, a window's menu ----
- * Look and sizes: docs/design-system.md, "Start menu" and "Menu". */
+ * Look and sizes: docs/ui/design-system.md, "Start menu" and "Menu". */
 enum { P_NONE, P_START, P_APPS, P_QUICK, P_POWER, P_WINMENU, P_WINLIST, P_PRIVACY, P_DOCKMENU, P_MORE, P_ABOUT, P_KEYS, P_SHARE, P_SOUND, P_WIFI, P_BT, P_BATTERY };
 /* win_id: the window whose menus the bar shows (P_WINMENU, P_ABOUT, P_KEYS). idx: that menu's place in the bar;
  * in P_PRIVACY and P_SHARE the x of what was clicked. sel: the row chosen with the keys (-1: none). app: the app of a
@@ -2167,7 +2167,7 @@ __attribute__((weak)) int session_user(struct user *out);      /* the signed-in 
 
 /* ---- top bar ----
  * A thin flat strip (include/uitheme.h, "top bar"): the system logo (it opens the Start menu), the menus of the
- * window that has the keyboard (of the desktop when none has; docs/gui.md, "The top bar"), and on the right the
+ * window that has the keyboard (of the desktop when none has; docs/graphics/gui.md, "The top bar"), and on the right the
  * status blocks (icon and text) and the quick controls cell. The text of every block has a fixed number of
  * characters in a fixed-width font, so a block never changes size and nothing moves when a value changes. */
 #define CELL      UI_BAR_CELL
@@ -2514,7 +2514,7 @@ static void item(struct ditem *d, int *n, int max, const char *label, int action
     it->action = action; it->icon = icon; it->app = app;
 }
 
-/* ---- who uses the camera, the microphone or the screen (P_PRIVACY, docs/privacy-indicator.md) ---- */
+/* ---- who uses the camera, the microphone or the screen (P_PRIVACY, docs/ui/privacy-indicator.md) ---- */
 #define PRIVACY_PAD     8           /* left and right of a row */
 #define PRIVACY_GAP     8           /* between its icon, its name and each of the signs */
 static struct privsign_app privacy_rows[PRIVSIGN_APPS_MAX];     /* what build_popup listed last */
@@ -2548,7 +2548,7 @@ static void choose_privacy(int row)
 
 /* ---- the dock ----
  * A box against one edge of the screen with the apps that are kept there, the other open apps and the Trash
- * (docs/dock.md). Its geometry is gui/dock.c's and its look gui/dockview.c's; here are the windows behind it. */
+ * (docs/ui/dock.md). Its geometry is gui/dock.c's and its look gui/dockview.c's; here are the windows behind it. */
 static struct {
     int edge, hide;
     bool small, revealed;                   /* revealed: shown over the windows while the pointer is on it */
@@ -2848,7 +2848,7 @@ static void draw_dock(struct gfx_surface *s)
     if (dk.area.x1 > dk.area.x0) dockview_draw(s, &dview);
 }
 
-/* ---- the shared folders (P_SHARE, docs/sharing.md) ---- */
+/* ---- the shared folders (P_SHARE, docs/network/sharing.md) ---- */
 #define SHARE_MENU_W    232
 #define SHARE_RECENT_S  120         /* a visitor this recent counts as connected (the Sharing page says the same) */
 
@@ -3151,7 +3151,7 @@ static int build_popup(struct ditem *d, int max, int *px, int *py)
 /* rows_y: the top of the first row (or of the grid); row_h: the height of a row */
 struct pop_geo { int x, y, w, h, rows_y, row_h; };
 
-/* ---- quick controls: the panel under the last cell of the bar (docs/design-system.md, "Quick controls") ----
+/* ---- quick controls: the panel under the last cell of the bar (docs/ui/design-system.md, "Quick controls") ----
  * Toggle tiles in two columns, a separator, then the user and a row of icon buttons. Only what works is
  * there: a tile or button whose feature is not in the image is left out. */
 enum { QK_WIRED, QK_WIFI, QK_DARK, QK_QUIET, QK_TILES,                  /* tiles, in the order they are laid out */
@@ -4161,7 +4161,7 @@ static void damage_win(const struct win *w)
     damage_real(win_bounds(w));
 }
 
-/* ---- full screen (include/win.h, win_set_fullscreen; docs/gui.md, "Full screen") ----
+/* ---- full screen (include/win.h, win_set_fullscreen; docs/graphics/gui.md, "Full screen") ----
  * A full screen window keeps its place in the stack and the focus; its client area is the screen, and the top
  * bar and the notifications are not drawn. It is over as soon as anything else must be seen: focus loss, the
  * Super key, a prompt of the system, the lock, the shutdown panel. The rules of entering are in
@@ -4411,7 +4411,7 @@ int win_hide_pointer(int id)
     return r;
 }
 
-/* ---- window transitions (docs/animations.md, gui/winanim.h) ----
+/* ---- window transitions (docs/ui/animations.md, gui/winanim.h) ----
  * The hooks keep the table of running transitions and damage what it says. A moving window is left out of the
  * scene and the composer draws it at its pose (transition_layers below); without a composer, or with more
  * windows than it has layers for, the CPU blends it into the scene. Menus, popups and notifications are never passed here. All with the lock
@@ -4424,7 +4424,7 @@ static struct { int id, at, radius; bool live; } moving[ANIM_MAX];
 
 static bool drawn_as_layer(const struct win *w) { return apart && winanim_running(w->id); }
 
-/* ---- a layer per window (docs/gpu-compositor.md) ----
+/* ---- a layer per window (docs/graphics/gpu-compositor.md) ----
  * While 'layered', the scene is composed only where show() cuts it out (cpu_areas()); windows are drawn as
  * pictures into the composer's window room. */
 static bool layered;
@@ -4786,7 +4786,7 @@ static void damage_changed(const struct win *w, int x0, int y0, int x1, int y1)
     if (y1 > y0) damage_rows(w, x0, y0, x1, y1);
 }
 
-/* ---- frame answers (include/win.h, win_request_frame; docs/frame-timing.md) ----
+/* ---- frame answers (include/win.h, win_request_frame; docs/graphics/frame-timing.md) ----
  * A request goes: asked, collected (its present is taken for the next frame), sent (that frame is on its way),
  * answered. All with the lock held. With no request pending this costs a look at every window's state. */
 enum { VIA_NONE, VIA_SYNC, VIA_DISPLAY, VIA_COMPOSER };
@@ -5328,7 +5328,7 @@ static uint32_t *under_copy(uint32_t *buf, struct display_rect r, bool save)
     return buf;
 }
 
-/* ---- layers of a transition (docs/gpu-compositor.md) ---- */
+/* ---- layers of a transition (docs/graphics/gpu-compositor.md) ---- */
 /* bar, dock, two popups, pointer, drag plate, hint, signs: 8; the overlay; the corners of the window layers */
 #define CPU_AREAS_MAX (8 + NOTIFY_OVERLAY_RECTS + 4 * WINLAYERS_MAX)
 #define TRANSITION_LAYERS (WINLAYERS_MAX + ANIM_MAX + CPU_AREAS_MAX)
@@ -5501,7 +5501,7 @@ static void picture_sync(struct win *w, struct winlayer *p, int x0, int y0, int 
 }
 
 /* The changed rows of picture_sync, between columns x0 and x1. The composer copies them from the window's own
- * buffer, which it maps (docs/gpu-compositor.md, "Window pixels"); only when it cannot does the CPU copy the
+ * buffer, which it maps (docs/graphics/gpu-compositor.md, "Window pixels"); only when it cannot does the CPU copy the
  * rows that differ into the room. */
 static void picture_rows(struct win *w, struct winlayer *p, int x0, int x1, int y0, int y1)
 {
@@ -6071,7 +6071,7 @@ static void draw_trusted_prompt(struct gfx_surface *s)
 
 static void switcher_show(void);        /* in the keyboard section below */
 
-/* The full screen window whose buffer the display can show as it is, with nothing over it (docs/gpu-compositor.md,
+/* The full screen window whose buffer the display can show as it is, with nothing over it (docs/graphics/gpu-compositor.md,
  * "Direct scanout"): its buffer is a whole screen of the display's format and pitch (pages in a row, as
  * present_buffer() needs), no line, sign, card, menu, plate, prompt or software pointer lies over it, and no
  * screenshot waits for the scene. NULL: compose. */
@@ -6686,7 +6686,7 @@ static void dock_release(void)
     else if (!strcmp(dquery.app[c->app].id, dpress.app)) dock_open(dpress.app, false);
 }
 
-/* ---- the clipboard history popup (clippopup.c; docs/text-input.md, "Clipboard history") ----
+/* ---- the clipboard history popup (clippopup.c; docs/ui/text-input.md, "Clipboard history") ----
  * It is open only while the desktop takes input: the login and lock screens, the administrator dialog, a
  * trusted prompt and the shutdown panel close it and keep it from opening. Injected input neither opens nor
  * operates it. */
@@ -7458,7 +7458,7 @@ static bool leader_tap;                     /* Leader went down alone and nothin
 static uint64_t held_since, held_last;
 
 
-/* ---- quick search (docs/search.md) ----
+/* ---- quick search (docs/ui/search.md) ----
  * The box is a program of its own with one WIN_F_OVERLAY window. The display server starts it and asks it to
  * close: by its shortcut, by a press outside of it and when the screen is locked. */
 #define SEARCH_APP "search"
@@ -7590,7 +7590,7 @@ static void leader_tapped(void)
     scene_dirty = true;
 }
 
-/* ---- the window switcher (winswitch.h; docs/window-switcher.md) ----
+/* ---- the window switcher (winswitch.h; docs/ui/window-switcher.md) ----
  * What it lists and what it may do is here; when and how is gui/winswitch.c. */
 static bool switch_listed(const struct win *w)
 {
@@ -7807,7 +7807,7 @@ static bool key_event(int code, bool down)
     return to_tab;
 }
 
-/* ---- injected input and trusted windows (include/win.h; docs/gui.md, "Injected input and trusted windows") ----
+/* ---- injected input and trusted windows (include/win.h; docs/graphics/gui.md, "Injected input and trusted windows") ----
  * win_inject() only appends to inj_q. The display server task takes the entries out in inject_drain() and
  * gives each one to handle() with input_injected set, so injected input takes the same path as device input
  * and push_event() marks what it produces. */
@@ -8911,7 +8911,7 @@ static uint64_t loop_wait(uint64_t next_frame, bool input_irq, bool shield)
     return frame && next_frame < until ? (next_frame > now ? next_frame : now) : until;
 }
 
-/* ---- the interface size (docs/ui-scale.md) ---- */
+/* ---- the interface size (docs/graphics/ui-scale.md) ---- */
 
 /* The screen at 'percent': the logical size, the scene, the pointer and what draws by itself */
 static void size_set(int percent)

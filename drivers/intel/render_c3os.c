@@ -1,11 +1,11 @@
 /* The render side of the Intel GPU as the driver behind /dev/gpu0 on a PC: the glue between render.c, the engine
  * back end (execlists.c) and the kernel. Built with IGD_RENDER=1 (soc/qemu-pc/soc.mk,
- * docs/intel-render-design.md, "On a PC").
+ * docs/graphics/intel-render-design.md, "On a PC").
  *
  * Nothing is written to the GPU before a program submits a batch; at boot only its PCI configuration and the
  * DMA remapping state are read.
  *
- * Run on one PC, a Rocket Lake UHD 730 (docs/intel-render-design.md, "Measured on the PC"). */
+ * Run on one PC, a Rocket Lake UHD 730 (docs/graphics/intel-render-design.md, "Measured on the PC"). */
 #include "kernel.h"
 #include "hal.h"
 #include "page.h"

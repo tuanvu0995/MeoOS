@@ -1,4 +1,4 @@
-/* Host tests for the interface sizes (include/gfx.h, docs/ui-scale.md): the rounding, that neighbours meet, that
+/* Host tests for the interface sizes (include/gfx.h, docs/graphics/ui-scale.md): the rounding, that neighbours meet, that
  * a damaged rectangle rounded outwards covers what is drawn in it, that text keeps its columns, and the
  * sample pictures. Run with tools/ui-scale-test.sh. */
 #include <stdio.h>

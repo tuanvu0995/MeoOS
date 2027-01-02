@@ -1,4 +1,4 @@
-/* syslogd: writes the kernel log to /var/log/messages (see kernel/syslog.c and docs/reliability.md).
+/* syslogd: writes the kernel log to /var/log/messages (see kernel/syslog.c and docs/system/reliability.md).
  * It is a built-in SERVICE(), so it also runs on boards whose /etc/inittab was written by an older
  * version: init adds every SERVICE() app by itself.
  *   logread                  print the old and the current log   (tail -n 50 /var/log/messages: the latest lines)

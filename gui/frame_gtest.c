@@ -1,4 +1,4 @@
-/* frametest: "frame shown" requests against the running display server (docs/frame-timing.md, "Tests"). Only in a
+/* frametest: "frame shown" requests against the running display server (docs/graphics/frame-timing.md, "Tests"). Only in a
  * test build (make TESTS=1). "frametest" runs everything that leaves the machine usable; "frametest lock" locks
  * the screen, checks the answer and leaves it locked. */
 #ifdef C3_TESTS
@@ -493,7 +493,7 @@ static void idle(void)
     win_close(id);
 }
 
-APP(frametest, "[lock]", "test: frame shown requests (docs/frame-timing.md)")
+APP(frametest, "[lock]", "test: frame shown requests (docs/graphics/frame-timing.md)")
 {
     failed = 0;
     if (argc == 2 && !strcmp(argv[1], "lock")) {

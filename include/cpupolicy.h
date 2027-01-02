@@ -1,6 +1,6 @@
 /* The vendor-neutral choices of the processor power front (kernel/cpupower.c): the performance level for a
  * load, and whether idle cores wait in deep idle. Pure, so it is tested on the development computer
- * (tests/host/cpupolicy_test.c). docs/cpu-power.md. */
+ * (tests/host/cpupolicy_test.c). docs/platforms/cpu-power.md. */
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>

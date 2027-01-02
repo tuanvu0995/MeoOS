@@ -1,4 +1,4 @@
-/* The graphical session: login screen, lock screen and log out (include/session.h, docs/login-lock.md).
+/* The graphical session: login screen, lock screen and log out (include/session.h, docs/ui/login-lock.md).
  *
  * This is part of the display server, not an app: while nobody is signed in or the session is locked,
  * compositor.c draws nothing but session_draw() and hands every key and click to this file, so there is
@@ -414,7 +414,7 @@ bool session_system_app(const char *name)
     return sysimg_find(name) && !shell_find_cmd(name);      /* the shell would run a command of that name instead */
 }
 
-/* The desktop (docs/desktop.md) belongs to every graphical session: it is not in session.autostart, which a
+/* The desktop (docs/ui/desktop.md) belongs to every graphical session: it is not in session.autostart, which a
  * user may edit. A build without it has no program of that name. */
 static void start_desktop(void)
 {
@@ -769,7 +769,7 @@ void session_post_admin(void) { post(JOB_ADMIN); }
 void session_post_setup(void) { post(JOB_SETUP); }
 
 /* Started live from the install stick: an account "guest", administrator, no password, signed in at boot, in place
- * of the first start's questions; the Setup Assistant is for the installed system (docs/installer-design.md, "Live"). */
+ * of the first start's questions; the Setup Assistant is for the installed system (docs/system/installer-design.md, "Live"). */
 static void live_guest(void)
 {
     if (!system_live() || vfs_disk_problem() || !user_setup_needed()) return;
@@ -869,7 +869,7 @@ int session_login(const char *user, int with_autostart)
 }
 
 /* ---- the shield: layout, drawing, input ----
- * The look is the boards LoginLight, LoginDark, LoginStates and Setup*, and docs/design-system.md: a plain
+ * The look is the boards LoginLight, LoginDark, LoginStates and Setup*, and docs/ui/design-system.md: a plain
  * desktop color, the clock and date above a 264 px box, and a 24 px bar at the bottom. Every size and color
  * is a UI_DS_ token of include/uitheme.h. */
 struct rect { int x, y, w, h; };

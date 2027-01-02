@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Security regression test of the SSH server in QEMU (docs/ssh-security.md).
+"""Security regression test of the SSH server in QEMU (docs/security/ssh-security.md).
 
 usage: tools/ssh-test.py [build directory] [group ...]
        (default build directory: build-arm64; needs `make BUILD=<dir>` first)

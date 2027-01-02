@@ -1,4 +1,4 @@
-/* What one core asks of the others without the kernel lock (docs/smp.md, "amd64"): to drop a translation
+/* What one core asks of the others without the kernel lock (docs/kernel/smp.md, "amd64"): to drop a translation
  * (TLB shootdown), and to stop for good before the machine is handed on. */
 #include "kernel.h"
 #include "reliab.h"

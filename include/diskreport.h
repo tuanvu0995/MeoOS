@@ -1,4 +1,4 @@
-/* What the person is told before a disk is erased (lib/diskreport.c, docs/disks-design.md 6.4): what is on it,
+/* What the person is told before a disk is erased (lib/diskreport.c, docs/system/disks-design.md 6.4): what is on it,
  * and what follows. The installer's confirmation shows the rows and the warning lines, the question at the machine
  * the warning lines. No heap and no kernel services: tests/host/diskreport_test.c. Only reads. */
 #pragma once

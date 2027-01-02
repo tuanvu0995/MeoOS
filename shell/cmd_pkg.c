@@ -1,4 +1,4 @@
-/* pkg: install, list and remove apps that come as signed .c3pkg files (docs/packages.md) */
+/* pkg: install, list and remove apps that come as signed .c3pkg files (docs/packages/packages.md) */
 #include "c3os.h"
 #include "session.h"
 #include "shell.h"

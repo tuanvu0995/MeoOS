@@ -3,7 +3,7 @@ name = "c3https"
 version = "0.1.0"
 edition = "2021"
 license = "AGPL-3.0-or-later"
-description = "HTTPS for apps: TLS streams and an HTTP/1.1 client (no_std; see docs/https.md)"
+description = "HTTPS for apps: TLS streams and an HTTP/1.1 client (no_std; see docs/network/https.md)"
 
 [lib]
 crate-type = ["rlib"]
@@ -12,12 +12,12 @@ test = false
 doctest = false
 
 # A crate of its own so that only the programs that use HTTPS link TLS. Reasons, sizes and why these:
-# docs/https-design.md.
+# docs/network/https-design.md.
 [dependencies]
 meokit = { path = "../../sdk/rust/meokit" }
 # TLS protocol and certificate verification: writing either here would be far worse.
 # Cryptography is rustls' `ring` provider. ring needs the FP/SIMD registers on ARM64, so programs that use this
-# crate are built for the hard-float target (docs/https-design.md).
+# crate are built for the hard-float target (docs/network/https-design.md).
 rustls = { version = "0.23.49", default-features = false, features = ["ring", "tls12"] }
 # ring itself only for its feature: on a bare-metal target it takes random numbers from getrandom only when told
 # to. The name warns about processor instructions as a source; here the source is the kernel generator.

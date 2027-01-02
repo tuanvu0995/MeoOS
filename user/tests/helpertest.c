@@ -1,4 +1,4 @@
-/* TEST PROGRAM (user/tests): the helpers of installed apps (docs/helpers.md), driven by tools/helpers-qemu-test.py.
+/* TEST PROGRAM (user/tests): the helpers of installed apps (docs/packages/helpers.md), driven by tools/helpers-qemu-test.py.
  * The test packages this one program as app.elf and as the helpers of an app; in the system image it stands for a
  * system app.
  *

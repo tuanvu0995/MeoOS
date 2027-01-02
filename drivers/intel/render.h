@@ -1,4 +1,4 @@
-/* The Intel part of /dev/gpu0 (include/gpu.h; docs/intel-render-design.md): the i915 ioctls Mesa ANV makes,
+/* The Intel part of /dev/gpu0 (include/gpu.h; docs/graphics/intel-render-design.md): the i915 ioctls Mesa ANV makes,
  * as far as they exist. Buffers are lists of pages, each open file has its own GPU address space. Nothing is
  * submitted to the GPU and no register is touched yet; no platform links it. */
 #pragma once
@@ -7,7 +7,7 @@
 #include "render_mem.h"
 
 /* What Mesa is told about the chip. The platform fills it in from the machine; a 0 means "not read", and the
- * question it answers is then refused rather than guessed (docs/intel-render-design.md, "What the chip is"). */
+ * question it answers is then refused rather than guessed (docs/graphics/intel-render-design.md, "What the chip is"). */
 struct igd_gpu_info {
     const struct pci_dev *pci;          /* NULL in a test without one */
     uint16_t device_id;                 /* PCI configuration space */

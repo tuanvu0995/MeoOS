@@ -1,7 +1,7 @@
 /* Service manager internals, shared by kernel/init.c (the table and its only writer), kernel/svc_file.c (the
  * service file parser and the built-in definitions) and kernel/svc_cmd.c (the "service" command and
  * /proc/services). Nothing outside these files includes this header; the public part is
- * include/service.h. Format, states and rules: docs/services.md and docs/services-design.md.
+ * include/service.h. Format, states and rules: docs/system/services.md and docs/system/services-design.md.
  *
  * Locking: only the init task writes svc_table. Other tasks ask for changes with svc_request().
  * The listings (the service command, /proc/services) read the table without a lock, on purpose: an entry

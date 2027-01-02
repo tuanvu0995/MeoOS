@@ -13,7 +13,7 @@
  *     pty_close(h);                                // hang up: ends the session and frees the pty
  *
  * The pty dies with its owner: when the task that opened it ends without closing it, the session is
- * hung up and the pty is released. See docs/pty-design.md. */
+ * hung up and the pty is released. See docs/system/pty-design.md. */
 #pragma once
 #include "kernel.h"
 

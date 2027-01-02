@@ -1,4 +1,4 @@
-# Turns the GPU desktop of a test machine on and off (docs/pc-gpu-test.md). Run as root:
+# Turns the GPU desktop of a test machine on and off (docs/graphics/pc-gpu-test.md). Run as root:
 #
 #   sh /data/composer/gpu-desktop.sh on | off | status
 #

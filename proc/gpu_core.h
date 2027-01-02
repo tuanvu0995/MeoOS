@@ -1,4 +1,4 @@
-/* Inside the GPU core (proc/gpu.c, proc/gpu_sync.c; docs/gpu-device.md): what its two files share. Drivers and
+/* Inside the GPU core (proc/gpu.c, proc/gpu_sync.c; docs/graphics/gpu-device.md): what its two files share. Drivers and
  * programs see include/gpu.h and include/gpu_abi.h only. */
 #pragma once
 #include "proc.h"
@@ -58,7 +58,7 @@ void gpu_fence_unref(struct gpu_fence *x);
  * It does not touch the descriptor the running system call holds (proc_fd() would let go of it).
  *
  * Safe against close(), dup3() and another thread on another core: the descriptor table is only changed with
- * interrupts masked, which holds the kernel lock (docs/smp.md), and a slot is emptied or replaced there before
+ * interrupts masked, which holds the kernel lock (docs/kernel/smp.md), and a slot is emptied or replaced there before
  * its object is closed. So under the same mask a slot either still has its reference, and ref() adds one before
  * it can be given up, or it no longer names the object. The caller drops its reference on every path, and is in
  * a nokill section while it has one, so that the end of the process cannot strand it. */

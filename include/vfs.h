@@ -40,7 +40,7 @@ void vfs_init(void);                    /* find the disk; before multitasking */
 void vfs_mount_root(void);              /* mount its file system; from the init task */
 int  vfs_resolve(const char *path, char *out);     /* absolute, normalized path (VPATH_MAX bytes) */
 /* The absolute path of `path` (relative to `cwd`) with no symbolic link in it, in out (VPATH_MAX bytes):
- * links are followed, ".." means the real parent. Nothing in this system calls it yet (docs/links-design.md).
+ * links are followed, ".." means the real parent. Nothing in this system calls it yet (docs/system/links-design.md).
  * A path to an existing entry with no link, "." or ".." is taken as it is, without asking for search permission:
  * the operation that follows asks. Do not use the result to learn whether something exists.
  * flags: VFS_*. closed (may be NULL) is asked about a link's own path before the link is followed and, when it
@@ -93,7 +93,7 @@ int  vfs_load(const char *path, size_t max, int owner, uint8_t **out, size_t *le
 /* `path` (relative to cwd) as text, absolute and normalised, in out (VPATH_MAX bytes): false when only the walk
  * can say where it leads (a "." or "..", a "/" at the end, too long) or it is not on the disk. Nothing is looked
  * up. A vfs_ operation on the result succeeds only if no name of it is a link, so that the text is then the
- * resolved path (docs/links-design.md, section 3). */
+ * resolved path (docs/system/links-design.md, section 3). */
 bool vfs_plain_path(const char *cwd, const char *path, char *out);
 /* The target of the link at this path (resolved: nothing is followed), ended with 0: its length. VE_INVAL: not a
  * link. VE_NAMETOOLONG: it does not fit. */
@@ -165,14 +165,14 @@ int  vfs_format_disk(bool lose_volume, char *found, size_t n);
 /* Why the disk is not used, in a few words for the user; NULL if it is mounted or there is none */
 const char *vfs_disk_problem(void);
 void vfs_shutdown(void);                /* unmount cleanly, keep everybody out; only before power-off or reboot */
-/* ---- named pipes (docs/filesystem.md, "Named pipes") ----
+/* ---- named pipes (docs/system/filesystem.md, "Named pipes") ----
  * The disk holds only the name; the bytes go through a pipe of the caller's, known by the key { dev, ino }. The
  * VFS counts the opens of a key and remembers the file's owner, mode and times, also after it loses its names.
  * A key never comes to mean another file, and a volume with a counted open cannot be unmounted (VE_BUSY). */
 int  vfs_mkfifo(const char *path, uint16_t mode);   /* VE_EXIST; VE_NOTSUP where the file system has no pipes */
 /* The name of a local socket (proc/unix.c): a file that only bind() makes and connect() looks up */
 int  vfs_mksock(const char *path, uint16_t mode);
-/* A symbolic link at path with this target text, stored as given (docs/links-design.md). VE_EXIST, VE_NOTSUP where
+/* A symbolic link at path with this target text, stored as given (docs/system/links-design.md). VE_EXIST, VE_NOTSUP where
  * the file system has no links. Nothing is checked about the target: a link gives no access of its own. */
 int  vfs_symlink(const char *target, const char *path);
 struct vfs_fifo { uint32_t dev; uint64_t ino; };
@@ -225,7 +225,7 @@ int  vfs_truncate(int fd, uint64_t size);            /* shorter, or longer with 
 int  vfs_allocate(int fd, uint64_t end);             /* longer with zeros if shorter than end; never shorter */
 const char *vfs_strerror(int err);
 
-/* ---- other disks (docs/disks-design.md 4.3) ----
+/* ---- other disks (docs/system/disks-design.md 4.3) ----
  * A SenFS volume of another disk mounted at /volumes/<name>. dev stays valid until the unmount returns 0.
  * name: the label; where it cannot be a folder name "disk" is used, and on a clash " 2", " 3" follow. at
  * (VPATH_MAX bytes) gets the mount point. VE_NOMEM: VFS_VOLUMES_MAX are mounted or no memory, VE_NOTSUP:
@@ -240,7 +240,7 @@ void vfs_disk_event(uint32_t id, bool there);
 /* The mount point of the volume an absolute, normalised path is on, into mount (VPATH_MAX bytes) */
 void vfs_mount_point(const char *path, char *mount);
 
-/* ---- check of a mounted volume (docs/disks-design.md 4.4) ----
+/* ---- check of a mounted volume (docs/system/disks-design.md 4.4) ----
  * One at a time: verifies every tree node and data block of the volume mounted at `at` ("/" or a mount point) and
  * repairs nothing. The caller steps it, so that other file calls get the lock in between. */
 struct vfs_scrub_stats { uint64_t nodes, blocks, bad_nodes, bad_blocks; };

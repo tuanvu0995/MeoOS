@@ -1,6 +1,6 @@
 /* TEST PROGRAM (user/tests): built into the image only with `make TESTS=1`. Not an app; apps are Rust.
  *
- * wintest: the window system calls behind win_create_ex and its companions (docs/gui.md, "Windows with
+ * wintest: the window system calls behind win_create_ex and its companions (docs/graphics/gui.md, "Windows with
  * options"), seen from a process. It needs a display.
  *   wintest                checks that need no hands: refused options, bad pointers, ids of others,
  *                          the focus of a WIN_F_NO_FOCUS window, the per-app limit, get_rect, resize

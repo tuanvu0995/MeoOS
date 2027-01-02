@@ -1,4 +1,4 @@
-/* The records of the package repositories a user added (include/pkg.h; docs/repositories.md). A record says which
+/* The records of the package repositories a user added (include/pkg.h; docs/packages/repositories.md). A record says which
  * key speaks for a repository and which keys sign its packages, so writing one widens what can be installed: only
  * this file writes /data/repos (root's, mode 0700), and it takes an administrator's consent from the display
  * server's dialog, also from root.

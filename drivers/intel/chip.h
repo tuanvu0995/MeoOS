@@ -1,5 +1,5 @@
 /* Where the chip's figures in struct igd_gpu_info come from: the fuse and clock registers, or, while no driver
- * reads them, the values read once from the one chip they are known for (docs/intel-render-design.md, "What the
+ * reads them, the values read once from the one chip they are known for (docs/graphics/intel-render-design.md, "What the
  * chip is"). Arithmetic only: no register is read here. */
 #pragma once
 #include <stdbool.h>

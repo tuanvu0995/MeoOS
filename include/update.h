@@ -1,5 +1,5 @@
 /* System updates: A/B slots, signed images, automatic rollback. The logic is in kernel/update.c and
- * lib/ab.c and does not depend on the architecture; see docs/updates.md.
+ * lib/ab.c and does not depend on the architecture; see docs/system/updates.md.
  *
  * Two kinds of disk have slots: one with an A/B superblock (ab.h), inside which the data partition lies, and one
  * whose slots and boot state are partitions of their own (port.layout: an installed PC disk).
@@ -96,7 +96,7 @@ int  update_get_info(struct update_info *out);          /* always 0 */
  * header block (its first AB_IMG_HDR = 4096 bytes), then this call from the same process. The consent is
  * used up here. A kernel task must be root instead.
  * Follow it with update_get_progress(); the outcome is also in update_info.last_text and survives a
- * restart (/var/update.last, see docs/updates.md). */
+ * restart (/var/update.last, see docs/system/updates.md). */
 int  update_apply_start(const char *path);
 void update_get_progress(struct update_progress *out);
 /* Flush the log and restart the system (into the pending slot if there is one); needs no consent. */

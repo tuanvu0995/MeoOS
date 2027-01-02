@@ -454,7 +454,7 @@ $(OUT)/firmware_name_test: firmware_name_test.c test.h $(ROOT)/lib/firmware_name
 	@mkdir -p $(OUT)
 	$(HOSTCC) $(HOSTCFLAGS) firmware_name_test.c $(ROOT)/lib/firmware_name.c -o $@
 
-# Driver modules: the check of a file and its relocation (docs/driver-modules.md)
+# Driver modules: the check of a file and its relocation (docs/drivers/driver-modules.md)
 KMOD_SRCS := $(addprefix $(ROOT)/,kernel/kmod_check.c sdk/lib/sha256.c sdk/third_party/monocypher/monocypher.c \
                sdk/third_party/monocypher/monocypher-ed25519.c)
 $(OUT)/kmod_test: kmod_test.c test.h $(KMOD_SRCS) $(ROOT)/include/kmod.h $(ROOT)/sdk/include/pkg.h

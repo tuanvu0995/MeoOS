@@ -1,6 +1,6 @@
 //! The parts of the desktop that need no screen: shortcut files, where the icons stand, the built-in wallpapers
 //! and scaling a picture to the size of the screen. No drawing and no file access here, so all of it is tested on the host
-//! (`tools/test-desktop.sh`). File formats and rules are described in docs/desktop.md; change both together.
+//! (`tools/test-desktop.sh`). File formats and rules are described in docs/ui/desktop.md; change both together.
 //! The exceptions are `choice.rs` and `own.rs`, the user's wallpaper settings and picture file, which call the
 //! system and are left out there.
 

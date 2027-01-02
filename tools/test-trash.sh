@@ -1,5 +1,5 @@
 #!/bin/sh
-# Host unit tests for the Trash (docs/trash.md): the put side the system call is built from
+# Host unit tests for the Trash (docs/system/trash.md): the put side the system call is built from
 # (lib/trashinfo.c), the Rust module apps use (rust/c3apps/src/trash) and what Files
 # says about it (rust/c3apps/src/trash_rules.rs).
 # Needs a host C compiler and rustc. Usage: tools/test-trash.sh

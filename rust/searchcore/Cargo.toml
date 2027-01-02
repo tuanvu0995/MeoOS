@@ -2,7 +2,7 @@
 name = "searchcore"
 version = "0.1.0"
 edition = "2021"
-description = "The part of quick search without a screen: name index, folder scan, matching and ranking (no_std, no OS calls; see docs/search.md)"
+description = "The part of quick search without a screen: name index, folder scan, matching and ranking (no_std, no OS calls; see docs/ui/search.md)"
 
 [lib]
 crate-type = ["rlib"]

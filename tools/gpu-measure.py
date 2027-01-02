@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Measure the plain CPU path and the GPU composer's two modes, "scene" and "windows", and print one table
-(docs/gpu-compositor.md, "Measuring the two modes").
+(docs/graphics/gpu-compositor.md, "Measuring the two modes").
 
     tools/gpu-measure.py --qemu <qemu with Venus> --disk <disk with the composer> [--runs 3]
                          [--elf build-vulkan/c3os.elf] [--out DIR]

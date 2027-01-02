@@ -1,7 +1,7 @@
 /* ppgtt.h. The entry encodings are those of i915 v6.12 (gt/gen8_ppgtt.c, gen12_pte_encode and gen8_pde_encode),
  * restated; see NOTICE.md.
  *
- * On hardware: "State" in docs/intel-render-design.md. */
+ * On hardware: "State" in docs/graphics/intel-render-design.md. */
 #include <string.h>
 #include "ppgtt.h"
 #include "c3os_syscall.h"

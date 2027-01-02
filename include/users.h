@@ -69,7 +69,7 @@ int  user_by_name(const char *name, struct user *u);    /* 0 or VE_NOENT */
 int  user_by_uid(uint16_t uid, struct user *u);
 int  user_at(int index, struct user *u);                /* the index-th account (0-based); VE_NOENT past the end */
 /* Create an account (locked until a password is set) with its home. The uid is the lowest one that no
- * account ever had: uids are not reused after user_del() (counter in /etc/nextuid, see docs/login-lock.md).
+ * account ever had: uids are not reused after user_del() (counter in /etc/nextuid, see docs/ui/login-lock.md).
  * 0, VE_ACCES (not allowed), VE_EXIST, VE_INVAL (name), VE_NOSPC (no uid left, or the disk is full), or
  * another VE_* error. */
 int  user_add(const char *name, struct user *out);

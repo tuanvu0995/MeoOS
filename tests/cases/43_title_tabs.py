@@ -1,4 +1,4 @@
-"""Tabs in the title bar (docs/gui.md), with the sample program tabsdemo, which says in its window what the widget
+"""Tabs in the title bar (docs/graphics/gui.md), with the sample program tabsdemo, which says in its window what the widget
 reported. In the image only when built with UI_GALLERY=1."""
 import re
 import time

@@ -1,6 +1,6 @@
 //! The archive commands: tar, gzip, gunzip, zcat, zip and unzip are one program that looks at the name it was
 //! called by. All format code is in rust/archive; here are command lines, files and messages.
-//! See docs/archive-commands.md.
+//! See docs/system/archive-commands.md.
 
 mod args;
 mod gzip;

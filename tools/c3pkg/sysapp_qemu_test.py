@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""System app update packages on QEMU (docs/packages.md, "System app updates"): what the installer refuses before it
+"""System app update packages on QEMU (docs/packages/packages.md, "System app updates"): what the installer refuses before it
 calls the loader (a wrong key, a repository, no approval), and that nothing is left behind. The build needs SYSAPP_TEST=1, so that the editor is updated on
 its own. The record in these packages is not one the loader takes; installing a real
 update is tested with that work.

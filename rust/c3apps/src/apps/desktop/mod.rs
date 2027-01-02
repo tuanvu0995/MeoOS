@@ -1,5 +1,5 @@
 //! The desktop: one window at the bottom level showing the files of `<home>/Desktop`, and Trash, as icons the
-//! user places (docs/desktop.md). The session starts it and starts it again when it ends.
+//! user places (docs/ui/desktop.md). The session starts it and starts it again when it ends.
 //!
 //! This file is the program and what the user does to it; `items.rs` reads the folder and keeps the places,
 //! `actions.rs` does things with files, `drag.rs` is drag and drop, `windows.rs` runs the windows, `menus.rs`
@@ -88,7 +88,7 @@ struct Wallpaper {
     seen: Option<(Choice, bool)>,
 }
 
-/// What a dock that stays on the screen covers of the desktop (docs/dock.md): its thickness, on its edge.
+/// What a dock that stays on the screen covers of the desktop (docs/ui/dock.md): its thickness, on its edge.
 fn dock_insets() -> Insets {
     if settings::get_int("dock.hide", 1) == 2 {
         return Insets::default();
@@ -147,7 +147,7 @@ impl Desk {
         }
     }
 
-    /// The screen's logical size changes with the interface size (docs/ui-scale.md), and the window with it:
+    /// The screen's logical size changes with the interface size (docs/graphics/ui-scale.md), and the window with it:
     /// the icons stand on the new grid and the picture is placed again.
     fn follow_screen(&mut self) {
         let (sw, sh) = win::screen_size();
@@ -311,7 +311,7 @@ impl Desk {
         }
     }
 
-    /// While files are copied, signing out and shutting down wait (docs/lifecycle.md). This window stays until
+    /// While files are copied, signing out and shutting down wait (docs/ui/lifecycle.md). This window stays until
     /// the paste's own window is there to hold them, then goes.
     fn follow_close_request(&mut self, ui: &mut Ui) {
         ui.intercept_close(self.transfers.under_way().is_some());

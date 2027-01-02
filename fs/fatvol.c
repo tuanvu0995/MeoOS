@@ -1,4 +1,4 @@
-/* Mounted FAT32 volumes (fs/fatvol.h, docs/filesystem.md "FAT32 volumes") */
+/* Mounted FAT32 volumes (fs/fatvol.h, docs/system/filesystem.md "FAT32 volumes") */
 #include "fatvol.h"
 #include "hal.h"
 #include "page.h"

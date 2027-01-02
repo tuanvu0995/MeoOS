@@ -1,6 +1,6 @@
 """Essential system tasks (init, the display server, ...) cannot be ended: not by `kill`, not by a service
 command, not from Task Manager, not by calling the kernel's task_kill() with any number. The protected tasks
-are the kernel's own (essential_names in kernel/sched.c) and the essential services (docs/services.md)."""
+are the kernel's own (essential_names in kernel/sched.c) and the essential services (docs/system/services.md)."""
 import re
 import time
 from c3test import *

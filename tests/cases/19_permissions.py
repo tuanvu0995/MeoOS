@@ -1,7 +1,7 @@
 """What an ordinary user must not be able to do (replaces the permission checks of the removed security scripts).
 
 A second user, bob, gets a shell with `su`. Everything here is tried with the built-in commands, which is what
-the file modes and the root-only commands bind (docs/security.md, "Security model today").
+the file modes and the root-only commands bind (docs/security/security.md, "Security model today").
 """
 from c3test import *
 

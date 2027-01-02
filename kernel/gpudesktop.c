@@ -1,10 +1,10 @@
-/* "gpudesktop": the GPU desktop at boot (docs/gpu-compositor.md, "At boot"), started by init after the display
+/* "gpudesktop": the GPU desktop at boot (docs/graphics/gpu-compositor.md, "At boot"), started by init after the display
  * server. Nothing of it runs unless the setting ui.gpu_desktop is on and the Intel driver has the screen. The CPU
  * desktop is what is shown whenever anything here does not go as it should. The composer is the one of the vendor's
  * package meo-vulkan, and this service alone gives a process the composer's role. While the setting is on and the
  * package is not there, it waits for it. Where it stands is /proc/gpudesktop.
  *
- * So far only short trials on one real PC (docs/gpu-compositor.md). */
+ * So far only short trials on one real PC (docs/graphics/gpu-compositor.md). */
 #include "kernel.h"
 #include "c3os.h"
 #include "c3os_syscall.h"

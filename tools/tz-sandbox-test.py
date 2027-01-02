@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QEMU test: every program may read the time zone table, and nothing else was opened (docs/clock.md).
+"""QEMU test: every program may read the time zone table, and nothing else was opened (docs/apps/clock.md).
 
 usage: tools/tz-sandbox-test.py [build directory]     (default: build-arm64)
 

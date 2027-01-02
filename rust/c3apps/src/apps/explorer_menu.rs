@@ -1,4 +1,4 @@
-//! The menus of Files (docs/ui-guide.md, "Files and Editor"): the window's menu bar and the right-click menu
+//! The menus of Files (docs/ui/ui-guide.md, "Files and Editor"): the window's menu bar and the right-click menu
 //! of the items and of the empty space. Where an item stands in the right-click menu is one table here.
 
 use super::*;

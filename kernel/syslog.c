@@ -1,5 +1,5 @@
 /* Persistent kernel log: appends new lines of the kernel log ring to /var/log/messages.
- * Flash is the scarce resource, so writes are batched (see docs/reliability.md for the arithmetic):
+ * Flash is the scarce resource, so writes are batched (see docs/system/reliability.md for the arithmetic):
  *   - the daemon (apps/syslogd.c) calls syslog_flush() when SYSLOG_BATCH_BYTES have piled up, or
  *     SYSLOG_FLUSH_MS after the first unwritten line; "reboot" and task faults flush too
  *   - /var/log/messages is rotated to messages.0 at SYSLOG_MAX_FILE bytes (one old file is kept)

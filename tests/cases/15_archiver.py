@@ -1,4 +1,4 @@
-"""The Archiver app (docs/archiver.md): its two command lines and its window."""
+"""The Archiver app (docs/apps/archiver.md): its two command lines and its window."""
 from c3test import *
 
 A = '/root/arch'

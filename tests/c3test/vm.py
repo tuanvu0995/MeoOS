@@ -374,7 +374,7 @@ class Vm:
             self.sign_in()
 
     def sign_in(self):
-        """Past the login screen, so that the desktop takes input (docs/login-lock.md), without a password, as
+        """Past the login screen, so that the desktop takes input (docs/ui/login-lock.md), without a password, as
         only the console's root may. Where the desktop may run as root it does; where it may not (there is no
         such account to sign in) an ordinary account `tester` is made for it. The serial shell stays root."""
         status, state = self.sh('session')

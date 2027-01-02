@@ -2,7 +2,7 @@
  * of a Broadwell register space as the Broadwell manuals describe it: the eDP transcoder feeding pipe A at
  * 2560x1600 as a MacBook's firmware leaves it, DSPSURF taking effect at the next vertical blank, the display
  * interrupt control at 0x44200 as the master, write 1 to clear. It proves the logic, not that a MacBook agrees:
- * docs/mbp2015-plan.md lists what is to be checked there. */
+ * docs/platforms/mbp2015-plan.md lists what is to be checked there. */
 #include <stdlib.h>
 #include <string.h>
 #include "igd.h"
@@ -292,7 +292,7 @@ static void test_cursor(void)
 }
 
 /* The firmware's PWM: a period of 4800 clocks in 31:16, the duty in 15:0. Made-up figures: the MacBook's own are
- * read on the machine (docs/mbp2015-plan.md, stage G2b). */
+ * read on the machine (docs/platforms/mbp2015-plan.md, stage G2b). */
 #define BL_PERIOD 4800u
 static void backlight_firmware(uint32_t ctl1, uint32_t duty)
 {

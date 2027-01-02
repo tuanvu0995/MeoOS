@@ -1,5 +1,5 @@
 //! The part of the Music app without a screen or sound. It has no OS calls: it builds for the host
-//! (`cargo test`) and for MeoOS unchanged. The files it reads and writes are described in docs/music.md.
+//! (`cargo test`) and for MeoOS unchanged. The files it reads and writes are described in docs/apps/music.md.
 //!
 //! | Module | For |
 //! |---|---|

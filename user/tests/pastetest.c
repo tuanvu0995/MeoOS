@@ -1,7 +1,7 @@
 /* TEST PROGRAM (user/tests): built into the image only with `make TESTS=1`. Not an app; apps are Rust.
  *
  * pastetest: one window that reads the clipboard when told to and prints every answer, for tools/paste-test.py
- * (docs/sandbox-design.md, "Paste"). Its File menu has one item, declared as the paste item under another label.
+ * (docs/security/sandbox-design.md, "Paste"). Its File menu has one item, declared as the paste item under another label.
  * Typed:  c  put "hello" on the clipboard      h  only ask whether there is text
  *         b  read without the user pasting     l  wait 1.5 s before the reads of the next paste
  *         w  open another window before them   x  change the clipboard before them

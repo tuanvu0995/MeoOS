@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Test of reading a FAT32 USB stick and installing a driver from it (docs/filesystem.md "FAT32 volumes",
-docs/missing-drivers.md) in QEMU, on amd64.
+"""Test of reading a FAT32 USB stick and installing a driver from it (docs/system/filesystem.md "FAT32 volumes",
+docs/drivers/missing-drivers.md) in QEMU, on amd64.
 
     make SOC=qemu-pc MODULES=1 TEST=1 TESTS=1 BUILD=<dir> all module-tests
     tools/usb-fat-test.py <dir>

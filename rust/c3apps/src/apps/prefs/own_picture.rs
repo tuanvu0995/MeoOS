@@ -1,6 +1,6 @@
 //! A picture of one's own for an account: choose an image file, have it decoded and keep its middle square at
 //! 48 px. The file is not trusted, and this program does not decode it: the bytes go to a helper (this program as
-//! `prefs --previews`) that has no file rights and answers with pixels (docs/images.md, "Previews").
+//! `prefs --previews`) that has no file rights and answers with pixels (docs/apps/images.md, "Previews").
 use alloc::string::String;
 use alloc::vec::Vec;
 use meokit::chooser::{self, Answer, Chooser, Filter};

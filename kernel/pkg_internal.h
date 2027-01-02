@@ -33,7 +33,7 @@ bool pkg_satisfies(const struct pkg_dep *d);                   /* is what is ins
 int  pkg_repo_approved(const char *id, const char *app, uint32_t vcode, const char *lib, const char *name);
 bool pkg_name_taken(const char *id);                           /* a program, command or shell word (kernel/pkg.c) */
 
-/* ---- system app updates (kernel/pkg_sysapp.c, kernel/pkg.c; docs/packages.md) ---- */
+/* ---- system app updates (kernel/pkg_sysapp.c, kernel/pkg.c; docs/packages/packages.md) ---- */
 
 /* Who asks for an installation, taken in the calling task before the work may move to another one. */
 struct pkg_consent {

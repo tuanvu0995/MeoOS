@@ -1,5 +1,5 @@
 """amd64 on QEMU's "q35" PC machine (soc/qemu-pc). Everything the tests need to know about one architecture is
-in this file; see docs/testing.md ("Adding an architecture")."""
+in this file; see docs/development/testing.md ("Adding an architecture")."""
 
 SOC = 'qemu-pc'                         # make SOC=...
 UNAME = ('amd64', 'PC')            # what `uname -a` names: architecture and machine

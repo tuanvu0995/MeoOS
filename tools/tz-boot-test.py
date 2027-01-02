@@ -4,7 +4,7 @@
 usage: tools/tz-boot-test.py [build directory]      (default: build-arm64; needs `make BUILD=<dir>` first)
 
 Boots the ARM64 kernel without a window on a fresh disk, logs in as root on the serial console and runs
-`tz` for a few zones at fixed UTC instants (docs/clock.md). The expected lines were worked out with
+`tz` for a few zones at fixed UTC instants (docs/apps/clock.md). The expected lines were worked out with
 Python's zoneinfo for tzdata 2026f. TZ_TEST_PORT (default 54310, and the next port) is forwarded to the
 guest's ssh and http ports on 127.0.0.1 only because the machine is started the usual way; nothing connects.
 TZ_TEST_CONSOLE=<file> saves the console output. One boot, about 20 seconds."""

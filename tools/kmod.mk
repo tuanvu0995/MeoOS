@@ -1,4 +1,4 @@
-# Loadable driver modules (docs/driver-modules.md): with MODULES=1 the drivers in MODULE_DRIVERS (Makefile) are not
+# Loadable driver modules (docs/drivers/driver-modules.md): with MODULES=1 the drivers in MODULE_DRIVERS (Makefile) are not
 # linked into the kernel. Each becomes a signed file $(BUILD)/modules/<name>.kmod.
 ifeq ($(MODULES),1)
 # Signed with a vendor key, like the packages of the system image: the TEST key of this build, or the private key

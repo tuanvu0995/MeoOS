@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The developer mark in QEMU (docs/developer-mark.md): who gets it, who is refused it, what it may start.
+"""The developer mark in QEMU (docs/security/developer-mark.md): who gets it, who is refused it, what it may start.
 
 usage: [ARCH=amd64] tools/devmark-test.py [build directory]    (default: build-arm64, or build-amd64)
 

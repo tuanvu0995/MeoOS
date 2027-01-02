@@ -1,4 +1,4 @@
-/* A stand-in driver that needs a firmware file, for tools/firmware-test.py (docs/firmware.md): QEMU's "edu", which
+/* A stand-in driver that needs a firmware file, for tools/firmware-test.py (docs/drivers/firmware.md): QEMU's "edu", which
  * starts only once /data/firmware/edu/edu.bin is installed. */
 #include "driver.h"
 #include "firmware.h"

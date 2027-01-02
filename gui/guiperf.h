@@ -1,4 +1,4 @@
-/* guiperf.h - counters of the display server (see guiperf.c and docs/compositor-perf.md). */
+/* guiperf.h - counters of the display server (see guiperf.c and docs/graphics/compositor-perf.md). */
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>

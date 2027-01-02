@@ -1,6 +1,6 @@
 /* What keeps sound over HDMI from hurting: when the graphics driver is asked about the monitor, and the switch
  * that stops a hang from coming back with every boot. No kernel dependency (tested by tests/host/test_hda.c).
- * See docs/audio-design.md, "HDMI and DisplayPort". */
+ * See docs/system/audio-design.md, "HDMI and DisplayPort". */
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

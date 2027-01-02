@@ -1,5 +1,5 @@
 """Alert alarms on the desktop: the Stop and Snooze buttons and a click on the card, answered with real pointer
-input, and what a sign-out and a sign-in do to an alarm that rings (docs/alarms.md, "Alert alarms").
+input, and what a sign-out and a sign-in do to an alarm that rings (docs/system/alarms.md, "Alert alarms").
 
 The alarm table follows the session, so the alarms are set as the signed-in user (through "su")
 from the serial console, which is root's.
@@ -110,7 +110,7 @@ def _as_user(vm, command):
 
 
 def test_an_alarm_of_an_app_without_the_permission_shows_nothing(vm):
-    """The kernel posts alarms, so it has to apply the app's notification permission itself (docs/alarms.md,
+    """The kernel posts alarms, so it has to apply the app's notification permission itself (docs/system/alarms.md,
     "Permission"). The entry still fires: a one-time one is gone afterwards."""
     _start(vm)
     user = _user(vm)

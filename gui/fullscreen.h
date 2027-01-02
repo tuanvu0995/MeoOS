@@ -1,4 +1,4 @@
-/* fullscreen.h - the rules of a full screen window that need no display server state (docs/gui.md, "Full
+/* fullscreen.h - the rules of a full screen window that need no display server state (docs/graphics/gui.md, "Full
  * screen"): who may enter, the key press or click that entering takes, and the line shown after entry. Pure
  * logic and drawing into a surface: gui/fullscreen.c also builds on the host (tests/host/fullscreen_test.c).
  * The caller does the locking. */

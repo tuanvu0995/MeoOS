@@ -10,7 +10,7 @@ signs in, lets the desktop settle and prints one "smooth:" line per figure:
                 (one computing thread per core), and the scheduling latency (/proc/schedlat) meanwhile
     lockstat    the longest kernel lock holds, in a LOCKSTAT=1 build
 With --trace FILE and a TRACE=1 build, /proc/trace after the loaded game run is written to FILE as a Chrome trace
-(tools/trace-chrome.py). Figures from QEMU say what changed, not what a real machine does (docs/frame-timing.md)."""
+(tools/trace-chrome.py). Figures from QEMU say what changed, not what a real machine does (docs/graphics/frame-timing.md)."""
 import argparse
 import os
 import re

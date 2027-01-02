@@ -1,5 +1,5 @@
 /* dnd.h - drag and drop inside the display server (the calls of apps: include/win.h, "Drag and drop";
- * docs/gui.md, "Drag and drop").
+ * docs/graphics/gui.md, "Drag and drop").
  *
  * gui/dnd.c keeps the state of the one drag, its data, the token of the last drop and the plate beside the
  * pointer, and implements the win_drag_* calls; compositor.c calls the dnd_* functions below from the places

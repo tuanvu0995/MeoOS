@@ -1,4 +1,4 @@
-/* A question only somebody at the machine can answer (docs/kexec.md, "The question on the screen"). The kernel
+/* A question only somebody at the machine can answer (docs/kernel/kexec.md, "The question on the screen"). The kernel
  * shows it over whatever is on the screen and takes the answer from the keyboard drivers alone: injected input,
  * SSH and the serial console do not reach it, and neither does a key that was pressed before the question
  * was there. Code: kernel/confirm.c. A dialog of the desktop may take over the drawing later. */

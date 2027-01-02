@@ -3,7 +3,7 @@
  *   WIFI_HOSTMAC   the chip sends and receives 802.11 frames; authentication and association are the core's.
  * Both leave the WPA2 handshake to the core and encrypt data with the keys it installs (CCMP).
  * One task calls the core for an adapter, and the core calls the driver only from inside those calls; the driver
- * reports back from the same task, never from inside one of its operations. See docs/wifi.md. */
+ * reports back from the same task, never from inside one of its operations. See docs/drivers/wifi.md. */
 #pragma once
 #include <stdint.h>
 #include <stddef.h>

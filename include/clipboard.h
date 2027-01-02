@@ -30,7 +30,7 @@ void     clip_clear(void);
  * What anybody copied afterwards, the same app included, is never touched. */
 bool     clip_clear_owned(uint64_t owner);
 /* Remove the item if it is a secret, whoever put it. For the moments when the user leaves: screen lock,
- * log out (gui/session.c calls it at both; docs/login-lock.md). */
+ * log out (gui/session.c calls it at both; docs/ui/login-lock.md). */
 void     clip_wipe_secret(void);
 unsigned clip_flags(void);                                 /* CLIP_* flags of the item, 0 if none */
 /* Remove the item if its time is up. Reads check this themselves, so an expired item is never handed out;

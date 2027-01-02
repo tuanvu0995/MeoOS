@@ -1,4 +1,4 @@
-/* pointer.h - what the Mouse settings do (docs/pointer.md). Pure logic for the display server: no drawing, no
+/* pointer.h - what the Mouse settings do (docs/ui/pointer.md). Pure logic for the display server: no drawing, no
  * system calls, built on the host for tools/test_pointer.c.
  *
  *   struct ptr_config  the settings, clamped to their ranges (a bad stored value cannot make the pointer unusable)

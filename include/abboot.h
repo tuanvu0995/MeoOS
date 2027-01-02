@@ -1,4 +1,4 @@
-/* Which system slot a stage loader starts: tries, rollback and fallback (docs/updates.md). One decision for every
+/* Which system slot a stage loader starts: tries, rollback and fallback (docs/system/updates.md). One decision for every
  * loader: soc/qemu-virt/boot/loader.c (ARM64) and the UEFI stage (arch/x86_64/efi.c). The loader supplies the
  * disk (struct ab_io) and how a slot is loaded. No global variable and no kernel service here: the UEFI stage runs
  * position independent. */

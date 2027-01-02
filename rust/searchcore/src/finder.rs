@@ -1,5 +1,5 @@
 //! Every file and folder below one folder whose name matches, handed out while the walk goes on: the search
-//! box of Files (docs/search.md, "Search in Files").
+//! box of Files (docs/ui/search.md, "Search in Files").
 
 use crate::index::{Folders, Index, Limits};
 use crate::matching::Query;

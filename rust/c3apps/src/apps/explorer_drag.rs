@@ -1,4 +1,4 @@
-//! Dragging files in Files and the pinned folders of its sidebar (docs/ui-guide.md, "Files and Editor"). The list, the
+//! Dragging files in Files and the pinned folders of its sidebar (docs/ui/ui-guide.md, "Files and Editor"). The list, the
 //! icons and the sidebar are sources and targets of the toolkit's drag and drop; what a drop does is decided
 //! here by `crate::drag_rules` and done by the same code as paste and "Move to Trash".
 

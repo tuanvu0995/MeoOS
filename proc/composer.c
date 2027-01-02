@@ -1,4 +1,4 @@
-/* /dev/compose (include/compose_abi.h; docs/gpu-compositor.md): the display server describes a frame, a composer
+/* /dev/compose (include/compose_abi.h; docs/graphics/gpu-compositor.md): the display server describes a frame, a composer
  * process draws it into a buffer of /dev/gpu0, and the screen reads that buffer. The CPU path of the display
  * server stays complete and takes over whenever this one is not sure:
  *   - while the login or lock screen, a prompt or a trusted window is up, the composer is told nothing and the
@@ -310,7 +310,7 @@ static struct display_rect join(struct display_rect a, struct display_rect b)
 
 /* A rectangle of buffer 1 for the composer to upload. A full list joins the two entries that grow least:
  * uploading more than changed is only slower. Not so in the window room, where the windows' own pixels are
- * copied by the composer and the room's are stale (docs/gpu-compositor.md, "Window pixels"): an entry there is
+ * copied by the composer and the room's are stale (docs/graphics/gpu-compositor.md, "Window pixels"): an entry there is
  * never joined, and with no two others to join the composer starts again from a whole screen. Lock held. */
 static void add_upload(struct display_rect r)
 {

@@ -1,5 +1,5 @@
 //! KeyApp vault: the encrypted file format, key slots, items and the password generator.
-//! See docs/keyapp-design.md. No cryptography is implemented here: `mono` wraps Monocypher.
+//! See docs/security/keyapp-design.md. No cryptography is implemented here: `mono` wraps Monocypher.
 #![cfg_attr(not(test), no_std)]
 
 extern crate alloc;

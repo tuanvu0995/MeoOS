@@ -1,5 +1,5 @@
 //! The unit tests of the parts that need no screen and no system, on the development computer. Not part of the
-//! app; docs/calculator.md, "Tests", has the commands.
+//! app; docs/apps/calculator.md, "Tests", has the commands.
 
 extern crate alloc;
 

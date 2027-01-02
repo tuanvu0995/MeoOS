@@ -2,7 +2,7 @@
 
 Where memory comes from, what a process sees, what happens on a page fault, and how an ELF file becomes a running
 program. It describes ARM64; what differs on amd64 is in
-[arch-porting.md](../arch-porting.md#user-processes).
+[arch-porting.md](../development/arch-porting.md#user-processes).
 
 **Covers:** `kernel/heap.c`, `proc/page.c`, `arch/arm64/mmu.c` (and `mmu_init` in `start.S`), `proc/umem.c`,
 the memory calls in `proc/syscall.c`, `proc/memfd.c`, `proc/filemap.c`, `fs/pagecache.c`, `proc/exec.c`, `tools/mksysimg.py`. Change this page
@@ -20,10 +20,10 @@ flowchart LR
 
 `soc/qemu-virt/link.ld` links the image at `0x40200000`. `platform_ram` takes the size of RAM from the device
 tree; what lies above the 4 GB address is reached through the upper half
-([arch-porting.md](../arch-porting.md)). What follows the image is split: `KERNEL_HEAP_BYTES` for the heap
+([arch-porting.md](../development/arch-porting.md)). What follows the image is split: `KERNEL_HEAP_BYTES` for the heap
 (`platform_ram()`), the rest for the pool (`platform_ram_pool()`). A machine too small for both has no pool, and
 then no process can start. On amd64 the heap is 64 to 128 MB and the pool is all other RAM, in as many ranges as
-the firmware's map has, however large ([arch-porting.md](../arch-porting.md)).
+the firmware's map has, however large ([arch-porting.md](../development/arch-porting.md)).
 
 **Heap.** `kmalloc_owner` walks one list of blocks and takes the first free one that is large enough, joining
 free neighbours on the way. A block has a header with size, owner and a magic number. Interrupts are off for the
@@ -65,8 +65,8 @@ in `PagesFree` too, and when the pool runs short `page_alloc` asks the cache for
 
 RAM below 4 GB is identity mapped from 1 GB (`mmu_init`). Devices (the first GB of physical addresses) and RAM from
 4 GB up are in the upper half (`TTBR1`), the same in every address space; the first GB of addresses belongs to
-each process (its low window, [syscall-design.md](../syscall-design.md#programs-of-other-toolchains)). Code and read-only data are read-only,
-everything else is never executable (`PXN`) ([immutable.md](../immutable.md)). PAN is on where
+each process (its low window, [syscall-design.md](syscall-design.md#programs-of-other-toolchains)). Code and read-only data are read-only,
+everything else is never executable (`PXN`) ([immutable.md](../system/immutable.md)). PAN is on where
 the CPU has it.
 
 Each process has its own first-level table (`mm_create` in `arch/arm64/mmu.c`). Its first four entries are
@@ -76,7 +76,7 @@ writable and executable. `mm_map`, `mm_unmap` and `mm_protect_range` change them
 `mm_switch` loads `TTBR0_EL1`. `mm_destroy` frees the tables and drops every page not marked `MM_KEEP`.
 
 Where the program, heap, stack, fonts, system page and `mmap` area are:
-[syscall-design.md](../syscall-design.md#address-space-of-a-process-arm64).
+[syscall-design.md](syscall-design.md#address-space-of-a-process-arm64).
 
 ## A process's memory
 
@@ -102,7 +102,7 @@ program. A script under `/data`, and an interpreter under `/system` or `/data`, 
 
 `/bin` holds no files (it lists the shell's commands), so a line that names `/bin/<name>`, such as `#!/bin/sh`,
 runs `/usr/bin/<name>` when that file exists (`devmark_bin_interpreter()`): `sh` and `bash` of the
-[developer tools](../developer-tools.md) are found by the path scripts are written with. Running `/bin/sh` itself,
+[developer tools](../packages/developer-tools.md) are found by the path scripts are written with. Running `/bin/sh` itself,
 without a script, does not do this.
 
 ## Ranges
@@ -146,7 +146,7 @@ range added or removed between two reads may be missed.
   its path as first mapped (a newline in it written as `\012`) and its inode number; the device is `00:00`, as
   `stat()` gives it. A sandboxed program reads the whole path only of its own program, of the system and
   libraries, of installed programs and of app data folders; of any other file the last name, as it may hold a
-  descriptor of a file whose path it was not told ([drag and drop](../sandbox-design.md#files-that-are-dragged)).
+  descriptor of a file whose path it was not told ([drag and drop](../security/sandbox-design.md#files-that-are-dragged)).
 * Only ranges are listed. What the loader maps page by page is not: the code of a program of the system image,
   the system page, the fonts and the signal trampoline.
 * Another process's map cannot be read, not by the same user either: a process with one thread changes its ranges
@@ -240,7 +240,7 @@ the pool, found through a tree of tables (pool pages too) that grows with what i
 large as a file offset says; a page is made when first written or touched. The file and each mapping hold
 references, so the memory lives as long as anyone uses it. `MM_NOWRITE` in a range means `mprotect` may never
 make it writable (a write-sealed memfd). Limits, seals and rules for sharing:
-[syscall-design.md](../syscall-design.md#memory-files-memfd_create).
+[syscall-design.md](syscall-design.md#memory-files-memfd_create).
 
 ## Mapped files and the page cache
 
@@ -368,7 +368,7 @@ never executable.
 *Installed code* is a file that root owns, nobody else may write, and that was under `/data/apps`, `/data/codecs`,
 `/lib`, `/lib64` or `/usr/lib` when it was opened (`vfs_code_path`, `vfs_code_file`): an app can run as root, and what
 it writes is then root's, but it cannot write into those folders when sandboxed. The [codec
-folder](../sandbox-design.md#the-codec-folder) is closed to every installed app but the one program named for it. A
+folder](../security/sandbox-design.md#the-codec-folder) is closed to every installed app but the one program named for it. A
 rename after the open does not change the answer. A process that restricts itself is refused (`EBUSY`) while it has
 memory that is writable and executable.
 
@@ -395,8 +395,8 @@ flowchart TD
 
 - **Accepted:** ELF64, `ET_EXEC` at 4 GB or above, or `ET_DYN` at a random base, with at most 16 program
   headers; a program on the disk may name a dynamic linker (and, under
-  [conditions](../security.md#a-system-program-with-a-linker-from-outside), a system program). What is refused:
-  [syscall-design.md](../syscall-design.md#programs-of-other-toolchains).
+  [conditions](../security/security.md#a-system-program-with-a-linker-from-outside), a system program). What is refused:
+  [syscall-design.md](syscall-design.md#programs-of-other-toolchains).
 - **Mapped segments** (`map_segment`). A file the page cache can map is not read in: a segment becomes a private
   range over the file, and an anonymous one for what the file does not hold (`bss`); where `bss` starts inside the
   file's last page, the rest of that page is cleared in a copy. `load_interp` puts the dynamic linker in the
@@ -407,14 +407,14 @@ flowchart TD
   (table `sysapps`). For them, a whole read-only page of a segment without `bss` is mapped from the image itself
   with `MM_KEEP`: no copy, never freed. Every other page is a private copy from the pool.
   A system started from an A/B slot gives the image's memory up instead and maps them from the page cache,
-  read from the slot when used ([demand-loaded-system.md](../demand-loaded-system.md)).
+  read from the slot when used ([demand-loaded-system.md](../system/demand-loaded-system.md)).
 - **Stack.** 1 MB is reserved below `USER_STACK_TOP`; pages appear when touched. `build_stack` writes the
   strings, the vectors and the auxiliary vector with `copy_to_user`.
 - **Failure or end.** `proc_destroy` (`proc/proc.c`) releases everything; `pmem_put` runs `mm_destroy` before it gives back the
   objects of the ranges.
 
 The rules for app ids, data folders, the manifest, arguments and the start-up stack:
-[syscall-design.md](../syscall-design.md#programs).
+[syscall-design.md](syscall-design.md#programs).
 
-**Planned** ([syscall-design.md](../syscall-design.md#known-limits)): the kernel in the
+**Planned** ([syscall-design.md](syscall-design.md#known-limits)): the kernel in the
 upper half with 48-bit user space, and with it programs at fixed addresses that reach past 1 GB.

@@ -1,5 +1,5 @@
 //! The expression of one line: numbers, + - * /, brackets, a minus before a number or bracket, and the functions
-//! abs, ceil, max, min, pow and sqrt. Evaluated exactly with `Dec`. docs/calculator.md, "Lines".
+//! abs, ceil, max, min, pow and sqrt. Evaluated exactly with `Dec`. docs/apps/calculator.md, "Lines".
 
 use crate::dec::{Dec, MathError};
 use alloc::format;

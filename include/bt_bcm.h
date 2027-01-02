@@ -1,6 +1,6 @@
 /* Vendor setup for Broadcom Bluetooth controllers: loads a firmware patch (a .hcd file) into RAM. The file is
  * the vendor's and is never part of this source tree; without one the controller runs what is in its ROM.
- * See docs/bluetooth.md. */
+ * See docs/drivers/bluetooth.md. */
 #pragma once
 #include "bt_hci.h"
 

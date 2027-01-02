@@ -1,4 +1,4 @@
-"""Quick search (docs/search.md): the shortcut opens and closes the box, typing finds apps, settings pages and
+"""Quick search (docs/ui/search.md): the shortcut opens and closes the box, typing finds apps, settings pages and
 files of the signed-in user, Enter opens what is chosen, and the box goes away on Esc, a press outside and lock.
 The screenshots are saved in the output folder (C3_OUT) as search-{empty,results,none}-{dark,light}.png."""
 import time

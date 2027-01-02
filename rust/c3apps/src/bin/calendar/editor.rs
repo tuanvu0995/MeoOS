@@ -308,7 +308,7 @@ pub fn run(ui: &mut Ui, form: &mut Form, existing: bool, calendars: &[(String, u
     let title = if existing { "Edit event" } else { "New event" };
     let opts = win::Opts { title, pos: None, size: (WIDTH, HEIGHT), flags: 0 };
     ui.run_over_with(&opts, |ui| {
-        // log out, shut down and restart wait for an event that was changed and not saved (docs/lifecycle.md)
+        // log out, shut down and restart wait for an event that was changed and not saved (docs/ui/lifecycle.md)
         ui.intercept_close(true);
         if ui.close_requested() {
             if ui.close_reason() != ui::CloseReason::Close && form.typed() != opened_with {

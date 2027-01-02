@@ -1,5 +1,5 @@
 /* Which of several disks the system runs from, decided by what is on them, never by where they are plugged in:
- * writing to the wrong disk loses data (lib/rootdisk.c, docs/drivers.md). The disk driver asks only when the
+ * writing to the wrong disk loses data (lib/rootdisk.c, docs/drivers/overview.md). The disk driver asks only when the
  * machine has more than one disk; a single disk is the root whatever it holds. */
 #pragma once
 #include <stdint.h>

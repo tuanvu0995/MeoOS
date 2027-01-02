@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of the Video app's two processes in the running system (docs/video.md, "Reading strangers' files"): what a
+"""Test of the Video app's two processes in the running system (docs/apps/video.md, "Reading strangers' files"): what a
 restricted player cannot do, what the front part does for it, and what happens when it is killed.
 
 usage: python3 tools/video-restrict-test.py [--dir DIR] BUILD

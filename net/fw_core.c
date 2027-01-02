@@ -1,4 +1,4 @@
-/* The portable half of the firewall (net/fw_core.h, docs/firewall.md). No kernel dependencies. */
+/* The portable half of the firewall (net/fw_core.h, docs/network/firewall.md). No kernel dependencies. */
 #include "fw_core.h"
 #include "appid.h"
 #include "fw_names.h"

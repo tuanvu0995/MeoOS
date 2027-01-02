@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of the sound control in the running system (docs/audio-design.md, "The sound control"): the speaker on the
+"""Test of the sound control in the running system (docs/system/audio-design.md, "The sound control"): the speaker on the
 bar, its popup, and the Sound page of System Settings, that all of them, `volume` and /proc/audio stay in step while
 open, and that the volume is 30 on a new disk and that the last one set is kept over a restart. QEMU writes the sound to a file: nothing is heard.
 

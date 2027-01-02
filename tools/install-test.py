@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install onto an NVMe disk in QEMU (docs/installer-design.md).
+"""Install onto an NVMe disk in QEMU (docs/system/installer-design.md).
 
     tools/install-test.py <stick build dir> <system.upd>
 

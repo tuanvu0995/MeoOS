@@ -1,5 +1,5 @@
 //! "New > Shortcut...": the window that asks what the shortcut opens and what it is called
-//! (docs/desktop.md).
+//! (docs/ui/desktop.md).
 
 use super::{dialogs, shortcuts, Desk};
 use crate::desktop::shortcut::Target;

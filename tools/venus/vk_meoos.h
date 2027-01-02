@@ -1,4 +1,4 @@
-/* VK_MEOOS_surface: a Vulkan surface from a MeoOS window (docs/vulkan-package.md, "Window output"). The layer in
+/* VK_MEOOS_surface: a Vulkan surface from a MeoOS window (docs/graphics/vulkan-package.md, "Window output"). The layer in
  * the package meo-vulkan implements it (wsi.c). MIT.
  *
  * Instance extensions to enable: VK_KHR_surface, VK_EXT_headless_surface and VK_MEOOS_surface. */

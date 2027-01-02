@@ -2,7 +2,7 @@
 //! the one function `fill`. It never falls back to anything weaker: while the kernel generator has no hardware
 //! entropy every request fails, and with it the TLS handshake.
 //!
-//! How getrandom reaches `fill` depends on the Rust target of the programs (docs/https-design.md):
+//! How getrandom reaches `fill` depends on the Rust target of the programs (docs/network/https-design.md):
 //! a bare-metal target (ARM64) takes the registered custom backend; a `*-linux-*` target (amd64) has a fixed
 //! backend that calls `syscall(SYS_getrandom, ...)` of a C library, so those two symbols are provided here.
 

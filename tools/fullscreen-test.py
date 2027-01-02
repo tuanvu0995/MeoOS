@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of full screen windows in the running system (docs/gui.md, "Full screen"), with `gtest full`: entering and
+"""Test of full screen windows in the running system (docs/graphics/gui.md, "Full screen"), with `gtest full`: entering and
 every refusal, the line shown after entry, and each way the system ends full screen (Super, focus loss, a prompt, the
 lock), with the old place and size coming back, a maximized window's too; what may stand over a full screen window
 (an alarm's card and the privacy signs); and the pointer staying a moment after it moved.

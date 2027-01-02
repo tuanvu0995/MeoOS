@@ -1,5 +1,5 @@
 /* switcher.h - the window switcher (Leader+Tab): a centred panel of window pictures over a blurred copy of the
- * screen (docs/window-switcher.md). It knows windows only by the id, title and icon it is given; which windows
+ * screen (docs/ui/window-switcher.md). It knows windows only by the id, title and icon it is given; which windows
  * there are, in which order, what their content is and when to open and close it are the caller's.
  *
  * No globals, no locks, no timers, no calls into the display server. One caller at a time (the display server

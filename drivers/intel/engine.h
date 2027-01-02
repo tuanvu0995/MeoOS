@@ -1,4 +1,4 @@
-/* What runs a submission on the GPU (docs/intel-render-design.md, "Submission"): execlists.c on the hardware, a
+/* What runs a submission on the GPU (docs/graphics/intel-render-design.md, "Submission"): execlists.c on the hardware, a
  * mock in render_test. Without one, EXECBUFFER2 checks and binds, then fails. */
 #pragma once
 #include <stdbool.h>

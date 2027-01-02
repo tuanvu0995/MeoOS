@@ -1,4 +1,4 @@
-/* dsptest: self-test of sound for processes, /dev/dsp and /dev/mixer (audio/dev_dsp.c, docs/audio-design.md).
+/* dsptest: self-test of sound for processes, /dev/dsp and /dev/mixer (audio/dev_dsp.c, docs/system/audio-design.md).
  * Run by tools/audio-qemu-test.py. Only in an image built with AUDIO=1.
  *   dsptest                       every request of the two device files, with a short tone
  *   dsptest tone <hz> <ms> [rate] play a sine through /dev/dsp (the test measures it in QEMU's recording)

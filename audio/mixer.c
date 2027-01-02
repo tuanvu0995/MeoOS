@@ -1,6 +1,6 @@
 /* The mixer core: the stream table, ring buffers, gains, the mix of one period and capture distribution.
  * See mixer.h for the rules (no kernel dependency, the caller locks and owns the memory) and
- * docs/audio-design.md for the algorithm. */
+ * docs/system/audio-design.md for the algorithm. */
 #include "mixer.h"
 #include <string.h>
 

@@ -2,7 +2,7 @@
 //! (crop, resize, draw, adjust, turn and flip, with undo). Usage: `photos [--edit] [path]`.
 //!
 //! The logic of folder order, zoom, cropping, undo and saving is in `rust/photos-core`, the pixels are
-//! `rust/c3pixel`'s; these modules draw the window and turn events into calls (docs/images.md):
+//! `rust/c3pixel`'s; these modules draw the window and turn events into calls (docs/apps/images.md):
 //! `viewer` and `editor` are the two faces of the window, `dialogs` the questions, `file` reads and writes,
 //! `info` is the column about the picture, `canvas` caches the pixels on screen, `lettering` turns text into pixels, `start` is the window of a start
 //! without a file.

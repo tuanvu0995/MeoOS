@@ -2,7 +2,7 @@
 name = "videodec"
 version = "0.1.0"
 edition = "2021"
-description = "Video decoding for MeoOS apps: AV1, VP9 and VP8 packets to pictures (no_std, no OS calls besides malloc; see docs/video-decoding.md)"
+description = "Video decoding for MeoOS apps: AV1, VP9 and VP8 packets to pictures (no_std, no OS calls besides malloc; see docs/apps/video-decoding.md)"
 
 [dependencies]
 c3container = { path = "../c3container" }

@@ -5,7 +5,7 @@
 //! - `name`: where a screenshot is saved and what the file is called.
 //! - `select`: the area selection (drag, handles, move, nudge) and picking a window under the pointer.
 //!
-//! Design: docs/capture-design.md.
+//! Design: docs/apps/capture-design.md.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 

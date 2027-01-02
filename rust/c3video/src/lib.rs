@@ -4,7 +4,7 @@
 //!
 //! Layout: `picture` describes what a decoder hands out (planes of Y, U and V samples and how to read them),
 //! `convert` turns such a picture into XRGB8888 at any size and rotation in one pass,
-//! `clock` keeps the time of the film and chooses the picture to show. See docs/video.md.
+//! `clock` keeps the time of the film and chooses the picture to show. See docs/apps/video.md.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 

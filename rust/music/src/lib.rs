@@ -1,4 +1,4 @@
-//! The Music app (docs/music.md): the window, and the player that goes on when the window is closed.
+//! The Music app (docs/apps/music.md): the window, and the player that goes on when the window is closed.
 //!
 //! | Module | For |
 //! |---|---|

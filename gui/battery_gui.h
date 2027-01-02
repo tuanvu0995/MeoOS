@@ -1,4 +1,4 @@
-/* The battery of the top bar: the block with the charge and the popup under it (docs/pc-boot.md, "Battery, charger
+/* The battery of the top bar: the block with the charge and the popup under it (docs/platforms/pc-boot.md, "Battery, charger
  * and lid"). Without a battery there is none: battery_gui_width() is 0. */
 #pragma once
 #include <stdbool.h>

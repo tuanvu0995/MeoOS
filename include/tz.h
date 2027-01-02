@@ -1,4 +1,4 @@
-/* Time zone table reader: IANA zone names, UTC <-> local time with daylight saving. See docs/clock.md.
+/* Time zone table reader: IANA zone names, UTC <-> local time with daylight saving. See docs/apps/clock.md.
  *
  * The table is built on the host by tools/mktz.py and covers the years 2000 to 2040. The reader does not
  * own the bytes: the caller passes a pointer and a length and keeps them valid while the handle is in use.

@@ -2,7 +2,7 @@
 //! finds the picture.
 //!
 //! The decoders are C code that reads files from anywhere, so this belongs in a helper process that has given up
-//! every right. That program passes `handle` to `thumbs::server::serve_media`. See docs/video-decoding.md.
+//! every right. That program passes `handle` to `thumbs::server::serve_media`. See docs/apps/video-decoding.md.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 

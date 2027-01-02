@@ -190,7 +190,7 @@ def test_a_history_row_never_answers_a_live_entry(vm):
 
 
 def test_a_running_installed_app_is_brought_forward_not_started_again(vm):
-    """The card of an installed app and its row in the history both lead to the one instance (docs/apps.md,
+    """The card of an installed app and its row in the history both lead to the one instance (docs/apps/apps.md,
     "One instance"). The app is the notification demo installed under another id."""
     _fresh_history(vm)
     vm.out('sandbox install notifydemo pinger Pinger')

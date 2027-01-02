@@ -1,4 +1,4 @@
-//! Capture: screenshots of the screen, a window or an area (docs/capture-design.md).
+//! Capture: screenshots of the screen, a window or an area (docs/apps/capture-design.md).
 //!
 //! The app has no window of its own that stays: a run is a chain of steps, each with the windows it needs.
 //! `bar` is the floating control bar (Screen mode), `overlay` the covering window where an area is drawn or a
@@ -136,7 +136,7 @@ impl Window {
 
     /// Draw a whole frame: `draw` paints into a buffer of the window's size, which is then shown at once, so
     /// the display server never sees a half drawn one. The drawing calls take logical pixels, `row_mut` gives
-    /// real ones (docs/ui-scale.md).
+    /// real ones (docs/graphics/ui-scale.md).
     pub fn draw(&self, back: &mut Vec<u32>, draw: impl FnOnce(&mut Surface)) {
         let Some(mut front) = Surface::of_window(self.0) else { return };
         let (w, h) = front.real_size();

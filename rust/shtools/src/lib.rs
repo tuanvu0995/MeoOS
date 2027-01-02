@@ -1,7 +1,7 @@
 //! The commands diff, patch, cmp, expr, realpath, readlink, mktemp, base64, md5sum, sha256sum, pgrep, pkill,
 //! killall, nproc, od, comm, paste, nl, rev, tac, split, less and more.
 //! They are one program that looks at the name it was called by. Everything they need from the system is the
-//! trait [`Sys`], so they run and are tested on any computer. See docs/text-tools.md.
+//! trait [`Sys`], so they run and are tested on any computer. See docs/system/text-tools.md.
 #![no_std]
 
 extern crate alloc;

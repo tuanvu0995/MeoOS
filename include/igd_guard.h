@@ -1,5 +1,5 @@
 /* What protects the machine while the GPU is at work (IGD_GUARD=1, part of every IGD_RENDER=1 build;
- * docs/intel-render-design.md, "What protects the machine"): writes to the boot stick are held, a deadline restarts a
+ * docs/graphics/intel-render-design.md, "What protects the machine"): writes to the boot stick are held, a deadline restarts a
  * machine whose experiment is stuck, and a GPU that may still use memory keeps kexec out. Every hook does nothing in a build without IGD_GUARD=1. */
 #pragma once
 #include <stdint.h>

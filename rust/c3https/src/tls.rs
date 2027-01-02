@@ -51,7 +51,7 @@ impl TlsConfig {
     /// As [`TlsConfig::new`], offering these ALPN protocols (for example `&[b"http/1.1"]`).
     pub fn with_alpn(protocols: &[&[u8]]) -> Result<TlsConfig> {
         let (roots, bundle) = ca::load()?;
-        // Deprecated by rustls only because ring has no post-quantum key exchange (docs/https-design.md).
+        // Deprecated by rustls only because ring has no post-quantum key exchange (docs/network/https-design.md).
         #[allow(deprecated)]
         let mut provider = rustls::crypto::ring::default_provider();
         provider.key_provider = &NoClientKeys;

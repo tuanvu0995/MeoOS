@@ -1,4 +1,4 @@
-/* Which of the drivers that are there fit the devices of this machine (include/kmod.h, docs/gpu-driver-module.md).
+/* Which of the drivers that are there fit the devices of this machine (include/kmod.h, docs/drivers/gpu-driver-module.md).
  * No hardware and no kernel state in here: tests/host/driver_match_test.c runs it on the development computer. */
 #include "kmod.h"
 #include <string.h>

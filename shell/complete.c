@@ -206,7 +206,7 @@ int assist_command(struct assist *a, const char *name)
         if (!strcmp(other, name)) return 2;
         if (matches(&s, other)) got = 1;
     }
-    /* for a developer shell, the tools on the disk too (docs/developer-tools.md) */
+    /* for a developer shell, the tools on the disk too (docs/packages/developer-tools.md) */
     PATH_BUF(path);
     if (path && task_developer() && proc_resolve(name, path, VPATH_MAX)) return 2;
     return got;

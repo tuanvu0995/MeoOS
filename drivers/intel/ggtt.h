@@ -1,5 +1,5 @@
 /* The one rule for taking a part of the global GTT, shared by the display side (igd.c) and the render side
- * (docs/intel-gpu-design.md, "Global GTT").
+ * (docs/graphics/intel-gpu-design.md, "Global GTT").
  *
  * The firmware maps one block from entry 0 on. Above it the table of the tested PC holds noise: entries that the
  * firmware never wrote, many with the present bit set. So a range is not chosen by "not present". Each entry of it,
