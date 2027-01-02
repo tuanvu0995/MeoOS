@@ -40,7 +40,7 @@ def _pack(build, work, name, ident, version, tasks):
         for task, exe, start in tasks:
             f.write('task.%s.exec = %s\ntask.%s.start = %s\n' % (task, exe, task, start))
     out = os.path.join(work, name + '.c3pkg')
-    _run(sys.executable, 'tools/c3pkg.py', 'build', '--key', os.path.join(build, 'keys/pkg-test.key'),
+    _run(sys.executable, 'sdk/tools/c3pkg.py', 'build', '--key', os.path.join(build, 'keys/pkg-test.key'),
          '--conf', conf, '--elf', elf, '--files', os.path.dirname(files),
          '--arch', load_arch().RUST_TARGET.split('-')[0],         # the tool's default is aarch64, not the system's
          '-o', out)

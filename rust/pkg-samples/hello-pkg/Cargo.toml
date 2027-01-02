@@ -16,7 +16,7 @@ restricted = []
 
 [dependencies]
 # the SDK for MeoOS apps: system bindings and the c3ui toolkit
-meokit = { path = "../../meokit" }
+meokit = { path = "../../../sdk/rust/meokit" }
 
 [profile.release]
 opt-level = "s"

@@ -10,7 +10,7 @@ endif
 KMOD_DIR   := $(BUILD)/modules
 KMOD_IFACE := $(BUILD)/gen/kmod_interface.c
 KMOD_FILES := $(MODULE_DRIVERS:%=$(KMOD_DIR)/%.kmod)
-# PKG_ARCH_X86_64 (include/pkg.h)
+# PKG_ARCH_X86_64 (sdk/include/pkg.h)
 KMOD_ARCH  := 2
 
 # What a module may rely on: the text of every header the exported functions come from, macros included

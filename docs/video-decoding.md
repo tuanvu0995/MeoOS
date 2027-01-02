@@ -79,7 +79,7 @@ Both are C, unmodified, and the ones that browsers and media players use. The Ru
   `memcmp`. `freestanding/` holds the C headers they include, and `src/setjmp.S` (ARM64) and `src/setjmp_x86_64.S` the
   jump that libvpx uses to leave a damaged frame.
 - Threads are optional (section "Threads"). `freestanding/pthread.h`, `semaphore.h` and `sched.h` are the part of
-  POSIX that the libraries use, over the threads of the C library (`include/c3thread.h`).
+  POSIX that the libraries use, over the threads of the C library (`sdk/include/c3thread.h`).
 
 ## Threads
 

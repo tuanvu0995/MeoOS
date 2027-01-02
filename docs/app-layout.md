@@ -74,7 +74,7 @@ what has the name, when
   sources);
 - the id starts with `dev-` or `file-`, or differs from the folder name;
 - the display name is taken, ignoring case, by the Start menu, a system app of
-  `kernel/pkg_format.c` or another folder.
+  `sdk/kernel/pkg_format.c` or another folder.
 
 `python3 tools/genapps_test.py` tests each case. Packages installed on a device are not known at build time; the
 system's own always wins over them ([packages.md](packages.md)).
@@ -107,12 +107,12 @@ Its icon is the same everywhere: `appicon_builtin()` knows it.
 
 | Adding | Shared files edited |
 |---|---|
-| an app (before this layout) | `apps/mod.rs`, `apps/launcher.rs`, `gui/compositor.c` (`start_apps`, `win_icon`, `pinned`), `gui/appicons/` and the generated `gui/appicons.c`, `gui/rust_apps.c` and `kernel_apps.rs` (amd64), `kernel/pkg_format.c` (`system_apps`), `docs/ui-guide.md` |
+| an app (before this layout) | `apps/mod.rs`, `apps/launcher.rs`, `gui/compositor.c` (`start_apps`, `win_icon`, `pinned`), `gui/appicons/` and the generated `gui/appicons.c`, `gui/rust_apps.c` and `kernel_apps.rs` (amd64), `sdk/kernel/pkg_format.c` (`system_apps`), `docs/ui-guide.md` |
 | a crate for an app | `rust/c3apps/Cargo.toml` and `Cargo.lock`, or `CRATE_APPS` in `user/user.mk` |
 | code shared by apps (Rust) | `rust/c3apps/src/lib.rs` |
 | a C file that apps link | `USER_SRCS` in `user/user.mk`, the list in [licensing.md](licensing.md) |
 | a shell command | its `shell/cmd_<area>.c` table, `docs/shell.md`; a new table also `include/shell.h` and `shell/shell.c` |
-| a system call | `include/c3os_syscall.h` (or the subsystem's header), the registry in [syscall-design.md](syscall-design.md), `user/lib`; the handler registers itself (`SYSCALL()`) |
+| a system call | `sdk/include/c3os_syscall.h` (or the subsystem's header), the registry in [syscall-design.md](syscall-design.md), `user/lib`; the handler registers itself (`SYSCALL()`) |
 | a setting or pane | `kernel/settings.c` (`defs[]`), `apps/prefs.rs` |
 | any document | `docs/README.md` |
 
@@ -142,13 +142,13 @@ form.
 - **Step 3:** new Rust code shared by apps is a crate (`rust/<name>/`) or a module in an app folder, not a line in
   `lib.rs`. New C code for apps and kernel goes in one folder that `user.mk` takes by wildcard and
   [licensing.md](licensing.md) lists as a whole among the files
-  the App SDK publishes. `rust/meokit` is one of them, system apps are not.
+  the App SDK publishes. `sdk/rust/meokit` is one of them, system apps are not.
 - **Step 5:** first those no branch is changing (`nettest`, `notifydemo`, `hellogui`), then the rest; `explorer`,
   `prefs`, `notes` and `photos` last. Then delete `start_apps[]`, `APPS`, `known[]` and the icon list, adding a
-  `menu` order key to `package.conf` (`tools/c3pkg.py` has to accept it).
+  `menu` order key to `package.conf` (`sdk/tools/c3pkg.py` has to accept it).
 - Optional, last: split large shared files by topic (`compositor.c`).
 
-**Icons.** A folder app ships `icon.png`, a square picture or a 184x64 strip that `tools/c3icon.py` turns into the
+**Icons.** A folder app ships `icon.png`, a square picture or a 184x64 strip that `sdk/tools/c3icon.py` turns into the
 full-color format. The text format still converts, for packages that carry it.
 
 ## Performance

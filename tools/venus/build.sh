@@ -53,12 +53,12 @@ DESTDIR="$work/out" python3 "$tools/usr/bin/meson" install -C "$work/build" --st
 
 tree=$work/tree
 mkdir -p "$tree/lib" "$tree/$lib" "$tree/data/apps/vktest" "$tree/data/apps/tri" "$tree/data/apps/composer"
-"$src/../libdrm/build.sh" "$tree/$lib/libdrm.so.2" "$gcc" --sysroot="$sys"
+"$src/../../sdk/tools/libdrm/build.sh" "$tree/$lib/libdrm.so.2" "$gcc" --sysroot="$sys"
 "$gcc" --sysroot="$sys" -O2 -Wall -Wextra -Wno-missing-field-initializers -o "$tree/data/apps/vktest/app.elf" "$src/vktest.c" -lvulkan \
     -Wl,-rpath-link,"$sys/$lib"
-"$gcc" --sysroot="$sys" -O2 -Wall -Wextra -Wno-missing-field-initializers -I"$src" -o "$tree/data/apps/tri/app.elf" \
+"$gcc" --sysroot="$sys" -O2 -Wall -Wextra -Wno-missing-field-initializers -I"$src" -I"$src/../../sdk/tools/venus" -o "$tree/data/apps/tri/app.elf" \
     "$src/tri.c" -lvulkan -Wl,-rpath-link,"$sys/$lib"
-"$gcc" --sysroot="$sys" -O2 -Wall -Wextra -Wno-missing-field-initializers -I"$src" -I"$src/../../include" \
+"$gcc" --sysroot="$sys" -O2 -Wall -Wextra -Wno-missing-field-initializers -I"$src" -I"$src/../../sdk/tools/venus" -I"$src/../../sdk/include" -I"$src/../../include" \
     -o "$tree/data/apps/composer/app.elf" "$src/composer.c" -lvulkan -Wl,-rpath-link,"$sys/$lib"
 cp -L "$sys/$lib/ld-linux-aarch64.so.1" "$tree/lib/"
 for name in libc.so.6 libm.so.6 libz.so.1 libzstd.so.1 libvulkan.so.1; do cp -L "$sys/$lib/$name" "$tree/$lib/"; done

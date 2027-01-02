@@ -5,8 +5,8 @@ ARM64 on the QEMU `virt` machine (`SOC=qemu-virt`); amd64 (`SOC=qemu-pc`) is des
 
 ## Get the source
 
-`senfs/` is a git submodule. Clone with `git clone --recurse-submodules`, or run `git submodule update --init` in
-an existing clone, also after pulling. The build stops with a message while `senfs/` is empty.
+`sdk/` (the App SDK) and `senfs/` are git submodules. Clone with `git clone --recurse-submodules`, or run `git submodule update --init` in
+an existing clone, also after pulling. The build stops with a message while either is empty.
 
 ## Prerequisites
 
@@ -14,16 +14,16 @@ an existing clone, also after pulling. The build stops with a message while `sen
 |---|---|---|
 | GNU make | the build | preinstalled |
 | `aarch64-elf-gcc` and binutils | kernel, drivers, display server, stage loader | `brew install aarch64-elf-gcc` |
-| Rust (rustup) with target `aarch64-unknown-none-softfloat` | `rust/meokit`, `rust/c3apps` | `rustup target add aarch64-unknown-none-softfloat` |
+| Rust (rustup) with target `aarch64-unknown-none-softfloat` | `sdk/rust/meokit`, `rust/c3apps` | `rustup target add aarch64-unknown-none-softfloat` |
 | the Rust target `aarch64-unknown-none` | the ARM64 apps in crates of their own, such as `rust/music`, `rust/video` and `rust/wget` (vector code) | `rustup target add aarch64-unknown-none` |
 | the Rust target `aarch64-unknown-linux-musl` | the PDF render helper, `rust/pdfrender` ([pdf.md](pdf.md)) | `rustup target add aarch64-unknown-linux-musl` |
 | the Rust target `x86_64-unknown-linux-musl` | the same on amd64: `rust/music`, `rust/wget`, `rust/awk`, `rust/software`, `rust/video` (compile target only, [https-design.md](https-design.md#the-amd64-target)) | `rustup target add x86_64-unknown-linux-musl` |
 | `qemu-system-aarch64` | running | `brew install qemu` |
-| Python 3 (standard library only) | signing and update images (`tools/c3update.py`, `tools/c3sign.py`) | preinstalled |
+| Python 3 (standard library only) | signing and update images (`tools/c3update.py`, `sdk/tools/c3sign.py`) | preinstalled |
 
 Optional: `ccache` (`brew install ccache`), see [Compiler cache](#compiler-cache).
 
-`tools/genfont.py` (regenerates the font atlas, run by hand) also needs Pillow.
+`sdk/tools/genfont.py` (regenerates the font atlas, run by hand) also needs Pillow.
 
 ## Build
 
@@ -59,7 +59,7 @@ code should build for both targets**:
 make SOC=qemu-pc BUILD=build-<name>-amd64
 ```
 
-Cargo does not see the C libraries (`libc3.a`, `libssh.a`) or `user/app.ld`, which the programs are linked with.
+Cargo does not see the C libraries (`libc3.a`, `libssh.a`) or `sdk/user/app.ld`, which the programs are linked with.
 The Makefile therefore links a program again when one of them is newer than its last link, by cleaning that
 package's own cargo output first; app packages (`make pkg`) are treated the same way. `tools/relink-test.sh`
 checks it: it changes the C library for a moment and looks for the change in every program and in the image.
@@ -107,7 +107,7 @@ A kernel runs updated copies only when it was built with a release key (`PKG_PUB
 `SYSAPP_TEST=1`.
 
 `make abi-check` fails when a header of the interface between kernel and programs changed: decide whether
-`C3_ABI_VERSION` (`include/c3os_abi.h`) needs a new number, then run `python3 tools/abi-check.py --update`.
+`C3_ABI_VERSION` (`sdk/include/c3os_abi.h`) needs a new number, then run `python3 sdk/tools/abi-check.py --update`.
 
 ## Working on one app
 
@@ -121,7 +121,7 @@ make SOC=qemu-virt BUILD=build-<name> ONLY=explorer qemu-nographic      # after 
 ```
 
 `ONLY=` stops with a message if the build directory has no full build yet, or if a file under `include`, `user`,
-`lib`, `rust/meokit`, `rust/keyvault` or `rust/c3apps/Cargo.toml` is newer than the last full build: the other
+`lib`, `sdk/rust/meokit`, `rust/keyvault` or `rust/c3apps/Cargo.toml` is newer than the last full build: the other
 programs would be out of date. The other programs also keep their old copy of the shared modules in
 `rust/c3apps/src`, so **build without `ONLY=` before you hand the branch over**. A change to the kernel or display server is
 compiled as usual; only the programs are limited.

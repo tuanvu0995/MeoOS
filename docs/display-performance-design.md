@@ -6,7 +6,7 @@ from the PC.
 
 | Stage | State | Notes |
 |---|---|---|
-| D1 | **Built** | Focus, raise and title changes damage only the frames concerned, the top bar and the dock (focus between two of 5 windows in QEMU: damage 156k → 116k px per frame). `span()` blends two pixels per 64-bit word (host 1.27 → 0.65 ns/px). User space: `user/lib/gfx_simd.c` runs the translucent runs, alpha images and coverage masks (text, icons) of `gui/gfx.c` on NEON, SSE2 or AVX2 (chosen at run time), 8 pixels a step, the rest per pixel; pixel-exact (`tools/gfx-test.sh` builds gfx.c both ways, `tests/host/test_gfx_simd.c`). Host redraw of a desktop of 6 translucent windows (`tests/host/bench_gfx_redraw.c`): Apple M-series 3.25 → 2.13 ms at 100 %, 4.52 → 2.85 ms at 150 %; x86-64 under Rosetta (SSE2) 4.15 → 3.27 ms, 5.60 → 4.20 ms. meokit draws through gfx.c, so every app gains; Rust code cannot use vector registers on the soft-float targets (rustc refuses the target features), hence C. No blur or image scaling exists in meokit to speed up; shadow edges (a square root per pixel) and opaque fills (already 16-byte stores) stay as they are. The AVX2 path is exercised by QEMU `-cpu max` only, not compared on a host. |
+| D1 | **Built** | Focus, raise and title changes damage only the frames concerned, the top bar and the dock (focus between two of 5 windows in QEMU: damage 156k → 116k px per frame). `span()` blends two pixels per 64-bit word (host 1.27 → 0.65 ns/px). User space: `sdk/user/lib/gfx_simd.c` runs the translucent runs, alpha images and coverage masks (text, icons) of `sdk/gui/gfx.c` on NEON, SSE2 or AVX2 (chosen at run time), 8 pixels a step, the rest per pixel; pixel-exact (`tools/gfx-test.sh` builds gfx.c both ways, `tests/host/test_gfx_simd.c`). Host redraw of a desktop of 6 translucent windows (`tests/host/bench_gfx_redraw.c`): Apple M-series 3.25 → 2.13 ms at 100 %, 4.52 → 2.85 ms at 150 %; x86-64 under Rosetta (SSE2) 4.15 → 3.27 ms, 5.60 → 4.20 ms. meokit draws through gfx.c, so every app gains; Rust code cannot use vector registers on the soft-float targets (rustc refuses the target features), hence C. No blur or image scaling exists in meokit to speed up; shadow edges (a square root per pixel) and opaque fills (already 16-byte stores) stay as they are. The AVX2 path is exercised by QEMU `-cpu max` only, not compared on a host. |
 | D2 | **Built** | `win_frame_taken(id, serial, wait_us)` sleeps in the kernel (`C3_win_ctl` 24 with a wait, no new operation and no fallback: the ABI is reset before release). `gameload taken`, 2 × 10 s: timer interrupts 14,186 → 2,866; loop interval p99 17.5 ms both, sd 0.29 → 0.41 ms (the pacing is the display server's grid, not the layer's). |
 | D3 | Part built | The timer half: the display server paces frames on a grid of the reported refresh (`gui/compositor.c`, docs/kernel/scheduler.md). Intel refresh: **Built**, `igd_refresh_mhz()` times `PIPE_FRMCNT` for 50 ms at start (sleeping, busy-waiting only for the two frame starts it times) and fills `mode.refresh_mhz` (24–360 Hz, else 0: 60 Hz is assumed as before), so a 120/144 Hz panel gets a 120/144 Hz grid; host-tested (`tests/host/igd_test.c`, 62.5 and 142.857 Hz exact), checked on the PC: not yet. Vblank phase lead and `WIN_FRAME_MEASURED`: Planned, they need real vblank times (`IGD_USE_IRQ`; today `shown_us` is when the polling task notices a flip). Flips and the cursor plane: built behind `IGD_USE_FLIP`/`IGD_USE_CURSOR`, off until checked on the PC. |
 | D4 | **Built** | `composer.comp`: the 64 threads of an 8 × 8 group mark the layers that meet it (`shared uint meets[3]`); each pixel walks them from the top to the first one that hides everything below (opacity 255, outside its corner squares) and blends upward from there with the same sums, so layers under it are never read. `composer selftest` has a second scene, 1080p with eight stacked rounded windows: 0 pixels differ; MoltenVK on Apple M (`composer selftest any`), best of 5: 2.01–2.23 → 1.50–1.79 ms. Not run on Venus in QEMU (needs the patched QEMU) or on the PC: `composer selftest` and `composer check` there. |
@@ -17,7 +17,7 @@ from the PC.
 | D9 | Part built | Mesa's shader cache: already set up before this document (`XDG_CACHE_HOME=<C3_APPDATA>/cache`, `proc/exec.c`); the composer service has none on purpose (docs/gpu-compositor.md). Pointer lock: **Built** (`win_set_pointer_lock`, `C3_win_ctl` 25; meokit `Ui::pointer_lock`/`raw_motion`, meovk `Window::pointer_lock`/`Event::RawMotion`): focused window only, ended by focus loss, Esc, Super, a prompt or the lock screen; raw moves summed in the event queue (`tools/test_evqueue.c`); `tests/cases/55_pointer_lock.py`. Measured: nothing to measure on the desktop path (an EV_SYN while locked skips the hit tests and hover redraw). |
 | D10 | Part built | The GPU composer runs at the display server's priority (`proc/exec.c`). Composer first on the GPU: already built before this document (now `proc/gpu_sched.c`: the composer's batch goes next at every batch boundary, at most `GPU_SCHED_COMPOSER_RUN` 4 in a row, `tests/host/gpu_queue_test.c`); the wait is bounded by the batch that runs, and preempting inside a batch or a shorter watchdog for apps needs the PC. igdiso: the four registers the 2026-12-27 run found (`0x18400`, `0x18418`, `0x18434`, `0x18600`) are reloaded on a change of file (`drivers/intel/gt.c`, `docs/intel-render-design.md`); `igdiso` must pass on the PC before `igdaccess programs` is allowed. Sub-surfaces (`win_subsurface_set`): Planned, they show imported GPU buffers, which wait for the zero-copy half of D7 on the PC. |
 
-Facts about today's code refer to `gui/compositor.c`, `gui/gfx.c`, `gui/winlayers.c`, `proc/composer.c`, `proc/gpu.c`,
+Facts about today's code refer to `gui/compositor.c`, `sdk/gui/gfx.c`, `gui/winlayers.c`, `proc/composer.c`, `proc/gpu.c`,
 `proc/sys_c3.c`, `drivers/vgpu_display.c`, `drivers/intel/`, `tools/venus/composer.c`, `tools/venus/composer.comp`
 and `tools/venus/wsi.c`.
 
@@ -52,8 +52,8 @@ flowchart LR
 | **Back-to-front SSBO shader** | `tools/venus/composer.comp:69-88` | Loops `0 .. count` over every layer for every pixel (8 stacked opaque windows = 8x memory reads), using a 1D `uint[]` SSBO with software integer bilinear math instead of GPU 2D texture cache & hardware filtering |
 | **No fullscreen direct scanout** | `gui/compositor.c`, `proc/composer.c` | Fullscreen games and fullscreen video still pass through window buffers and composition |
 | **Fixed 15 ms timer pacing, no VBlank IRQ/flips by default** | `gui/compositor.c:8096` (`FRAME_GAP_US`), `drivers/intel/igd_c3os.c:28-36` | `IGD_USE_IRQ`, `IGD_USE_FLIP`, `IGD_USE_CURSOR` default to `0`; server paces at fixed ~60 Hz out of phase with real VBlank and cannot drive 120/144 Hz monitors |
-| **Coarse `scene_dirty` & scalar 2D** | `gui/compositor.c`, `gui/gfx.c`, `rust/meokit` | `win_set_title` and focus changes without restacking dirty the whole screen; user-space `meokit` does not use ARM64 NEON / x86_64 SSE2; kernel `gfx.c` blends 1 pixel at a time |
-| **No relative pointer lock** | `include/win.h`, `gui/compositor.c` | 3D first-person games and WebKit HTML5 Pointer Lock hit screen edges |
+| **Coarse `scene_dirty` & scalar 2D** | `gui/compositor.c`, `sdk/gui/gfx.c`, `sdk/rust/meokit` | `win_set_title` and focus changes without restacking dirty the whole screen; user-space `meokit` does not use ARM64 NEON / x86_64 SSE2; kernel `gfx.c` blends 1 pixel at a time |
+| **No relative pointer lock** | `sdk/include/win.h`, `gui/compositor.c` | 3D first-person games and WebKit HTML5 Pointer Lock hit screen edges |
 | **GPU context isolation gap** | `drivers/intel/` (`0x18590`, `0x185A0`) | Blocks enabling `igdaccess programs` by default for unprivileged GPU apps and WebKit GPU process |
 
 ---
@@ -72,10 +72,10 @@ flowchart LR
    or clean placeholder/last-frame retention, never a kernel fault).
 4. **No FPU/SIMD in the kernel:** All kernel files (`gui/*.c`, `proc/*.c`, `drivers/*.c`) compile with
    `-mgeneral-regs-only` / soft-float. Hardware SIMD (NEON, SSE2/AVX2) is permitted **only in user-space**
-   (`rust/meokit`, `rust/c3video`, `tools/venus/*`). Kernel `gui/gfx.c` optimizations must use 64-bit integer SWAR
+   (`sdk/rust/meokit`, `rust/c3video`, `tools/venus/*`). Kernel `sdk/gui/gfx.c` optimizations must use 64-bit integer SWAR
    only.
 5. **Pixel-exact 1:1 desktop:** At scale 100% and opacity 255, the GPU composer's output for 2D windows must match
-   `gui/gfx.c` pixel-for-pixel (`composer selftest` and `composer check` / `composer diff` must pass with 0
+   `sdk/gui/gfx.c` pixel-for-pixel (`composer selftest` and `composer check` / `composer diff` must pass with 0
    differing pixels).
 
 ---
@@ -95,24 +95,24 @@ flowchart TD
 
 ## 4. Detailed specifications for AI implementation
 
-### Stage D1: Narrow desktop damage, 64-bit SWAR in `gui/gfx.c`, and user-space SIMD in `meokit`
+### Stage D1: Narrow desktop damage, 64-bit SWAR in `sdk/gui/gfx.c`, and user-space SIMD in `meokit`
 
 **Problem.**
 1. `win_set_title` (`gui/compositor.c`) sets `scene_dirty = true` even when the title text is unchanged or only
    one title bar changed (`docs/compositor-perf.md` section 2). Focus switches between two non-overlapping or
    already-ordered windows also set `scene_dirty = true`, redrawing 2 million pixels at 1080p just to recolor two
    title bars and 1 px borders.
-2. `mix()` in `gui/gfx.c:134` blends one 32-bit pixel per iteration, and `damage_changed` compares full rows with
+2. `mix()` in `sdk/gui/gfx.c:134` blends one 32-bit pixel per iteration, and `damage_changed` compares full rows with
    `memcmp`.
-3. User-space `rust/meokit` renders text glyphs, solid fills, rounded rects and scrolling blits with scalar Rust
+3. User-space `sdk/rust/meokit` renders text glyphs, solid fills, rounded rects and scrolling blits with scalar Rust
    loops, even though user processes at EL0 / Ring 3 have full access to ARM64 NEON (`aarch64` non-softfloat or
    target feature) and x86_64 SSE2.
 
 **Files to change.**
 - `gui/compositor.c`: `win_set_title()`, focus change paths (`focus_win` / `raise` when stacking order does not
   change).
-- `gui/gfx.c`: `mix()`, `span()`, `gfx_image_real()`, `gfx_mask_real()`.
-- `rust/meokit/src/gfx.rs` (or software drawing helpers in `meokit` / `c3pixel`).
+- `sdk/gui/gfx.c`: `mix()`, `span()`, `gfx_image_real()`, `gfx_mask_real()`.
+- `sdk/rust/meokit/src/gfx.rs` (or software drawing helpers in `meokit` / `c3pixel`).
 - `docs/compositor-perf.md`: update section 2 (`win_set_title`).
 
 **Exact changes.**
@@ -122,12 +122,12 @@ flowchart TD
 2. **Focus-only damage:** when focus moves from `old_w` to `new_w` without changing `order[]` (e.g. clicking the
    already-frontmost window or `WIN_F_BOTTOM`), damage only `old_w`'s frame/border, `new_w`'s frame/border, and
    the top bar (`0, 0, GUI_W, PANEL_H`) instead of `scene_dirty = true`.
-3. **64-bit integer SWAR in `gui/gfx.c` (no FPU/SIMD registers):**
+3. **64-bit integer SWAR in `sdk/gui/gfx.c` (no FPU/SIMD registers):**
    - In `span()` (constant alpha `< 255` over `n` pixels): pack two pixels or precompute `c_rb = (c & 0xFF00FF) * a + 0x7F007F` and `c_g = ((c >> 8) & 0xFF) * a + 127` **once outside the loop**, eliminating 2 multiplications and 3 masks per pixel!
    - In `gfx_image_real()`: fast-path runs of `a == 0` (skip) and `a == 255` (`*d = *c & 0xFFFFFF`), which account
      for >90% of icon and UI blit pixels, only running `mix()` on edge anti-aliased pixels (`0 < a < 255`).
-4. **User-space SIMD for `meokit`:** meokit draws through `gui/gfx.c` (linked into libc3 for user space), so the
-   vector loops go there: `user/lib/gfx_simd.c`, the one file of libc3 built without `-mgeneral-regs-only`, holds
+4. **User-space SIMD for `meokit`:** meokit draws through `sdk/gui/gfx.c` (linked into libc3 for user space), so the
+   vector loops go there: `sdk/user/lib/gfx_simd.c`, the one file of libc3 built without `-mgeneral-regs-only`, holds
    NEON / SSE2 / AVX2 (CPUID + XGETBV once) versions of the translucent run, the alpha image and the coverage
    mask (text and icons), each doing whole groups of 8 pixels and returning how many. Every value crossing its
    functions is an integer or a pointer, so soft-float callers call it as any other function; the kernel saves
@@ -150,7 +150,7 @@ sleeping `SHOWN_STEP_NS` (1 ms) between checks. That adds up to 1 ms of latency 
 and prevents tight 120/144 Hz frame pacing.
 
 **Files to change.**
-- `include/win.h`, `gui/compositor.c`, `proc/sys_c3.c`
+- `sdk/include/win.h`, `gui/compositor.c`, `proc/sys_c3.c`
 - `tools/venus/wsi.c`
 - `docs/frame-timing.md`, `docs/vulkan-package.md`
 
@@ -263,7 +263,7 @@ checks all `push.count` layers per pixel even when only 2 layers intersect that 
 **Files to change.**
 - `tools/venus/composer.c`
 - `drivers/intel/igd.c`, `drivers/intel/igd_c3os.c`, `drivers/intel/render.c`
-- `proc/composer.c`, `include/display.h`
+- `proc/composer.c`, `sdk/include/display.h`
 - `docs/gpu-compositor.md`, `docs/intel-gpu-design.md`
 
 **Exact changes.**
@@ -295,11 +295,11 @@ page-pool buffer into `/dev/compose`'s `export` buffer (`buffer 1`), and `tools/
 *again* from `source` (`mmap` of `/dev/compose`) into `sources.ptr`.
 
 **Files to change.**
-- `include/compose_abi.h`, `proc/composer.c`, `gui/compositor.c`
+- `sdk/include/compose_abi.h`, `proc/composer.c`, `gui/compositor.c`
 - `tools/venus/composer.c`
 
 **Exact changes.**
-1. `COMPOSE_OFFSET(buffer)` (`include/compose_abi.h:54`) was **already designed** for multiple buffer IDs
+1. `COMPOSE_OFFSET(buffer)` (`sdk/include/compose_abi.h:54`) was **already designed** for multiple buffer IDs
    (`(uint64_t)buffer << 32`), while `buffer == 1` holds decorations, CPU areas, and transitions!
 2. Assign each visible window layer its own buffer slot `buffer = 2 .. 2 + WINLAYERS_MAX - 1` backed directly by
    a read-only `vma_ops` reference to the window's **front** pixel pages (`win_surface_ref`, never a trusted
@@ -326,7 +326,7 @@ WebGL). In `wsi.c` v1, every frame rendered on the GPU is copied back to a CPU b
 the CPU, and `memcpy`'d into `win_surface`.
 
 **Files to change.**
-- `include/win.h`, `proc/sys_c3.c`, `gui/compositor.c`, `proc/composer.c`, `include/compose_abi.h`
+- `sdk/include/win.h`, `proc/sys_c3.c`, `gui/compositor.c`, `proc/composer.c`, `sdk/include/compose_abi.h`
 - `tools/venus/wsi.c`, `tools/venus/wsitest.c`
 - `docs/vulkan-package.md`, `docs/gpu-compositor.md`
 
@@ -378,7 +378,7 @@ into another full-screen buffer wastes 16–33 MB/s of memory bandwidth per fram
 an extra frame of compositor latency.
 
 **Files to change.**
-- `gui/compositor.c`, `proc/composer.c`, `include/display.h`
+- `gui/compositor.c`, `proc/composer.c`, `sdk/include/display.h`
 - `drivers/vgpu_display.c`, `drivers/intel/igd_c3os.c`
 
 **Exact changes.**
@@ -418,8 +418,8 @@ an extra frame of compositor latency.
    causing heavy startup and mid-game frame hitches.
 
 **Files to change.**
-- `include/win.h`, `gui/compositor.c`, `gui/pointer.c`, `gui/evqueue.c`, `proc/sys_c3.c`, `proc/restrict.c`
-- `tools/venus/meoos.h`, `rust/meovk`, `docs/sandbox-design.md`, `docs/pointer.md`
+- `sdk/include/win.h`, `gui/compositor.c`, `gui/pointer.c`, `gui/evqueue.c`, `proc/sys_c3.c`, `proc/restrict.c`
+- `sdk/tools/venus/meoos.h`, `sdk/rust/meovk`, `docs/sandbox-design.md`, `docs/pointer.md`
 
 **Exact changes.**
 1. **Relative Pointer Lock (`win_set_pointer_lock(win, on)`, `C3_win_ctl` op 29):**
@@ -433,7 +433,7 @@ an extra frame of compositor latency.
      in `evqueue.c`, consecutive queued relative motion events **sum** `ev.x += dx; ev.y += dy` instead of
      overwriting!).
 2. **Persistent Mesa Shader Cache (`MESA_SHADER_CACHE_DIR`):**
-   - In `tools/venus/meoos.h` (and `meovk::entry()`), if `C3_APPDATA` is set in the environment and
+   - In `sdk/tools/venus/meoos.h` (and `meovk::entry()`), if `C3_APPDATA` is set in the environment and
      `MESA_SHADER_CACHE_DIR` is not, create `<C3_APPDATA>/mesa-cache` (`mkdir`, mode `0700`) and set
      `MESA_SHADER_CACHE_DIR` to it (`MESA_SHADER_CACHE_MAX_SIZE=64M`). Apps already have read/write sandbox access
      to their own `C3_APPDATA` folder!
@@ -458,7 +458,7 @@ an extra frame of compositor latency.
 **Files to change.**
 - `drivers/intel/lrc.c`, `drivers/intel/gt.c`, `drivers/intel/isotest.c`, `drivers/intel/turns.c`,
   `drivers/intel/execlists.c`
-- `include/win.h`, `gui/compositor.c`, `proc/composer.c`
+- `sdk/include/win.h`, `gui/compositor.c`, `proc/composer.c`
 
 **Exact changes.**
 1. **Close the `igdiso` register leak (`drivers/intel/lrc.c`, `gt.c`):**

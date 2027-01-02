@@ -2,7 +2,7 @@
 
 How sound works in MeoOS: playback, recording, volume, alert tones, the microphone permission and the
 Voice Recorder app. This is a design document: it describes the whole plan and says for each part whether
-it exists. Code: `include/audio.h`, `include/snddev.h`, `audio/`, `drivers/vsnd.c`, `drivers/hda*.c`, `rust/c3apps/src/wav.rs`.
+it exists. Code: `sdk/include/audio.h`, `include/snddev.h`, `audio/`, `drivers/vsnd.c`, `drivers/hda*.c`, `rust/c3apps/src/wav.rs`.
 
 ## State
 
@@ -10,21 +10,22 @@ it exists. Code: `include/audio.h`, `include/snddev.h`, `audio/`, `drivers/vsnd.
 |---|---|
 | Mixer core: streams, ring buffers, polyphase resampler, gains, mix, pause, flush, position, capture sources, tone generator (`audio/mixer.c`, `resample.c`, `tone.c`) | **Tested on the host** (`tools/audio-test.sh`) and **in QEMU** (`tools/audio-qemu-test.py`). |
 | WAV reader and writer (`rust/c3apps/src/wav.rs`) | **Tested on the host**. Part of the crate; no app uses it yet. |
-| Kernel side: sound device layer, the `audio` task, the calls in `include/audio.h` (`audio/audio.c`) | **Tested in QEMU** (ARM64): playback, recording from the test source and the monitor, descriptor-owned streams, clean-up of killed tasks and processes. Built only with `make AUDIO=1`. |
+| Kernel side: sound device layer, the `audio` task, the calls in `sdk/include/audio.h` (`audio/audio.c`) | **Tested in QEMU** (ARM64): playback, recording from the test source and the monitor, descriptor-owned streams, clean-up of killed tasks and processes. Built only with `make AUDIO=1`. |
 | virtio-sound driver (`drivers/vsnd.c`) | **Playback tested in QEMU 11.2.0** (ARM64, `virtio-sound-device`). **Capture queue never run with data**: QEMU's `wav` backend has no input. Not built or run on amd64. Built only with `make AUDIO=1`. |
 | Shell commands `beep`, `play -t`, `volume`; `/proc/audio`; the volume settings (`audio/cmd_audio.c`, `audio/audio.c`) | **Tested in QEMU**, with the alert names of `beep`, `beep alarm loop` and `beep stop`. `play <file.wav>`: written, never run. Balance and input volume settings: only tested in the mixer core on the host. |
 | Device files for processes: `/dev/dsp` playing and recording, `/dev/dsp-monitor`, `/dev/mixer` (`audio/dev_dsp.c`, `dsp_core.c`) | **Tested in QEMU** from a user process (`dsptest`: 63 checks of its own) and on the host for the kernel-free part. |
 | Microphone permission through the sandbox: refused without a grant and without a prompt for a windowless process, allowed with a grant, withdrawn while recording; the monitor for system apps only; who records in `/proc/audio` | **Tested in QEMU.** The first-use prompt for an app with a window: never run (the test has no display). |
 | A device that stops taking samples, and a machine without one: streams go on by the clock (`audio/watch.c`), state in `/proc/audio`, `/dev/mixer`, `/dev/dsp` | **Tested** on the host and **in QEMU** (`tools/audio-stall-test.py`), with a switch standing in for a stopped device. A host loudspeaker that really stops: seen once, before this existed; not re-run against it |
 | Test in QEMU (`tools/audio-qemu-test.py`) | **Exists and passes**: 130 checks, two runs in a row. |
-| Reporting to the [privacy indicator](privacy-indicator.md) (`include/privacy.h`): the device's input lights the microphone sign; the monitor lights none | Built; not tested with a recording app |
+| Reporting to the [privacy indicator](privacy-indicator.md) (`include/privacy.h`): the device's input lights the microphone sign; the monitor lights none | **Tested in QEMU** with Voice Recorder (the kernel's test tone) |
 | Alert tones: a posted notification plays the notification sound (`gui/notify.c` calls `audio_notify_sound()`) | **Tested in QEMU** (the sound, a burst, Do Not Disturb, the setting, a muted app, the alert volume); the one-per-second limit also on the host. Alarms from the service manager: **Planned** (the calls exist; the looping alarm is tested from the shell) |
 | The sound control on the bar and the Sound page in System Settings ([The sound control](#the-sound-control)) | **Tested in QEMU** (`tools/sound-ui-test.py`); not on a real PC |
-| Rust for apps: `rust/c3audio` (player, output with its clock, recorder, master volume), `recorder.rs` (the Voice Recorder's logic) | **Tested on the host**; built into the crate with cargo; no program uses them, so never run on MeoOS |
-| Voice Recorder app (window, files, sound) | **Planned** |
+| Rust for apps: `rust/c3audio` (player, output with its clock, recorder, master volume), `recorder.rs` (the Voice Recorder's logic) | **Tested on the host**; run on MeoOS by Voice Recorder |
+| [Voice Recorder](#voice-recorder) app (window, files, sound) | **Tested in QEMU** (`tools/recorder-test.py`); not on real hardware |
 | Intel HDA driver, playback through the analog jacks (`drivers/hda*.c`, [Intel HDA](#intel-hda-drivershdac)) | **Tested on the host** and **in QEMU** (amd64, `ich9-intel-hda` with `hda-duplex`). **On real hardware** it has played music through the speakers of a MacBook Pro 13" Early 2015; on the PC only an earlier development build has played (over HDMI too, 2026-12-26), not this code. |
 | HDMI sound: the display codec's side (`drivers/hda_hdmi.c`, [HDMI and DisplayPort](#hdmi-and-displayport)) and the graphics side on Intel Rocket Lake ([graphics side](intel-gpu-design.md#11-hdmi-sound)) | **Heard on the tried PC** through an HDMI monitor. DisplayPort: **Planned** on the graphics side |
-| Intel HDA capture and jack detection, USB audio | **Planned** |
+| Intel HDA recording (built-in microphone, else a microphone jack, else line-in; `drivers/hda_in.c`, `hda_capture.c`) and the `record` command | **Tested on the host** and **in QEMU** (`tools/audio-qemu-test.py --input`). **Not run on real hardware.** |
+| Intel HDA jack detection for inputs, choosing an input, USB audio | **Planned** |
 
 A default build (`make` without `AUDIO=1`) contains none of this (`make SOC=qemu-pc pc-image`, the stick of a real
 PC, is the exception: it sets `AUDIO=1` unless `AUDIO=` is given): `audio/*.c`, `drivers/vsnd.c`, `drivers/hda*.c` and
@@ -140,7 +141,7 @@ rates above 48 kHz, compressed formats, effects, more than one sound device at a
    |  /dev/dsp, /dev/mixer,          |  audio_alert_start(id, loop), audio_alert_stop(handle),
    |  /dev/dsp-monitor  (Planned)    |  audio_beep(hz, ms)
    v                                 v
- include/audio.h   audio/audio.c: one lock, memory, waiting, the "audio" task
+ sdk/include/audio.h   audio/audio.c: one lock, memory, waiting, the "audio" task
                          |
                    audio/mixer.c, resample.c, tone.c: the mixer core (pure arithmetic)
                          |
@@ -470,7 +471,7 @@ playing goes on.
 A **restricted player** ([sandbox-design.md](sandbox-design.md#restricted-processes)) may ask `C3_DSP_GETOUTPUT`
 on its playback stream; the answer is that one word and tells nothing about other streams or apps.
 
-## Kernel interface (`include/audio.h`)
+## Kernel interface (`sdk/include/audio.h`)
 
 | Call | Meaning |
 |---|---|
@@ -590,7 +591,7 @@ call: `perm_check(p, PERM_SETTINGS_WRITE)` unless the process is a system app.
 - **The open hook is a special case** in `sys_openat` (three lines behind `#ifdef CONFIG_AUDIO`), because
   the base has no table of device files that open as objects. `/dev/dsp`, `/dev/dsp-monitor` and
   `/dev/mixer` therefore do not show in `ls /dev`.
-- `include/c3os_syscall.h` has no `C3_ENODEV`; `dev_dsp.c` defines Linux's number (19) itself.
+- `sdk/include/c3os_syscall.h` has no `C3_ENODEV`; `dev_dsp.c` defines Linux's number (19) itself.
 - The Rust crate for apps is `rust/c3audio` (`Player`, `Recorder`, the master volume and mute; `c3apps` shows it
   as `c3apps::audio`). `output::Output` on top of `Player` is what a player of files or films feeds: `write` and
   `silence` never wait, `clock` gives the frames heard since the last `flush` with the time of that reading,
@@ -673,6 +674,7 @@ Only in a build with `AUDIO=1` (`audio/cmd_audio.c`). Each is an `APP()`: a task
 | `play -t [<hz> [<ms> [<rate> [<channels>]]]]` | a sine sent through an ordinary stream of that rate: for tests of the whole path without a file. 0 Hz is silence: a stream that only keeps the device running |
 | `sndfault on` / `off` | test switch, root only, in `TESTS=1` builds only: behave as if the device took no more samples |
 | `sndfault noirq` | test switch, root only, in `TESTS=1` builds only: ignore the device's interrupts until `sndfault off` |
+| `record <file.wav> [<seconds>]` | record the device's input to a WAV file (default 5 s, at most 60) and print the peak level; root only; shows as recording |
 | `volume [<0-100> \| mute \| unmute]` | show or set `sound.output.volume` / `sound.output.mute` |
 
 `/proc/audio`:
@@ -719,20 +721,48 @@ prompt for an app with a window (the test has no display).
   microphone. A task without an app id passes its task name.
 - **Recording continues while the screen is locked** (a decision of the owner: a recorder must not stop
   when the screen locks). The indicator on the lock screen is what keeps that honest.
-- `SBX_MICROPHONE` is marked as enforced (`live = 1` in `kernel/sandbox_core.c`) only in a build with
+- `SBX_MICROPHONE` is marked as enforced (`live = 1` in `sdk/kernel/sandbox_core.c`) only in a build with
   `AUDIO=1`, for the kernel and for the copy in the apps' C library, so Settings shows the switch exactly
   when something checks it.
 
-## Voice Recorder (Planned; its logic exists)
+## Voice Recorder
 
-A Rust system app: id `recorder`, name "Voice Recorder". Record, pause, stop, play with seek, rename, delete,
-list. Files are in `<home>/Recordings`, named `Recording YYYY-MM-DD HH.MM.wav`.
+A Rust system app: id `recorder`, name "Voice Recorder", in "All apps". Record, pause, stop, play with seek,
+rename, delete, list. Files are in `<home>/Recordings`, named `Recording YYYY-MM-DD HH.MM.wav`.
 
 **WAV is the only format** (a decision of the owner, to keep the app light): mono, 48 kHz, 16-bit PCM,
 5.76 MB per minute. The app stops recording when the disk has less than 10 MB free.
 
-**Exists, tested on the host:** `rust/c3apps/src/recorder.rs`, the app's logic without a window, file access,
-sound or clock (the app passes in what it read and does what it is told):
+### The window
+
+The list at the left (name and length, newest first), and at the right one of three things: the recording in
+progress (time, size, level history, Pause or Resume, Stop), the chosen recording (name, date and size, its
+picture, the position, Play or Pause, Record), or only the Record button when there is nothing yet. A click
+in the picture seeks. The status bar counts the recordings and shows the free space.
+
+| Key or click | Does |
+|---|---|
+| Space | record; pause or go on while recording |
+| Enter | play or pause |
+| Esc | stop |
+| F2, double-click | rename, in place |
+| Delete, Backspace | delete, after a question that defaults to Cancel; the file goes to the Trash |
+| Right-click on a recording | Rename, Show in Files, Delete |
+
+Recording goes on while the window is minimised or covered and while the screen is locked; the microphone
+sign of the top bar stays on ([privacy-indicator.md](privacy-indicator.md)). Closing the window ends the
+recording and keeps the file. A second `recorder` started from a shell is a second process; from the dock or
+the Start menu the open window comes back.
+
+### Parts
+
+| File | Does |
+|---|---|
+| `rust/c3apps/src/bin/recorder/window.rs` | the window, the list of the folder, rename, delete |
+| `rust/c3apps/src/bin/recorder/engine.rs` | a thread that owns `/dev/dsp`: microphone to file, file to speaker; the window sends commands and reads a status |
+| `rust/c3apps/src/recorder.rs` | the rules below, without files, sound or a clock; tested on the host (`tools/audio-test.sh`) |
+
+`tools/recorder-test.py` drives the window in QEMU (virtio-sound, the kernel's test tone).
 
 - **Names:** `Recording 2026-12-24 16.05.wav` from the local date and time; a second recording in the same
   minute gets ` (2)`, then ` (3)`.
@@ -745,9 +775,6 @@ sound or clock (the app passes in what it read and does what it is told):
   than 10 MB are free (checked before appending) or at the WAV size limit; while paused nothing is appended.
 - **Playing:** where to read next, how much, the progress bar (0 to 1000), seek by time or by the bar, skip
   5 s forward or back (never outside the recording), the position the listener hears, times as `m:ss`.
-
-**Planned:** the window (the new toolkit is not on this base), the file and sound calls around this logic,
-registration as a system app.
 
 ### WAV layout (`rust/c3apps/src/wav.rs`, exists)
 
@@ -799,10 +826,12 @@ The device has `streams=2` by default (one output, one input).
 For QEMU amd64 (`ich9-intel-hda` with `hda-duplex`), a real PC (chipset function 8086:43c8; the codec expected
 there is a Realtek ALC897, not confirmed) and the MacBook Pro 13" Early 2015 (8086:9ca0, codec Cirrus Logic CS4208). An HDA sound card is a controller (PCI; it moves verbs and sample
 streams) and one or more codecs (the chips with the jacks). Written from Intel's High Definition Audio
-Specification. **Playback only. On real hardware: the built-in speakers of the MacBook Pro only.**
+Specification. **On real hardware: playback through the built-in speakers of the MacBook Pro only; recording has
+not run on any.**
 
 ```
  audio task ── include/snddev.h ── hda_stream.c ── stream descriptor ── 32 periods in memory (DMA)
+              hda_capture.c ── input stream descriptor ── 32 periods in memory (DMA)
                                         |
  hda.c (probe, log) ── hda_ctl.c (reset; CORB, RIRB) ── link ── codec 0: analog jacks (plays)
                                         |                  └── display codec: HDMI, DP (beside them)
@@ -816,6 +845,9 @@ Specification. **Playback only. On real hardware: the built-in speakers of the M
 | `hda_stream.c` | the output stream, its interrupt (MSI, else INTx) and the `struct snddev` |
 | `hda_codec.c` | reads a codec's widget graph; finds jacks and paths (analog, and digital for display codecs) |
 | `hda_out.c` | chooses the outputs and sends the verbs that set them up |
+| `hda_capture.c` | the input stream: starting, stopping, reading periods |
+| `hda_in.c` | chooses the input and sends the verbs that set it up |
+| `hda_verbs.h` | what `hda_out.c` and `hda_in.c` share: sending verbs, the CS4208's facts |
 | `hda_hdmi.c` | the display codec's verbs for a monitor |
 | `hda_ring.c` | where the hardware is in the cyclic buffer |
 | `hda_policy.c` | which controllers are taken, when DMA may start, the quiet default volume |
@@ -858,6 +890,24 @@ written, and no vendor verbs, GPIO or processing coefficients except on the CS42
 function group becomes an output (`716`/`717` 1, `715` 0). GPIO 0 switches the speakers' amplifier, which is
 outside the codec: on while the speaker pin drives, off otherwise and after a stop. The values are those of Linux
 (`sound/pci/hda/patch_cirrus.c`, `cs4208_coef_init_verbs` and the MacBook `gpio0` fixup), restated.
+
+#### Recording
+
+One input, chosen at start from the codec that plays: the **built-in microphone**, else a microphone jack, else
+line-in (`hda_in_plan()`); a controller with no input stream or a codec with no way from such a pin to an ADC
+leaves the sound device without input. On the MacBook Pro 2015 this is the digital microphone on pin `1c` through
+converter `09` (from the pin configurations the machine reports). Setting up: D0, connection selects, the other
+inputs of a mixer muted, the pin's input driver (with a bias voltage of 80 % or else 50 % for a microphone that
+offers one), every amplifier on the way at 0 dB, the converter at 48 kHz 16-bit stereo on stream tag 2. A pin
+that delivers one channel is copied to both. The input amplifiers of the CS4208's pins `18`, `1b` and `1c` have
+0 dB at step 2, not where their parameters say; its coefficients are sent, its GPIO is not touched (the speakers
+may be playing). The input volume (`sound.input.volume`) is applied in software and only lowers, so a quiet
+microphone stays quiet. The first input stream descriptor is used, with a buffer like playback's; a period is read
+one period after the hardware has passed it, which adds 10 ms. Jacks are not detected: a headset plugged into a
+laptop does not take over from its built-in microphone.
+
+`record <file.wav> [<seconds>]` (root) records and prints the peak level: the first check on a new machine, also
+over SSH. The boot log (`dmesg | grep hda`) lists each ADC with its connections and the path chosen.
 
 #### HDMI and DisplayPort
 
@@ -945,7 +995,7 @@ which this driver does not touch.
 With `--noirq` (interrupts ignored) every run so far lost 42.7 ms in one sound and was otherwise exact, the queue
 never empty; polling alone therefore plays. A real controller reads at 48 kHz and does neither of the two.
 
-**Planned:** the vendor verb of Intel's display codec, DisplayPort sound, capture, jack detection.
+**Planned:** DisplayPort sound, jack detection for inputs, choosing an input.
 
 QEMU:
 
@@ -970,6 +1020,7 @@ Nothing here needs loudspeakers or a microphone.
 | Playback in the system (virtio-sound, or Intel HDA for a PC build) | `tools/audio-qemu-test.py [build dir]`: boots QEMU with `-audiodev wav` (no network, no ports, no sound on the host), plays a beep, one resampled stream, two streams at once, a player that is killed and the alert sounds, then measures the WAV file QEMU wrote (format, length, frequency, level against the volume, gaps, the notes of each alert) and reads `/proc/audio` (underruns, streams left open) | **exists**: 130 checks |
 | A device that stops, and none | `tools/audio-stall-test.py <build dir>` (an `AUDIO=1 TESTS=1` build; `-audiodev none`): the switch, the rate by the guest's clock, `dsptest` while stalled, a restart, recovery, a machine without the device, for a PC also a controller without a codec; with `TEST=1` the Music app (an MP3) | **exists** |
 | Recording in the system | part of `tools/audio-qemu-test.py`: `dsptest rec` records the test tone (frames, 440 Hz, level) and the device's input; a sandboxed copy installed as `mic` is refused without the permission, records with it, and loses its stream when the permission is withdrawn while it records; the monitor is refused to it | **exists and passes**; the device's input cannot be tested with QEMU's `wav` backend |
+| Intel HDA recording | `tools/audio-qemu-test.py [PC build] --input` (Linux host, QEMU's `alsa` backend): a 1000 Hz tone fed to the emulated codec is recorded by `dsptest rec` and `record`, also while a sound plays | **exists and passes**; QEMU's codec records from a line-in |
 | The real microphone | by hand on the real PC (a decision of the owner); QEMU's `coreaudio` backend on macOS only plays | **Planned** |
 
 The host tests judge with floating point; the code under test has none.
@@ -980,12 +1031,11 @@ The host tests judge with floating point; the code under test has none.
    file from the disk, which has not been tried.
 2. Settings keys, the `volume` command, `/proc/audio` (streams, underruns, device counters). **Done**; the
    device key is still planned.
-3. `/dev/dsp`, the Rust module, alerts for notifications. **Done** in QEMU, except that no program uses the
-   Rust module yet.
+3. `/dev/dsp`, the Rust module, alerts for notifications. **Done** in QEMU.
 4. Capture, the microphone permission, the bar cell. Capture and the permission are **done** in QEMU, except
    the device's own input; the bar cell belongs to the shared privacy indicator.
 5. Volume slider on the bar, Sound page in System Settings. **Done.**
-6. Voice Recorder.
+6. Voice Recorder. **Done** in QEMU.
 7. Intel HDA for QEMU amd64 (`ich9-intel-hda` with `hda-duplex`) and a real PC. **Done** for playback in QEMU and on the
    MacBook Pro's speakers; the real PC has not run this code.
 
@@ -993,8 +1043,8 @@ Later: USB audio, DisplayPort audio, volume per app.
 
 ## Open points
 
-- **Not run yet:** the virtio-sound capture queue with data and the real microphone (QEMU's `wav` backend
-  has no input), the first-use permission prompt for an app with a window, reading and writing on one
+- **Not run yet:** the virtio-sound capture queue with data (QEMU's `wav` backend has no input), a real
+  microphone, the first-use permission prompt for an app with a window, reading and writing on one
   descriptor, `play <file.wav>`, balance and input volume inside the
   system, the Rust modules in a program, and anything on amd64.
 - **20 ms of queue against a real-time backend** (see "What the first runs in QEMU showed"). If a loudspeaker

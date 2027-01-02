@@ -593,7 +593,7 @@ try:
 
     # one password length limit everywhere (USER_PASSWORD_MAX): what can be set can be typed at every login
     cdef = re.search(r"#define USER_PASSWORD_MAX (\d+)", open(f"{WT}/include/users.h").read())
-    rdef = re.search(r"pub const USER_PASSWORD_MAX: usize = (\d+);", open(f"{WT}/rust/meokit/src/sys.rs").read())
+    rdef = re.search(r"pub const USER_PASSWORD_MAX: usize = (\d+);", open(f"{WT}/sdk/rust/meokit/src/sys.rs").read())
     check("USER_PASSWORD_MAX is the same in C and in Rust", bool(cdef and rdef) and cdef.group(1) == rdef.group(1), f"{cdef and cdef.group(1)} {rdef and rdef.group(1)}")
     PMAX = int(cdef.group(1)); longest = ("abcdefghij" * 30)[:PMAX]
     lp = useradd("longpw")

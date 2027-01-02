@@ -8,6 +8,6 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 CC=${CC:-cc}
 RUSTC=${RUSTC:-$(command -v rustc || echo "$HOME/.cargo/bin/rustc")}
-$CC -O1 -Iinclude -c lib/md5.c -o "$out/md5.o"
+$CC -O1 -Isdk/include -Iinclude -c sdk/lib/md5.c -o "$out/md5.o"
 "$RUSTC" --edition 2021 --test -A dead_code tools/test_share.rs -C link-arg="$out/md5.o" -o "$out/share"
 "$out/share" -q

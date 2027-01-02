@@ -45,8 +45,8 @@ Later: a drive icon in the status bar, repair in the app, SMART, writing FAT, ex
 
 ```
 rust/c3apps/src/bin/disks/        the app: shows, asks, starts operations
-rust/meokit/src/disks.rs          safe wrappers
-user/lib/disks.c                  system call wrappers
+sdk/rust/meokit/src/disks.rs          safe wrappers
+sdk/user/lib/disks.c                  system call wrappers
 kernel/disk_sys.c                 system calls: copy in and out, permissions
 kernel/disks.c                    the disk list and write guard, scan, mount requests, erase job
     lib/diskreport.c, diskguard.c what is warned of; the system disk
@@ -271,7 +271,7 @@ volume is not mounted by itself.
 
 ## 5. System calls
 
-Block `0x10A4-0x10AF`, defined in `include/disk_abi.h` with the records; `rust/meokit/src/disks.rs` has copies of
+Block `0x10A4-0x10AF`, defined in `sdk/include/disk_abi.h` with the records; `sdk/rust/meokit/src/disks.rs` has copies of
 their layouts. All are for system programs.
 
 | Number | Call | What it does |
@@ -437,7 +437,7 @@ code; moving both to one `lib/crc32.c` is a change of its own.
 
 | Files | Who changes them |
 |---|---|
-| `lib/gpt.c`, `include/gpt.h`, `tests/host/gpt_test.c`, `kernel/disk*.c`, `include/disk_abi.h`, `user/lib/disks.c`, `rust/meokit/src/disks.rs`, `rust/c3apps/src/bin/disks/`, `tools/disks-qemu-test.py`, `tools/disks-internal-test.py`, this document | the Disks work alone |
+| `lib/gpt.c`, `include/gpt.h`, `tests/host/gpt_test.c`, `kernel/disk*.c`, `sdk/include/disk_abi.h`, `sdk/user/lib/disks.c`, `sdk/rust/meokit/src/disks.rs`, `rust/c3apps/src/bin/disks/`, `tools/disks-qemu-test.py`, `tools/disks-internal-test.py`, this document | the Disks work alone |
 | `include/disks.h`, `lib/diskguard.c`, `lib/diskscan.c`, `include/diskscan.h` (the scanner started as installer work) | the Disks work; the installer registers its drivers and asks for grants |
 | `drivers/usb/` and `drivers/storage/` write paths | reviewed by the safety audit before merge; no PC image holds them before that |
 | `fs/`, `include/vfs.h`, `drivers/vblk.c` | written by the Disks work, reviewed by the file system work before merge. Small commits on the newest `main`: `fs/vfs.c` also has pending changes for sockets, processes (page cache) and `copy_file_range` |

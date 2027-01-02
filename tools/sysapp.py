@@ -16,6 +16,7 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sdk', 'tools'))   # the SDK's tools
 import c3sign                                                                              # noqa: E402
 import c3update                                                                            # noqa: E402
 
@@ -24,7 +25,7 @@ PAGE = 4096
 MAX_SIZE = 32 << 20
 ARCHES = {'aarch64': 1, 'x86_64': 2}
 HEADER = '<8sIIIIIIQ32sI20x'
-ABI_HEADER = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'include', 'c3os_abi.h')
+ABI_HEADER = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sdk', 'include', 'c3os_abi.h')
 
 
 def number(text):

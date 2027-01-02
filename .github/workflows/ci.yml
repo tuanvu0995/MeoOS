@@ -1,13 +1,16 @@
 # Every pull request: `make check`, then the amd64 test image boots in QEMU and runs a short set of cases
-# (docs/ci.md). A change to documentation alone is not built.
+# (docs/ci.md). A change to documentation alone is not built. A push to main builds and saves the cache that pull
+# requests start from (docs/ci.md, "Cache").
 name: ci
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 # a new push to a pull request cancels the run of the previous one
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 # pull requests come from strangers too: read only, no secrets
@@ -16,6 +19,9 @@ permissions:
 
 env:
   RUSTUP_TOOLCHAIN: 1.100.1
+  CCACHE_DIR: ${{ github.workspace }}/build-ci-cache/ccache
+  CCACHE_COMPILERCHECK: "%compiler% --version"     # the compiler is a script written anew by every run
+  CCACHE_MAXSIZE: 500M
 
 jobs:
   amd64:
@@ -41,12 +47,27 @@ jobs:
         if: steps.changes.outputs.code
         run: tools/ci/setup.sh amd64
 
+      # restored here, saved only by a run on main: a pull request cannot change what others start from
+      - name: Restore the cache
+        id: cache
+        if: steps.changes.outputs.code
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &cached |
+            build-ci-cache/ccache
+            build-check/check-rust
+            build-apps
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: meoos-v1-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('tools/ci/*.sh') }}-${{ github.sha }}
+          restore-keys: meoos-v1-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('tools/ci/*.sh') }}-
+
       - name: make check
         if: steps.changes.outputs.code
         run: make check CHECK_BASE=HEAD^1
 
       - name: Tests that need no QEMU
-        if: steps.changes.outputs.code
+        if: steps.changes.outputs.code && github.event_name == 'pull_request'
         run: |
           python3 tools/appreuse-test.py
           python3 tools/sysapp-test.py
@@ -54,10 +75,32 @@ jobs:
 
       - name: Build the test image
         if: steps.changes.outputs.code
-        run: make -j"$(nproc)" SOC=qemu-pc BUILD=build-test-amd64 TEST=1 TESTS=1 SANDBOX_DEMO=1
+        run: |
+          image() { make -j"$(nproc)" SOC=qemu-pc BUILD=build-test-amd64 TEST=1 TESTS=1 SANDBOX_DEMO=1 "$@"; }
+          # A pull request that changes nothing the programs are made of takes main's programs and builds the
+          # kernel alone. make refuses them otherwise (tools/appreuse.py).
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -f build-apps/apps.manifest ] && image APPS_FROM=build-apps
+          then
+              mkdir -p build-test-amd64/sysimg && cp build-test-amd64/reused/*.elf build-test-amd64/sysimg/
+          else
+              image
+          fi
+
+      - name: Keep the programs for pull requests
+        if: steps.changes.outputs.code && github.event_name == 'push'
+        run: |
+          rm -rf build-apps && mkdir build-apps
+          cp -r build-test-amd64/sysimg build-test-amd64/apps.manifest build-apps/
+
+      - name: Save the cache
+        if: steps.changes.outputs.code && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cached
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
       - name: Boot it and run the short set
-        if: steps.changes.outputs.code
+        if: steps.changes.outputs.code && github.event_name == 'pull_request'
         env:
           ARCH: amd64
           C3_SKIP_BUILD: "1"

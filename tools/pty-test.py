@@ -35,10 +35,10 @@ TOP = PAD_Y                             # above the first row with one tab: no t
 PASTE_LINES = 60                        # 60 lines of 70 bytes: 4200 bytes through a 256-byte key buffer
 
 
-# ---- the Terminal's palettes, as in terminal.rs: design tokens of include/uitheme.h ----
+# ---- the Terminal's palettes, as in terminal.rs: design tokens of sdk/include/uitheme.h ----
 def tokens():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(root, "include", "uitheme.h")) as f:
+    with open(os.path.join(root, "sdk", "include", "uitheme.h")) as f:
         found = re.findall(r"#define UI_DS_(\w+)\s+0xFF([0-9A-Fa-f]{6})u", f.read())
     return {name: tuple(bytes.fromhex(value)) for name, value in found}
 

@@ -1,6 +1,6 @@
 // Host test wrapper for the arithmetic of drag and drop (run by tools/test-input.sh).
 extern crate alloc;
-#[path = "../rust/meokit/src/dragmodel.rs"]
+#[path = "../sdk/rust/meokit/src/dragmodel.rs"]
 mod model;
 use model::*;
 use std::rc::Rc;

@@ -2,7 +2,7 @@
 
 How files work today: the block device, the VFS, SenFS or littlefs, and the virtual directories. Code:
 `fs/vfs.c`, `fs/senfs_drv.c`, `fs/fatvol.c` and `lib/fatread.c` (FAT32), `fs/lfs_drv.c`, `fs/proc.c`, `fs/devfile.c`, `include/vfs.h`, `drivers/vblk.c`.
-The Rust side is `rust/meokit/src/fs.rs`. How a call gets from a process to the disk, and which lock is held:
+The Rust side is `sdk/rust/meokit/src/fs.rs`. How a call gets from a process to the disk, and which lock is held:
 [kernel/vfs-and-senfs.md](kernel/vfs-and-senfs.md).
 
 ## Layers
@@ -180,7 +180,7 @@ A path has at most **1023 bytes** and a name at most **255** (SenFS's own limit)
   and `fs::remove_all` walk without recursion.
 - **A command line** (`CMDLINE_MAX`, `include/shell.h`) holds 2111 bytes: two paths of full length and the
   command. Launching an app, the terminal's command and a typed line have this limit.
-- **Programs built before the limits were raised** (interface 1, `include/c3os_abi.h`) keep running. Their
+- **Programs built before the limits were raised** (interface 1, `sdk/include/c3os_abi.h`) keep running. Their
   directory records have 64 bytes of name: `C3_readdir` still writes those and leaves out an entry whose name does
   not fit. `C3_readdir2` gives the full record. Such a program also has 128-byte path buffers: the calls that fill
   a buffer take its size and answer `ERANGE` when a path does not fit.
@@ -342,7 +342,7 @@ The SenFS library has its own host tests in `senfs/tests/`.
 
 A FAT32 volume of another disk, a USB stick above all, is mounted under `/volumes` like a SenFS one: a click on its
 row in Files, or Mount in Disks. It is the way to bring a file, such as a
-[driver](missing-drivers.md#installing-from-a-usb-stick), to a computer with no network.
+[driver](missing-drivers.md#installing-from-a-file), to a computer with no network.
 
 ```mermaid
 flowchart LR

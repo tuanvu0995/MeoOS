@@ -13,6 +13,7 @@ import json, os, re, shutil, signal, socket, struct, subprocess, sys, tempfile, 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'sdk', 'tools'))   # the SDK's tools
 import c3pkg  # noqa: E402
 
 # ARCH=amd64 runs on the PC, with the machine of tests/arch/amd64.py; else ARM64
@@ -325,7 +326,7 @@ def check_shadowed(vm, log):
     note("removed permd" in out and "permd" not in out.split("removed permd", 1)[-1], "pkg remove deletes its files", out)
 
 
-# The longest paths an app can have (include/pkg.h): 105 bytes with an id of one character, 75 with one of 31
+# The longest paths an app can have (sdk/include/pkg.h): 105 bytes with an id of one character, 75 with one of 31
 LONG_IDS = {"z": 105, "a-very-long-app-id-of-31-chars0": 75}
 
 

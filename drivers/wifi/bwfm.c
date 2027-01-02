@@ -18,10 +18,11 @@
 #include "vfs.h"
 #include "wifi_service.h"
 #include "bwfm.h"
+#include "firmware.h"
 #include <string.h>
 
-#define FW_PATH         "/data/firmware/brcm/brcmfmac43602-pcie.bin"
-#define NVRAM_PATH      "/data/firmware/brcm/brcmfmac43602-pcie.txt"
+#define FW_NAME         "brcm/brcmfmac43602-pcie.bin"   /* below FIRMWARE_DIR */
+#define NVRAM_NAME      "brcm/brcmfmac43602-pcie.txt"
 #define FW_MAX          (1024 * 1024)
 #define NVRAM_MAX       (16 * 1024)
 #define BUF_SIZE        2048            /* a receive, event or send buffer */
@@ -37,6 +38,7 @@
 #define POLL_MS         100
 #define POLL_BUSY_MS    10              /* scanning or joining with no interrupt */
 #define OWED_MAX        8
+#define EAPOL_WAIT_MS   500             /* for a handshake frame to leave before a key goes in */
 
 static const uint16_t ring_items[BWFM_RING_COMMON] = { 32, 64, 32, 64, 64 };
 static const uint16_t ring_size[BWFM_RING_COMMON] = {
@@ -60,6 +62,7 @@ static struct {
     uint8_t *rxbuf, *txbuf, *req, *resp;
     uint64_t rxbuf_phys, txbuf_phys, req_phys, resp_phys;
     bool rx_posted[RX_N + 1], tx_busy[TX_N];
+    bool tx_eapol[TX_N];                /* the busy buffer holds a handshake frame */
     uint16_t trans_id, waiting;
     int16_t status;
     uint16_t answer_len;
@@ -734,9 +737,26 @@ static int op_disconnect(struct wifi_driver *d)
     return command(BWFM_C_DISASSOC, scb, sizeof scb, NULL, 0);
 }
 
+/* The firmware takes a key (a command) ahead of frames still queued on the flow ring. The last message of the
+ * handshake, encrypted with the key that follows it, is dropped by the access point, which then leaves with
+ * reason 15. So a key waits until the firmware has reported every handshake frame as sent. */
+static void eapol_sent(void)
+{
+    for (unsigned waited = 0; waited < EAPOL_WAIT_MS; waited++) {
+        bool pending = false;
+        rmutex_lock(&bw.lock);
+        for (unsigned i = 0; i < TX_N; i++) pending |= bw.tx_busy[i] && bw.tx_eapol[i];
+        rmutex_unlock(&bw.lock);
+        if (!pending) return;
+        task_sleep(1);
+    }
+    kprintf("[bwfm] a handshake frame is still queued after %u ms: the key goes in anyway\n", EAPOL_WAIT_MS);
+}
+
 static int op_set_key(struct wifi_driver *d, const struct wifi_key *k)
 {
     (void)d;
+    eapol_sent();
     uint8_t key[BWFM_WSEC_KEY_LEN];
     bwfm_wsec_key(key, k, bw.bssid);
     int r = set_var("wsec_key", key, sizeof key);
@@ -761,6 +781,7 @@ static int op_tx(struct wifi_driver *d, const uint8_t *frame, size_t len)
             bwfm_msg_tx(item, i, frame, len, phys);
             submit_end(&bw.flow);
             bw.tx_busy[i] = true;
+            bw.tx_eapol[i] = frame[12] == 0x88 && frame[13] == 0x8e;
             r = 0;
         }
     }
@@ -795,20 +816,23 @@ static void power_on(const struct pci_dev *d)
 
 static bool load_files(void)
 {
-    int r = vfs_load(FW_PATH, FW_MAX, OWNER_KERNEL, &bw.fw, &bw.fw_len);
+    struct firmware_request want = { "bwfm", "Wi-Fi card", FW_NAME, false };
+    int r = firmware_load(&want, FW_MAX, OWNER_KERNEL, &bw.fw, &bw.fw_len);
     if (r == VE_NOENT) {
-        kprintf("[bwfm] firmware %s not found: the Wi-Fi chip is left alone\n", FW_PATH);
+        kprintf("[bwfm] firmware " FIRMWARE_DIR "/" FW_NAME " not found: the Wi-Fi chip is left alone\n");
         return false;
     }
     if (r || bw.fw_len < 4) {
-        kprintf("[bwfm] firmware %s cannot be read (%d)\n", FW_PATH, r);
+        kprintf("[bwfm] firmware " FIRMWARE_DIR "/" FW_NAME " cannot be read (%d)\n", r);
         if (!r) kfree(bw.fw);
         bw.fw = NULL;
         return false;
     }
     uint8_t *text;
     size_t len;
-    if (vfs_load(NVRAM_PATH, NVRAM_MAX, OWNER_KERNEL, &text, &len)) return true;      /* optional */
+    want.name = NVRAM_NAME;
+    want.optional = true;
+    if (firmware_load(&want, NVRAM_MAX, OWNER_KERNEL, &text, &len)) return true;
     bw.nvram = kmalloc_owner(len + 8, OWNER_KERNEL);
     if (bw.nvram) bw.nvram_len = bwfm_nvram_pack(text, len, bw.nvram, len + 8);
     kfree(text);

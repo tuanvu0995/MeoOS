@@ -1,6 +1,6 @@
 // Host test wrapper for the command lines of sys::launch (run by tools/test-input.sh).
 extern crate alloc;
-#[path = "../rust/meokit/src/cmdline.rs"]
+#[path = "../sdk/rust/meokit/src/cmdline.rs"]
 mod cmdline;
 use cmdline::{build, quote_arg, words, LineError, LINE_MAX};
 

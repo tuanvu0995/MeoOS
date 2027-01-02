@@ -13,7 +13,7 @@ bench = false
 
 [dependencies]
 c3https = { path = "../c3https" }
-meokit = { path = "../meokit" }
+meokit = { path = "../../sdk/rust/meokit" }
 
 # rust/c3https: ring with its build script patched (third_party/ring/README.senos)
 [patch.crates-io]

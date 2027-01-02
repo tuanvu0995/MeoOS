@@ -28,7 +28,7 @@ firmware framebuffer cannot give. A full mode-setting driver is ten times larger
 
 | Stage | What | Size (lines) | Firmware / blobs | State |
 |---|---|---|---|---|
-| 1 | Firmware framebuffer (UEFI GOP) behind `include/display.h` | 26 (`drivers/video/bootfb.c`) on top of the display interface. Plus the GOP hand-over in the amd64/UEFI loader (not in the tree) | UEFI GOP at boot; no blob | written; host-tested; waits for the UEFI loader |
+| 1 | Firmware framebuffer (UEFI GOP) behind `sdk/include/display.h` | 26 (`drivers/video/bootfb.c`) on top of the display interface. Plus the GOP hand-over in the amd64/UEFI loader (not in the tree) | UEFI GOP at boot; no blob | written; host-tested; waits for the UEFI loader |
 | 2 | Native driver that **inherits the firmware's plane**: vertical blank, page flips, hardware cursor. No mode set | 831 written: `igd.c` 426, `igd_regs.h` 138, `igd.h` 112, `igd_c3os.c` 155. Expect 900-1100 after hardware fixes | UEFI GOP must have lit the screen on the iGPU; no blob | written; host-tested against a mock; never on hardware |
 | (deferred) | Full mode set: PLLs, DDI / combo PHY, DisplayPort link training and AUX, HDMI, EDID, hot-plug, power wells, watermarks | estimate 6,000-10,000 | none required; DMC blob optional (deeper power saving only) | not started |
 | 3 | 3D: Vulkan (Mesa ANV), OpenGL on top (Zink) | see [vulkan-plan.md](vulkan-plan.md) | none required for Rocket Lake (GuC/HuC not needed) | plan only |
@@ -82,7 +82,7 @@ rules 5-9), one line is logged (none for rule 1: another graphics device is not 
 `display_open()` falls through to the firmware framebuffer of stage 1. A pipe scaler bound to the whole pipe
 (panel fitter) is only noted (`scaled`), not refused: the plane is still 1:1 with the pipe source.
 
-**Giving the screen back.** `display_restore_firmware()` (`include/display.h`) puts the cursor off and the plane
+**Giving the screen back.** `display_restore_firmware()` (`sdk/include/display.h`) puts the cursor off and the plane
 on the firmware's buffer (`igd_release()`). The amd64 PC calls it before a kexec, a restart and a power-off,
 where it also unmaps the driver's GTT entries, and when the boot console or the panic screen takes the screen
 for a fault. It waits two frames, at most 100 ms, without switching tasks. With flips never turned on and the
@@ -129,7 +129,7 @@ no flush is needed. The pages were zeroed through the CPU cache, which the displ
 every line of them is flushed once, before the first write through the aperture. The `screenflip test` command
 prints what a full-screen write takes on the machine.
 
-**A frame** (`include/display.h`): `try_present()` (or `draw_begin()` and `draw_end()` for a caller that copies by
+**A frame** (`sdk/include/display.h`): `try_present()` (or `draw_begin()` and `draw_end()` for a caller that copies by
 itself) writes into the buffer that is not on the screen and then writes `PLANE_SURF`. It never sleeps: while a
 flip is pending it answers busy and calls `wake()` once when it has happened. `buffer_age()` says how old the
 back buffer's picture is, so that the caller repaints what it owes; the driver keeps no damage. A caller that has

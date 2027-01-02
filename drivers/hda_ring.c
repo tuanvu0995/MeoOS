@@ -38,6 +38,15 @@ unsigned hda_ring_space(const struct hda_ring *r, unsigned depth)
     return queued < depth ? depth - (unsigned)queued : 0;
 }
 
+bool hda_ring_take(struct hda_ring *r, unsigned *slot)
+{
+    uint64_t now = r->played / r->period_bytes;
+    if (now - r->next > r->periods - 2) r->next = now - 2;      /* overwritten by now */
+    if (r->next + 1 >= now) return false;
+    *slot = (unsigned)(r->next++ % r->periods);
+    return true;
+}
+
 unsigned hda_ring_put(struct hda_ring *r)
 {
     uint64_t now = r->played / r->period_bytes;

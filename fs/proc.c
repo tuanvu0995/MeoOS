@@ -11,6 +11,7 @@
 #include "gpu_desktop.h"
 #include "pagecache.h"
 #include "cpupower.h"
+#include "firmware.h"
 #ifdef CONFIG_AUDIO
 #include "audio.h"
 #endif
@@ -175,6 +176,7 @@ static const struct { const char *name; int (*gen)(char *b, int max); int size; 
     { "audio", audio_proc, 224 + 20 * 100 },    /* a few lines, then at most 100 bytes for each of the 20 streams */
 #endif
     { "clock", gen_clock }, { "cpuinfo", gen_cpuinfo, MAX_CPUS * CPUINFO_PER_CORE }, { "cpus", gen_cpus, 16 + MAX_CPUS * CPUS_PER_CORE },
+    { "firmware", firmware_proc, FIRMWARE_PROC_SIZE },
     { "gpudesktop", gpudesktop_proc },
     { "hardware", hardware_proc, HARDWARE_PROC_SIZE },
     { "interrupts", irqstat_proc_interrupts, IRQSTAT_PROC_SIZE },
@@ -214,7 +216,8 @@ int proc_find(const char *name)
 bool proc_may_open(int i)
 {
     const struct proc *p = (const struct proc *)current_task->proc;
-    bool closed = entries[i].gen == hardware_proc || entries[i].gen == gpudesktop_proc;
+    bool closed = entries[i].gen == hardware_proc || entries[i].gen == gpudesktop_proc ||
+                  entries[i].gen == firmware_proc;
 #ifdef CONFIG_MODULES
     closed |= entries[i].gen == modules_proc;
 #endif

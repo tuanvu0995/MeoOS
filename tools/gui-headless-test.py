@@ -5,7 +5,7 @@ usage: tools/gui-headless-test.py [build directory] [--display] [--waitrace] [--
        (default build directory: build-arm64; needs `make BUILD=<dir>` first)
 
 Boots the kernel in QEMU without a framebuffer, so the display server never starts, logs in on the serial
-console and runs `gtest api`: every call of include/win.h that takes a window id, with an id that is not a
+console and runs `gtest api`: every call of sdk/include/win.h that takes a window id, with an id that is not a
 window, and the clipboard calls from a task that owns no window. Each call must return its error value at
 once. Then it starts a GUI app (which must say "no display" and end) and checks that the shell still
 answers, that the machine did not restart and that no task faulted.

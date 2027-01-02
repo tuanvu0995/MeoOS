@@ -10,11 +10,13 @@ when it did not change. It stops when a folder lacks the file
 only with --tests. A folder with a file "hidden" is
 built like any app and in no list: the system starts it itself. --program adds a program name that the sources do not show. Needs only Python 3.
 """
+import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from appnames import taken_names                           # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sdk', 'tools'))   # the SDK's tools
 from c3pkg import accepts_list, die, check_meta, load_icon, read_conf  # noqa: E402  (the one reader, shared with packages)
 
 

@@ -14,7 +14,7 @@ doctest = false
 # A crate of its own so that only the programs that use HTTPS link TLS. Reasons, sizes and why these:
 # docs/https-design.md.
 [dependencies]
-meokit = { path = "../meokit" }
+meokit = { path = "../../sdk/rust/meokit" }
 # TLS protocol and certificate verification: writing either here would be far worse.
 # Cryptography is rustls' `ring` provider. ring needs the FP/SIMD registers on ARM64, so programs that use this
 # crate are built for the hard-float target (docs/https-design.md).

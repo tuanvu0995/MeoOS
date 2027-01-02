@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn the pictures of the system's icons into the C data the image links in (include/appicon.h).
+"""Turn the pictures of the system's icons into the C data the image links in (sdk/include/appicon.h).
 
   tools/genappicons.py OUTPUT.c           the image's data: struct appicon_art, packed (tools/atlaspack.py)
   tools/genappicons.py --plain OUTPUT.c   for the host tests: the struct itself, with appicon_art()
@@ -7,10 +7,12 @@
 The data is one struct: the tile mask of the five sizes, the letters of the letter tile and every system
 icon in format 3. The build runs this; nothing it writes is committed. Needs only Python 3.
 """
+import os
 import sys
 from pathlib import Path
 
 import atlaspack
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sdk', 'tools'))   # the SDK's tools
 import c3icon
 import struct
 

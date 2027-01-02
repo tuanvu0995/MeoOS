@@ -9,7 +9,7 @@ with the details. Things that are designed but not merged are marked **Planned**
 flowchart TB
     subgraph image["One kernel image (c3os.elf), one address space, EL1"]
         apps["Rust apps: Files, Editor, Terminal, Task Manager, System Settings<br/>rust/c3apps/src/apps"]
-        ui["c3ui toolkit and safe bindings<br/>rust/meokit/src"]
+        ui["c3ui toolkit and safe bindings<br/>sdk/rust/meokit/src"]
         gui["Display server, gfx library, notifications<br/>gui/"]
         shell["Shell, commands, vi<br/>shell/"]
         net["lwIP glue, netdev layer, sshd, httpd, ntp, firewall<br/>net/"]
@@ -69,7 +69,7 @@ Key facts:
 | `audio/` | sound: mixer core, the `audio` task, alert tones. Built only with `AUDIO=1` ([audio-design.md](audio-design.md)) |
 | `shell/` | shell language, pipelines, built-in commands, `vi` |
 | `gui/` | display server (`compositor.c`), drawing library (`gfx.c`), notifications, registration of Rust apps |
-| `rust/meokit/` | Rust crate: kernel bindings and the c3ui toolkit (`ui.rs`) |
+| `sdk/rust/meokit/` | Rust crate: kernel bindings and the c3ui toolkit (`ui.rs`) |
 | `rust/c3apps/` | Rust crate: the system apps (`src/apps/`), built on meokit |
 | `rust/c3container/` | Rust crate: readers for MP4/MOV and Matroska/WebM files and text subtitles ([media-containers.md](media-containers.md)) |
 | `rust/c3video/` | Rust crate: decoded video pictures to screen pixels, and the playback clock ([video.md](video.md)) |
@@ -188,7 +188,7 @@ Details: [gui.md](gui.md) (display server), [ui-guide.md](ui-guide.md) and [rust
 [notifications.md](notifications.md), [terminal.md](terminal.md).
 
 ```
-Rust app --> c3ui (ui.rs, immediate mode) --> win_* / gfx_* (include/win.h, include/gfx.h)
+Rust app --> c3ui (ui.rs, immediate mode) --> win_* / gfx_* (sdk/include/win.h, sdk/include/gfx.h)
                                                    |
                  display server task "gui" (gui/compositor.c): windows, top bar, menus, input routing
                                                    |

@@ -7,7 +7,7 @@
 | CPU clock and deep idle ([cpu-power.md](cpu-power.md)) | — | the system with this code | the clock range, MWAIT wake-ups and power figures are not recorded |
 | Wi-Fi, BCM43602 (`drivers/wifi/bwfm*.c`) | `W2`, `W3` | scan, WPA2-PSK join, DHCP, SSH | long use, reconnect |
 | Display, Gen8 (module `intel_gen8`) | `G2` | `screenflip test 10`: 601 frames at 60.05 Hz, none missed | interrupts, hardware cursor, power off back to Apple's picture |
-| Sound, CS4208 (`drivers/hda*.c`) | `P3` | music through the built-in speakers | headphone jack |
+| Sound, CS4208 (`drivers/hda*.c`) | `P3` | music through the built-in speakers | headphone jack, the built-in microphone (written, tested in QEMU only) |
 
 Built and **not run on it**: the register dump of `G1` (`IGD_DUMP=1`), as far as recorded here, and the USB Ethernet
 driver of `M0` item 3 (QEMU only). `W1` and `W4` were planned before the Wi-Fi service landed and are **done** in
@@ -59,7 +59,7 @@ Any AI agent implementing a stage from this document **must** obey all rules bel
 4. **Licences & firmware blobs ([AGENTS.md](../AGENTS.md) rule 3):**
    - **Never copy GPL-only code** (no Linux `drivers/net/wireless/broadcom/` GPL files).
      Linux `sound/pci/hda/patch_cirrus.c` is GPL-2.0-or-later: none of its code is copied either, only the CS4208's
-     register values are restated in `drivers/hda_out.c` ([NOTICE.md](../NOTICE.md)).
+     register values are restated in `drivers/hda_verbs.h` and `hda_out.c` ([NOTICE.md](../NOTICE.md)).
    - **Broadcom `BCM43602` (`bwfm`):** write from **OpenBSD `sys/dev/pci/if_bwfm_pci.c`, `sys/dev/ic/bwfm.c`,
      `bwfmreg.h`, `bwfmvar.h`** (**ISC licence**, compatible with AGPL-3.0-or-later). Record the ISC copyright and file
      names in `NOTICE.md` and `docs/third-party-notes.md` in the same commit.
@@ -304,7 +304,7 @@ Every place where `drivers/intel/` and `kernel/gpudesktop.c` assume Gen12 today 
 | **Forcewake & Video bases** | `0xA188` + `0xA278`, video engines at `0x1C0000`+ | `FORCEWAKE_MT` (`0xA188`, masked `(1<<16)|1`) + `FORCEWAKE_ACK_HSW` (`0x130044` bit 0); engines: `RCS0` `0x2000`, `BCS0` `0x22000`, `VCS0` `0x12000`, `VCS1` `0x1C000`, `VECS0` `0x1A000` |
 | **Execlists CSB & LRC** | 12-entry CSB (`% 12`), 22-page Render LRC, `GEN12_PAT_INDEX` (`0x4800`) | **6-entry CSB (`% 6`)** (`RING_CONTEXT_STATUS_PTR` `+0x3A0` bits `10:8` read, `2:0` write); **20-page Render LRC** (2-page Blitter LRC); 48-bit 4-level PML4 (`CTX_PDP0_UDW/LDW` at `0x274`/`0x270`, descriptor bits `4:3` = `3`); `GEN8_PRIVATE_PAT_LO/HI` (`0x40E0`/`0x40E4`) |
 | **Fuses & CS Clock** | `0x9134..0x913C`, `0x0D00` crystal -> `12.0 MHz` | `GEN8_FUSE2` (`0x9120`: slice enable bits `27:25`, subslice disable `23:21`), `GEN8_EU_DISABLE0..2` (`0x9134..0x913C`): Iris 6100 GT3 = **2 slices × 3 subslices × 8 EUs = 48 EUs**; CS timestamp = **`12.5 MHz`** (`12500000` Hz, `80 ns` tick) |
-| **Mesa Driver & `gpudesktop.c`** | `libvulkan_intel.so` (`intel_icd.json` hardcoded in `kernel/gpudesktop.c:42`) | **`libvulkan_intel_hasvk.so`** (`intel_hasvk_icd.x86_64.json`, same Mesa 26.3.2 tree, same `i915` ioctl ABI!). **Must update `kernel/gpudesktop.c:42` and `tools/venus/meoos.h`** to pass both ICD JSONs in `VK_DRIVER_FILES`! |
+| **Mesa Driver & `gpudesktop.c`** | `libvulkan_intel.so` (`intel_icd.json` hardcoded in `kernel/gpudesktop.c:42`) | **`libvulkan_intel_hasvk.so`** (`intel_hasvk_icd.x86_64.json`, same Mesa 26.3.2 tree, same `i915` ioctl ABI!). **Must update `kernel/gpudesktop.c:42` and `sdk/tools/venus/meoos.h`** to pass both ICD JSONs in `VK_DRIVER_FILES`! |
 
 ---
 
@@ -400,7 +400,7 @@ the `intel_gen8` module), and nothing changes on `4C8B`.
    machine's backlight through this PWM, not `gmux` (the 13" has no second GPU) nor ACPI: `drivers/acpi/video_detect.c`
    forces `native` for `MacBookPro12,1`. What is built: `igd_brightness()` reads the period the firmware set, writes
    the duty only, into whichever of the two registers the PWM takes it from, never below 5 %, and refuses (changes
-   nothing) when the PWM is off or its period is 0; `display_brightness()` in `include/display.h`; the `brightness
+   nothing) when the PWM is off or its period is 0; `display_brightness()` in `sdk/include/display.h`; the `brightness
    [0-100]` command. The level is not kept and not restored on the final release: after a restart the firmware sets
    its own. The keys: the display server steps it by 6 % on the brightness codes (224, 225), which only
    the MacBook keyboard sends for F1/F2 without Fn (Stage P2); other keyboards keep plain F1/F2. Not built: a slider
@@ -430,7 +430,7 @@ the `intel_gen8` module), and nothing changes on `4C8B`.
    - Build Mesa with `-Dvulkan-drivers=intel,intel_hasvk` (zero LLVM needed).
    - Package both `libvulkan_intel.so` (`intel_icd.json`) and `libvulkan_intel_hasvk.so` (`intel_hasvk_icd.json`) into
      `meo-vulkan.c3pkg`.
-2. Update **both** `tools/venus/meoos.h` **and** `kernel/gpudesktop.c:42-51` (`package_start.env` `VK_DRIVER_FILES`) to
+2. Update **both** `sdk/tools/venus/meoos.h` **and** `kernel/gpudesktop.c:42-51` (`package_start.env` `VK_DRIVER_FILES`) to
    list both ICD JSON paths separated by `:`, so `gpudesktop` (now enabled by default since commit `a6b192ac4`!)
    automatically picks `anv` on Gen9+/Gen12 PCs and `intel_hasvk` on the Gen8 MacBook Pro 2015!
 3. Check `intel_hasvk` startup ioctls against a stub `0x162B` device in QEMU `SOC=qemu-pc` (add `I915_GEM_GET_APERTURE`

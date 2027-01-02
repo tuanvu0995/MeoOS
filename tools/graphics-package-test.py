@@ -53,7 +53,7 @@ def package():
                     "-fno-stack-protector", source, "-o", os.path.join(stage, "libexec", "composer")], check=True)
     with open(conf, "w") as f:
         f.write("id = meo-vulkan\nname = %s\nversion = 1.1.1\nshared-library = yes\nabi = 1\n" % TITLE)
-    tool(os.path.join(ROOT, "tools", "c3pkg.py"), "build", "--key", os.path.join(KEYS, "pkg-test-vendor.key"),
+    tool(os.path.join(ROOT, "sdk", "tools", "c3pkg.py"), "build", "--key", os.path.join(KEYS, "pkg-test-vendor.key"),
          "--conf", conf, "--files", stage, "--arch", "x86_64", "-o", out)
     return out
 

@@ -228,7 +228,7 @@ where the server asks, not inside the composer.
 
 **Where the code is:** `gui/frameshown.c` (the request's states, host tested), the sections "frame answers" and
 "second buffer" of `gui/compositor.c`, `proc/sys_c3.c`, `proc/composer.c`, `drivers/vgpu_display.c`,
-`rust/meokit/src/ui/frame.rs`.
+`sdk/rust/meokit/src/ui/frame.rs`.
 
 **Left out:** `MEASURED` (nothing reports it yet).
 

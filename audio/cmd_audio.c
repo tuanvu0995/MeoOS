@@ -1,4 +1,4 @@
-/* Sound commands: beep, play, volume (docs/shell.md, docs/audio-design.md). Each runs as a task of its own
+/* Sound commands: beep, play, record, volume (docs/shell.md, docs/audio-design.md). Each runs as a task of its own
  * (APP), so Ctrl-C ends a long "play"; the audio task then closes the stream that task left open.
  * Built only with "make AUDIO=1", like the rest of audio/; tools/audio-qemu-test.py runs them in QEMU. */
 #include "c3os.h"
@@ -142,6 +142,61 @@ APP(play, "<file.wav> | -t [<hz> [<ms> [<rate> [<channels>]]]]", "play a WAV fil
     audio_close(h, true);
     vfs_close(fd);
     return r;
+}
+
+static void put_le(uint8_t *b, uint32_t v, unsigned n)
+{
+    for (unsigned i = 0; i < n; i++) b[i] = (uint8_t)(v >> (8 * i));
+}
+
+/* record: the microphone into a WAV file, for trying it from a shell (also over SSH). The peak it prints says
+ * whether anything was heard without listening to the file. The microphone sign is on while it records. */
+APP(record, "<file.wav> [<seconds>]", "record the microphone (default 5 s, at most 60) and print the peak level (root)")
+{
+    if (argc < 2 || argc > 3) return USAGE;
+    int seconds = argc > 2 ? atoi(argv[2]) : 5;
+    if (seconds < 1 || seconds > 60) return USAGE;
+    if (current_task->uid != 0) { printf("record: only root\n"); return 1; }
+    uint8_t *buf = kmalloc(CHUNK);
+    if (!buf) { printf("record: out of memory\n"); return 1; }
+
+    struct audio_format fmt = { AUDIO_RATE, 2 };
+    uint32_t bytes = (uint32_t)seconds * AUDIO_RATE * 4, done = 0;
+    uint8_t head[44] = "RIFF....WAVEfmt ";
+    put_le(head + 4, bytes + 36, 4);
+    put_le(head + 16, 16, 4);
+    put_le(head + 20, 1, 2);
+    put_le(head + 22, fmt.channels, 2);
+    put_le(head + 24, AUDIO_RATE, 4);
+    put_le(head + 28, AUDIO_RATE * 4, 4);
+    put_le(head + 32, 4, 2);
+    put_le(head + 34, 16, 2);
+    memcpy(head + 36, "data", 4);
+    put_le(head + 40, bytes, 4);
+
+    int fd = vfs_open(argv[1], VO_WRITE | VO_CREAT | VO_TRUNC);
+    if (fd < 0) { printf("record: %s: cannot create\n", argv[1]); return 1; }
+    int h = audio_capture_open(&fmt, AUDIO_SRC_DEVICE, 0);
+    if (h < 0) { printf("record: %s\n", audio_strerror(h)); vfs_close(fd); return 1; }
+
+    bool ok = vfs_write(fd, head, sizeof(head)) == (int)sizeof(head);
+    int peak = 0;
+    while (ok && done < bytes) {
+        int n = audio_read(h, buf, bytes - done < CHUNK ? bytes - done : CHUNK);
+        if (n <= 0) break;
+        const int16_t *s = (const int16_t *)buf;
+        for (int i = 0; i < n / 2; i++) {
+            int v = s[i] < 0 ? -s[i] : s[i];
+            if (v > peak) peak = v;
+        }
+        ok = vfs_write(fd, buf, (uint32_t)n) == n;
+        done += (uint32_t)n;
+    }
+    audio_close(h, false);
+    ok &= vfs_close(fd) == 0;
+    printf("record: %u of %d ms, peak %d of 32767\n", (unsigned)(done / (AUDIO_RATE / 1000 * 4)), seconds * 1000, peak);
+    if (!ok) printf("record: %s: cannot write\n", argv[1]);
+    return ok && done == bytes ? 0 : 1;
 }
 
 #ifdef C3_TESTS

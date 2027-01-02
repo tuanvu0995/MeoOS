@@ -8,7 +8,7 @@ from c3test.vm import Skip, TestFailure, check, check_eq, wait_for
 STRIP_X = 64        # where the app's strip begins
 TAB = 160           # a tab of full width, the line after it included
 MIDDLE = 13         # the row in the middle of the bar
-EV_KEY, EV_CLOSE = 2, 7     # WIN_EV_* of include/win.h
+EV_KEY, EV_CLOSE = 2, 7     # WIN_EV_* of sdk/include/win.h
 
 
 def _open(vm, cmd):

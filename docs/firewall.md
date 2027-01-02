@@ -112,7 +112,7 @@ with `-EINTR` on a signal.
 The call is refused:
 
 * for an app whose id the rule file cannot hold (ids are 1 to 31 of `a-z 0-9 -`, not starting with `-`,
-  `include/appid.h`: a loose program's identity is not one), before anything is asked;
+  `sdk/include/appid.h`: a loose program's identity is not one), before anything is asked;
 * when the user already said no to that port (until a restart), and for any port during five minutes after a
   no, or ten seconds after a question closed without an answer (five minutes from the third such in a row), so that
   an app cannot ask until it gets a yes.
@@ -169,7 +169,7 @@ matches only while the service listens. A word of digits only is always a port, 
 digits cannot be named in a rule.
 
 `ssh` and `http` are short for `sshd` and `httpd`, as with `ufw`: the command and System Settings store the
-service's name, so `firewall allow ssh` shows as `allow from any to sshd` (`include/fw_names.h`). The rule file
+service's name, so `firewall allow ssh` shows as `allow from any to sshd` (`sdk/include/fw_names.h`). The rule file
 takes names as they are: write `sshd` and `httpd` there.
 
 A new rule may name only a service of the system (`sshd`, `httpd`, `sharing`) or an installed app; any other

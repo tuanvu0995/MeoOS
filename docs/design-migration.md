@@ -6,9 +6,9 @@ function, the current value and the new value or drawing rule. Section numbers r
 
 ## Rules that hold for every hand-off
 
-1. Every color and size comes from `include/uitheme.h` (`UI_DS_*`) or, in Rust, from the toolkit's theme
-   functions, which read the generated `rust/meokit/src/theme_tokens.rs`. No color literal, no literal size
-   of a shared component. A missing value is added to the header first (then `tools/gentheme.py`).
+1. Every color and size comes from `sdk/include/uitheme.h` (`UI_DS_*`) or, in Rust, from the toolkit's theme
+   functions, which read the generated `sdk/rust/meokit/src/theme_tokens.rs`. No color literal, no literal size
+   of a shared component. A missing value is added to the header first (then `sdk/tools/gentheme.py`).
 2. No shadow, no gradient, no transparency, no animation, no timer for an effect.
 3. **The interface does not explain** (principle 8). Remove helper paragraphs, hints and captions under
    controls and explanatory sentences in panels, status bars and empty states. A label is a noun or short
@@ -21,12 +21,12 @@ function, the current value and the new value or drawing rule. Section numbers r
 ## Regenerating the Rust tokens
 
 ```sh
-tools/gentheme.py             # after any change of include/uitheme.h; commit both files
-tools/gentheme.py --check     # exits 1 when rust/meokit/src/theme_tokens.rs is stale
-tools/gentheme.py --contrast  # prints the contrast table; exits 1 when a text pair is below 4.5:1
+sdk/tools/gentheme.py             # after any change of sdk/include/uitheme.h; commit both files
+sdk/tools/gentheme.py --check     # exits 1 when sdk/rust/meokit/src/theme_tokens.rs is stale
+sdk/tools/gentheme.py --contrast  # prints the contrast table; exits 1 when a text pair is below 4.5:1
 ```
 
-On a merge conflict in `theme_tokens.rs`, resolve `include/uitheme.h` and run the tool; never edit the
+On a merge conflict in `theme_tokens.rs`, resolve `sdk/include/uitheme.h` and run the tool; never edit the
 generated file.
 
 ## State
@@ -57,8 +57,8 @@ All new work is on the branch `ui-design-apply`; `ui-design` and `ui-design-on-b
 
 ## Bar (on `ui-design-apply`)
 
-File: `gui/compositor.c` (`bar_layout`, `cell`, `block`, `draw_bar`, `bar_press`), `gui/icons12.c`,
-`include/icons.h`. Design: section 8 "Top bar", "Quick controls"; section 4.
+File: `gui/compositor.c` (`bar_layout`, `cell`, `block`, `draw_bar`, `bar_press`), `sdk/gui/icons12.c`,
+`sdk/include/icons.h`. Design: section 8 "Top bar", "Quick controls"; section 4.
 
 Done and compared with the desktop boards (`design-check.py`, sample values, both themes): the design's line
 icons, the pinned apps, the mark under apps with a window, the hover fill of the active one, the pink cell of
@@ -73,9 +73,9 @@ an open menu, the blocks with their icons, texts and positions, the quick contro
 
 Interfaces for `gui/notify.c`, which its own branch edits:
 
-- `icon12(surface, name, x, y, color)` in `include/icons.h`: the 12 px line icons, among them `bell` and
+- `icon12(surface, name, x, y, color)` in `sdk/include/icons.h`: the 12 px line icons, among them `bell` and
   `gear`. `icon10()` draws the 10 px form that icon buttons show (`gear`, `power`, `back`, `lock`, `out`).
-- `bool notify_hover(int x, int y)` in `include/notify.h`: called on every pointer move with the display
+- `bool notify_hover(int x, int y)` in `sdk/include/notify.h`: called on every pointer move with the display
   server's lock held; return true when the hovered item of the overlay changed, and the overlay is then
   repainted once. The display server has a weak default that returns false, so the function is optional.
 
@@ -158,15 +158,15 @@ The damage interface that frame, menu, desktop and bar drawing must use is secti
   average area redrawn per frame (480000 is the full 800 x 600 screen). An untouched desktop must stay at one
   frame a second of 20800 px (the bar). The figures go into the commit's report.
 
-File: `gui/gfx.c`, `include/gfx.h`. After the frame and menu commits above, `gfx_shadow` and `gfx_gradient_v`
+File: `sdk/gui/gfx.c`, `sdk/include/gfx.h`. After the frame and menu commits above, `gfx_shadow` and `gfx_gradient_v`
 have no caller in `gui/`; the toolkit calls `shadow` in two widgets (`toggle`, the dialog card) until its hand-off is applied. When
-both are done, the two functions and their Rust bindings (`rust/meokit/src/gfx.rs`) are removed on
+both are done, the two functions and their Rust bindings (`sdk/rust/meokit/src/gfx.rs`) are removed on
 `ui-design`. Rounded
 coverage (`gfx_rrect`, `blit_rounded_bottom`) stays: windows and controls use radius 4.
 
 ## Hand-off: `apps-files-textedit` (toolkit, Files, Editor)
 
-**`rust/meokit/src/theme.rs`.** Design: sections 3, 5, 6.
+**`sdk/rust/meokit/src/theme.rs`.** Design: sections 3, 5, 6.
 
 | Item | Now | New |
 |---|---|---|
@@ -192,10 +192,10 @@ coverage (`gfx_rrect`, `blit_rounded_bottom`) stays: windows and controls use ra
 `theme.rs` stays the only module that apps import; on the branch `apps-design` it is already made of
 aliases of `theme_tokens.rs`. `ui-design-apply` also edits `mod theme` in `ui.rs` (colors from the tokens,
 `on_danger()`), so that the current apps do not keep the old palette in the meantime. When the two meet, the
-merge takes the whole `rust/meokit/src/ui.rs` of `apps-design`; nothing of the `ui-design-apply` edit of that
+merge takes the whole `sdk/rust/meokit/src/ui.rs` of `apps-design`; nothing of the `ui-design-apply` edit of that
 file is needed after it.
 
-**`rust/meokit/src/ui.rs`.** Design: section 8, one subsection per widget.
+**`sdk/rust/meokit/src/ui.rs`.** Design: section 8, one subsection per widget.
 
 | Widget | Change |
 |---|---|
@@ -276,7 +276,7 @@ File: `gui/notify.c` (`col`, `layout`, `draw_entry`, `draw_box`, `draw_bell`, `b
 
 The login branch restyles `gui/session.c` itself.
 
-Files: `gui/session.c` (`layout` and the drawing function), `include/uitheme.h` (`UI_LOGIN_*`). Design:
+Files: `gui/session.c` (`layout` and the drawing function), `sdk/include/uitheme.h` (`UI_LOGIN_*`). Design:
 section 9 "Login and lock screen".
 
 | Item | Now | New |
@@ -476,7 +476,7 @@ and later ones):
 | Place | Code | Change |
 |---|---|---|
 | Bar cells, start menu rows | `gui/compositor.c`: `draw_glyph` (line glyphs by name), `win_glyph`, tile colors from `pal_color` and `start_apps[].color` | one table of app icons (16 and 32 px) shared by the bar, the start menu and "All apps"; `draw_glyph` keeps only the 12 px status glyphs |
-| File lists | `rust/meokit/src/ui.rs`: `draw_icon` (`Icon::Folder`, `File`, `Text`, `App`, `Up`) | 16 px tiles: folder yellow, document blue, package green |
+| File lists | `sdk/rust/meokit/src/ui.rs`: `draw_icon` (`Icon::Folder`, `File`, `Text`, `App`, `Up`) | 16 px tiles: folder yellow, document blue, package green |
 | System Settings sidebar | `prefs.rs`: `PANES` colors | 16 px tiles in the six accents with a 10 px glyph |
 | Packages | none | icon field in the package metadata; letter tile as the fallback |
 

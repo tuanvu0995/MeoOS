@@ -81,7 +81,7 @@ lines and the messages of the commands in `shell/cmd_fs.c` and `shell/cmd_text.c
 therefore reach the terminal, not the next stage, unless `2>&1` is given. Commands that still print errors with
 `tprintf()` or `printf()` (apps, and the user, system and network commands) write them to their output.
 
-Sound commands (`beep`, `play`, `volume`) exist only in a build with `AUDIO=1`:
+Sound commands (`beep`, `play`, `record`, `volume`) exist only in a build with `AUDIO=1`:
 [audio-design.md](audio-design.md#commands-and-procaudio).
 
 `brightness [0-100]` shows or sets the screen's brightness where the display driver controls the backlight (the
@@ -108,7 +108,7 @@ The serial console, pipes, scripts and `ssh host command` get nothing.
 ## Typed text: UTF-8
 
 What is typed at the prompt, at a prompt of a command (`login`, `passwd`, `read`, an app that reads a
-line) and into `cat` reading the terminal is UTF-8 (`lib/utf8.c`, the "typed text" functions in
+line) and into `cat` reading the terminal is UTF-8 (`sdk/lib/utf8.c`, the "typed text" functions in
 `shell/shell.c`).
 
 - A character may arrive in pieces; it is taken when it is whole. A key below 0x80 always counts as that
@@ -118,7 +118,7 @@ line) and into `cat` reading the terminal is UTF-8 (`lib/utf8.c`, the "typed tex
 - Backspace removes one letter: a character together with the combining marks that follow it, so
   Vietnamese works both as precomposed letters and as a base letter with marks. It rubs out as many
   columns as the letter takes: 0 for combining marks, 2 for wide East Asian characters and emoji, 1
-  otherwise (`utf8_width()` in `lib/utf8.c`, tables made from the Unicode 13.0.0 data; the Terminal app
+  otherwise (`utf8_width()` in `sdk/lib/utf8.c`, tables made from the Unicode 13.0.0 data; the Terminal app
   uses the same function, so both agree).
 - A line holds 2111 bytes, not 2111 characters. A character that does not fit any more is refused whole.
 - A password prompt takes the same characters, shows nothing, and removes whole letters on backspace.

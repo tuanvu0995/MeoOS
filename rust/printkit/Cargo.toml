@@ -12,7 +12,7 @@ default = []
 dialog = ["dep:meokit", "dep:c3pixel"]
 
 [dependencies]
-meokit = { path = "../meokit", optional = true }
+meokit = { path = "../../sdk/rust/meokit", optional = true }
 # the JPEG encoder of the pictures in the PDF file
 c3pixel = { path = "../c3pixel", optional = true }
 # AES and SHA-2 for password protection (ISO 32000-2, AES-256): tested implementations, not our own

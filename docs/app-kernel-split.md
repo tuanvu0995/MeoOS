@@ -9,7 +9,7 @@ Two goals:
 | Step | What | State |
 |---|---|---|
 | 1 | a development build reuses the programs of an earlier build (`APPS_FROM=`) | written, see [build.md](build.md#kernel-changes) |
-| 2 | a numbered interface between kernel and programs | written (`include/c3os_abi.h`, `make abi-check`) |
+| 2 | a numbered interface between kernel and programs | written (`sdk/include/c3os_abi.h`, `make abi-check`) |
 | 3 | one system app built and signed by itself; the kernel runs a newer signed copy from the data partition | built (`proc/sysupdate.c`, `tools/sysapp.py`); `tools/sysapp-qemu-test.py` passes on ARM64 and amd64 QEMU |
 | 4 | installing, going back and showing it: `pkg`, Software, repository | the package system's part ([packages.md](packages.md)) |
 
@@ -37,7 +37,7 @@ Measured on ARM64 on the development Mac (2026-12-25, while a test run loaded th
 |---|---|---|
 | new build directory | 48 s | 2.7 s |
 | one kernel `.c` file | 1.8 s | 1.2 s |
-| time of `lib/string.c` changed, contents not | 42 s | 0.9 s |
+| time of `sdk/lib/string.c` changed, contents not | 42 s | 0.9 s |
 
 The programs in both images were byte for byte the same, and an image made that way boots to the desktop.
 
@@ -214,7 +214,7 @@ apps (vendor key only, ids of the image only), the interface version, and the ch
 |---|---|---|
 | 1 | `tools/appreuse.py`, `user/user.mk`, docs (written) | small |
 | 2 | one header with the number, the check in the tests, rules in the docs | small |
-| 3 | `make sysapp APP=<name>`, `tools/c3pkg.py`, `proc/` (the source, the choice of copy, identity), `kernel/sandbox.c` | large |
+| 3 | `make sysapp APP=<name>`, `sdk/tools/c3pkg.py`, `proc/` (the source, the choice of copy, identity), `kernel/sandbox.c` | large |
 | 4 | `kernel/pkg*.c`, the `pkg` command, Software and Software Update, the repository tools | medium |
 
 Demand loading has to be merged before step 3.

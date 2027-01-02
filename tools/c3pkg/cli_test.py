@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host test of the stable command line of tools/c3pkg.py (docs/packages.md, "Stable CLI").   make pkg-test
+"""Host test of the stable command line of sdk/tools/c3pkg.py (docs/packages.md, "Stable CLI").   make pkg-test
 
 Builds and signs a package the way another tool would (a subprocess, a throw-away key, a made-up program), then
 checks the result byte for byte against the format, and that every failure is a non-zero exit status with exactly
@@ -9,6 +9,7 @@ import hashlib, os, struct, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(os.path.dirname(HERE), "c3pkg.py")
 sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'sdk', 'tools'))   # the SDK's tools
 import c3icon, c3pkg, c3sign  # noqa: E402
 
 checks = fails = 0

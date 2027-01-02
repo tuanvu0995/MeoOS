@@ -40,7 +40,7 @@ flowchart TB
 | `drivers/usb/usb_mt7601u*.c` | the MT7601U driver, a [module](driver-modules.md) |
 | `drivers/wifi/bwfm*.c`, `drivers/wifi/bwfm.h` | the BCM43602 driver, a [module](driver-modules.md) |
 | `gui/wifi.c` | the sign on the bar, its popup and the Quick controls tile |
-| `rust/meokit/src/wifi.rs`, `rust/c3apps/src/apps/prefs/wifi.rs` | the Wi-Fi page of System Settings |
+| `sdk/rust/meokit/src/wifi.rs`, `rust/c3apps/src/apps/prefs/wifi.rs` | the Wi-Fi page of System Settings |
 | `tests/host/wifi_test.c`, `tests/host/mt7601u_test.c`, `tests/host/bwfm_test.c` | the simulated adapter and access point; the drivers' pure parts |
 
 The core has no tasks, locks, timers or allocation. One task owns a host and calls `wifi_tick()` at least every
@@ -176,7 +176,8 @@ Broadcom BCM43602, `14e4:43ba`: 802.11ac 3x3, 2.4 and 5 GHz, FullMAC, on PCIe; t
 `bwfm_msg.c`) was written from OpenBSD's bwfm(4), ISC licence ([third-party-notes.md](third-party-notes.md)).
 It is a [module](driver-modules.md): `bwfm.kmod` is loaded only on a machine with that PCI device.
 
-* **Firmware.** `brcmfmac43602-pcie.bin` (linux-firmware) is not in the repository and not in the image. The
+* **Firmware.** `brcmfmac43602-pcie.bin` (linux-firmware) is not in the repository and not in the image; the user
+  adds it in Software, Drivers ([firmware.md](firmware.md)). The
   driver reads `/data/firmware/brcm/brcmfmac43602-pcie.bin` (at most 1 MiB) and, when it is there,
   `/data/firmware/brcm/brcmfmac43602-pcie.txt` (the board's NVRAM text, optional). Without the firmware it logs
   `[bwfm] firmware /data/firmware/brcm/brcmfmac43602-pcie.bin not found: the Wi-Fi chip is left alone` and
@@ -202,7 +203,9 @@ It is a [module](driver-modules.md): `bwfm.kmod` is loaded only on a machine wit
   Scan: `escan` (active, all channels); each result becomes a `struct wifi_bss`, the channel from the chanspec.
   Join: `wpaie` (the core's RSN element), `wpa_auth` WPA2-PSK, `wsec` AES (or open), `join` (or `SET_SSID` on
   firmware without it); joined when the link event comes and the flow ring is there. Keys: `wsec_key` (AES-CCM;
-  pairwise with the access point's address, group as primary key).
+  pairwise with the access point's address, group as primary key). The firmware takes a key ahead of frames still
+  queued on the flow ring, so a key waits (at most 500 ms) until every handshake frame is reported sent: message 4
+  must leave unencrypted.
 * **Log lines to look for.** `[bwfm] BCM43602 (14e4:43ba) at ...`, `[bwfm] chip aa52 rev ..., RAM ... KB at
   180000, firmware ... bytes`, `[bwfm] shared structure at ...: version 5|6|7 ... max_rxbufpost ... ring_info_addr
   ... console_addr ...`, `[bwfm] firmware: <version text>`, `[bwfm] ready: interrupt and poll, mac ...`, then `[wifi] bwfm

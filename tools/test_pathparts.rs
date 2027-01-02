@@ -1,5 +1,5 @@
 //! Host tests of meokit's path splitting, run by tools/test-input.sh.
-#[path = "../rust/meokit/src/pathparts.rs"]
+#[path = "../sdk/rust/meokit/src/pathparts.rs"]
 mod pathparts;
 use pathparts::split_entry;
 

@@ -6,8 +6,10 @@
 The shape is logo.py, as genicons.py draws it, rendered by the same headless Chrome at the size the boot screen
 design gives it. Needs what genicons.py needs: Google Chrome or Chromium, and Pillow.
 """
+import os
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'sdk', 'tools'))   # the SDK's tools
 import genicons
 
 SIZE = 96

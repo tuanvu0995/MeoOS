@@ -65,7 +65,7 @@ differently (addresses, numbers, structures) is in [arch-porting.md](arch-portin
 
 ### Starting programs: `pipe2`, `C3_spawn`, `wait4`
 
-A program starts another with `C3_spawn` (`struct c3_spawn`, `include/c3os_syscall.h`; `proc/spawn.c`): a
+A program starts another with `C3_spawn` (`struct c3_spawn`, `sdk/include/c3os_syscall.h`; `proc/spawn.c`): a
 program name or path (never a shell line), arguments, optionally an environment, a working directory, a label
 and a memory limit, and the list of descriptors the child gets. **Nothing else is inherited.** Descriptors 0, 1
 and 2 that are not listed read as empty and discard what is written. Pipe ends, open files (with their position)
@@ -150,7 +150,7 @@ been removed or renamed (`vfs_tree_generation`).
 | below `0x1_1000_0000` | end of the program and its `brk` heap (`USER_BRK_END`) |
 | `0x1_3800_0000` | font atlas, read-only, the same pages in every process |
 | `0x1_3900_0000` | atlases of the interface sizes 90, 125 and 150 %: a shared object, read-only, unpacked at the first read ([ui-scale.md](ui-scale.md)) |
-| `0x1_3F00_0000` | system page (`struct c3_syspage`), read-only; its font tables have one entry per face of `include/gfx.h` and interface size ([ui-scale.md](ui-scale.md)) |
+| `0x1_3F00_0000` | system page (`struct c3_syspage`), read-only; its font tables have one entry per face of `sdk/include/gfx.h` and interface size ([ui-scale.md](ui-scale.md)) |
 | below `0x1_3FF0_0000` | stack of the first thread, 1 MB reserved, guard below |
 | `0x1_4000_0000` - `0x80_0000_0000` | `mmap` area (up to 512 GB): anonymous memory, thread stacks, window surfaces |
 
@@ -186,7 +186,7 @@ Writable memory is never executable (W^X). User pages are never executable for t
 
 ### Programs
 
-* ELF64, static. MeoOS's own programs are `ET_EXEC`, linked with `user/app.ld` at 4 GB; programs of other
+* ELF64, static. MeoOS's own programs are `ET_EXEC`, linked with `sdk/user/app.ld` at 4 GB; programs of other
   toolchains run as static-PIE (next section). C apps link `libc3.a` (`user/lib`); Rust apps are
   one binary each (`rust/c3apps/src/bin/<name>.rs`) on the same library.
 * **System apps** are ELF files linked into the read-only kernel image (`/system/apps/<name>`,
@@ -204,7 +204,7 @@ Writable memory is never executable (W^X). User pages are never executable for t
   cannot influence it.
 * **Manifest.** The loader looks at the program headers, not at section names: in a `PT_NOTE` segment it takes
   the note with name `c3os` and type 1 (1 to 1024 bytes, within the first 1056 bytes of the segment) and keeps
-  it in `proc->manifest` for the sandbox. `user/app.ld` puts the section `.note.c3os` into that segment; a
+  it in `proc->manifest` for the sandbox. `sdk/user/app.ld` puts the section `.note.c3os` into that segment; a
   section with another name is not found.
 * A program takes up to 256 arguments and 64 KB of argument text (`PROC_ARGS_MAX`, `PROC_ARGS_BYTES`); more
   is refused with `-E2BIG` ("argument list too long"), never cut. The shell's own limits are lower today (it
@@ -296,27 +296,27 @@ that name musl's `rcrt1.o` are in `build_linux_probe()` of `tools/proc-test.py`.
 
   | Block | Owner | Defined in | In use |
   |---|---|---|---|
-  | 0x1000-0x103F | process layer: batching, launch, windows, clipboard, notifications, settings, system control | `include/c3os_syscall.h` | 0x1000-0x100D, 0x1010-0x101F, 0x1020-0x1025, 0x1030-0x1036, 0x1038-0x103E (0x103C: ABI 10 and older) |
-  | 0x1040-0x104F | terminal (pty) | `include/pty_syscall.h` | 0x1040, 0x1041, 0x1042 (the terminal behind a command, `proc/sys_tty.c`); 0x104F only in test kernels (`-DPTY_TEST`) |
-  | 0x1050-0x105F | sandbox | `include/sandbox.h` | 0x1050-0x105A, 0x105F, 0x105E `C3_sbx_confine` (`proc/confine.c`, `include/confine.h`) |
-  | 0x1060-0x106F | packages | `include/pkg.h` | 0x1060-0x106F |
-  | 0x1070-0x107F | network | `net/net_syscalls.c`, `include/firewall.h` | 0x1070 `net_info`, 0x1071 `net_resolve`, 0x1072 `C3_fw_allow`, 0x1073 `C3_fw_close`, 0x1074-0x1076 `C3_fw_get`, `_set`, `_revoke` (System Settings), 0x1077-0x107D `C3_share_*` (`net/share.c`, `include/share.h`, [sharing.md](sharing.md)) |
+  | 0x1000-0x103F | process layer: batching, launch, windows, clipboard, notifications, settings, system control | `sdk/include/c3os_syscall.h` | 0x1000-0x100D, 0x1010-0x101F, 0x1020-0x1025, 0x1030-0x1036, 0x1038-0x103E (0x103C: ABI 10 and older) |
+  | 0x1040-0x104F | terminal (pty) | `sdk/include/pty_syscall.h` | 0x1040, 0x1041, 0x1042 (the terminal behind a command, `proc/sys_tty.c`); 0x104F only in test kernels (`-DPTY_TEST`) |
+  | 0x1050-0x105F | sandbox | `sdk/include/sandbox.h` | 0x1050-0x105A, 0x105F, 0x105E `C3_sbx_confine` (`proc/confine.c`, `sdk/include/confine.h`) |
+  | 0x1060-0x106F | packages | `sdk/include/pkg.h` | 0x1060-0x106F |
+  | 0x1070-0x107F | network | `net/net_syscalls.c`, `include/firewall.h` | 0x1070 `net_info`, 0x1071 `net_resolve`, 0x1072 `C3_fw_allow`, 0x1073 `C3_fw_close`, 0x1074-0x1076 `C3_fw_get`, `_set`, `_revoke` (System Settings), 0x1077-0x107D `C3_share_*` (`net/share.c`, `sdk/include/share.h`, [sharing.md](sharing.md)) |
   | 0x1080-0x108F | services: alarms 0x1080-0x1087 (`C3_alarm_set` 0x1080, `_cancel` 0x1081, `_list` 0x1082, `_dismiss` 0x1083), service manager 0x1088-0x108F (`C3_svc_switch` 0x1088) | `proc/sys_alarm.c`, `proc/sys_svc.c` | 0x1089-0x108F reserved |
   | 0x1090-0x109F | camera: `C3_cam_list` 0x1090, `C3_cam_open` 0x1091 ([camera-design.md](camera-design.md)) | `proc/sys_cam.c` | 0x1092-0x109F reserved |
   | 0x10A0-0x10A3 | Trash (`C3_trash` 0x10A0) | - | reserved |
-  | 0x10A4-0x10AF | disks and volumes ([disks-design.md](disks-design.md)) | `include/disk_abi.h` | 0x10A4 `C3_volumes`, 0x10A5 `C3_disks`, 0x10A6 `_disk_parts`, 0x10A7 `_mount`, 0x10A8 `_unmount`, 0x10A9 `_erase`, 0x10AA `_check`, 0x10AB `_job`, 0x10AC `_safety` |
-  | 0x10B0-0x10BF | KeyApp | `include/keyapp.h` | 0x10B0 `C3_keyapp_account`, 0x10B1 `_verify`, 0x10B2 `_vault_dir`, 0x10B6 `_ask`, 0x10B7 `_take`, 0x10B8 `_agent`, 0x10B9 `_ctl` (0x10B4 and 0x10B5 are driver install and remove, `include/c3os_syscall.h`) |
-  | 0x10C0-0x10CF | login and session | `include/session_syscall.h` | 0x10C0 `C3_session_state`, 0x10C1 `_verify`, 0x10C2 `_admin`, 0x10C3 `_lock`, 0x10C4 `_logout`, 0x10C5 `_password` |
-  | 0x10D0-0x10DF | packages, second block | `include/pkg.h` | 0x10D0 `C3_pkg_needed_by`, 0x10D1 `C3_pkg_codecs` |
-  | 0x10E0-0x10EF | what plays (media controls) | `include/media.h` | 0x10E0 `C3_media_publish`, 0x10E1 `C3_media_wait` |
+  | 0x10A4-0x10AF | disks and volumes ([disks-design.md](disks-design.md)) | `sdk/include/disk_abi.h` | 0x10A4 `C3_volumes`, 0x10A5 `C3_disks`, 0x10A6 `_disk_parts`, 0x10A7 `_mount`, 0x10A8 `_unmount`, 0x10A9 `_erase`, 0x10AA `_check`, 0x10AB `_job`, 0x10AC `_safety` |
+  | 0x10B0-0x10BF | KeyApp | `sdk/include/keyapp.h` | 0x10B0 `C3_keyapp_account`, 0x10B1 `_verify`, 0x10B2 `_vault_dir`, 0x10B6 `_ask`, 0x10B7 `_take`, 0x10B8 `_agent`, 0x10B9 `_ctl` (0x10B4 and 0x10B5 are driver install and remove, 0x10BA and 0x10BB firmware install and remove, `sdk/include/c3os_syscall.h`) |
+  | 0x10C0-0x10CF | login and session | `sdk/include/session_syscall.h` | 0x10C0 `C3_session_state`, 0x10C1 `_verify`, 0x10C2 `_admin`, 0x10C3 `_lock`, 0x10C4 `_logout`, 0x10C5 `_password` |
+  | 0x10D0-0x10DF | packages, second block | `sdk/include/pkg.h` | 0x10D0 `C3_pkg_needed_by`, 0x10D1 `C3_pkg_codecs` |
+  | 0x10E0-0x10EF | what plays (media controls) | `sdk/include/media.h` | 0x10E0 `C3_media_publish`, 0x10E1 `C3_media_wait` |
   | 0x10F0-0x10FF | test builds only (`C3_test_object` 0x10F0, `C3_test_text` 0x10FE) | | |
-  | 0x1100-0x110F | drag and drop ([gui.md](gui.md#drag-and-drop)) | `include/c3os_syscall.h`, `proc/sys_dnd.c` | 0x1100-0x1104 |
-  | 0x1110-0x111F | handoff | `include/c3os_syscall.h` | 0x1110, 0x1111 |
-  | 0x1120-0x112F | interface size | `include/c3os_syscall.h` | 0x1120, 0x1121 |
-  | 0x1130-0x113F | app icons since ABI 11 | `include/c3os_syscall.h`, `include/pkg.h` | 0x1130 `C3_app_list`, 0x1131 `C3_pkg_install`, 0x1132 `_icon`, 0x1133 `_progress` |
-  | 0x1140-0x114F | the Open dialog of sandboxed apps ([sandbox-design.md](sandbox-design.md#a-file-the-user-picks)) | `include/c3os_syscall.h`, `proc/sys_filepick.c` | 0x1140-0x1144 |
+  | 0x1100-0x110F | drag and drop ([gui.md](gui.md#drag-and-drop)) | `sdk/include/c3os_syscall.h`, `proc/sys_dnd.c` | 0x1100-0x1104 |
+  | 0x1110-0x111F | handoff | `sdk/include/c3os_syscall.h` | 0x1110, 0x1111 |
+  | 0x1120-0x112F | interface size | `sdk/include/c3os_syscall.h` | 0x1120, 0x1121 |
+  | 0x1130-0x113F | app icons since ABI 11 | `sdk/include/c3os_syscall.h`, `sdk/include/pkg.h` | 0x1130 `C3_app_list`, 0x1131 `C3_pkg_install`, 0x1132 `_icon`, 0x1133 `_progress` |
+  | 0x1140-0x114F | the Open dialog of sandboxed apps ([sandbox-design.md](sandbox-design.md#a-file-the-user-picks)) | `sdk/include/c3os_syscall.h`, `proc/sys_filepick.c` | 0x1140-0x1144 |
   | 0x1150-0x115F | Wi-Fi for System Settings ([wifi.md](wifi.md)) | `include/wifi_service.h`, `kernel/wifi.c` | 0x1150-0x1155 |
-  | 0x1160-0x116F | Bluetooth | `include/bt_service.h` | 0x1160 `C3_bt_status`, 0x1161 `C3_bt_request` |
+  | 0x1160-0x116F | Bluetooth | `sdk/include/bt_service.h` | 0x1160 `C3_bt_status`, 0x1161 `C3_bt_request` |
   | 0x1170 and up | free: the next block starts at 0x1170 (the kernel's table ends at 0x11FF, `C3_MAX` in `proc/syscall.c`) | | |
 
   **ioctl requests** that are MeoOS's own are registered the same way. Linux requests keep their Linux values
@@ -324,7 +324,7 @@ that name musl's `rcrt1.o` are in `build_linux_probe()` of `tools/proc-test.py`.
 
   | Range | Owner | In use |
   |---|---|---|
-  | 0xC300-0xC30F | terminal (pty), `include/pty_syscall.h` | 0xC301 `PTY_IOC_SPAWN`, 0xC302 `PTY_IOC_SPAWN_IN` |
+  | 0xC300-0xC30F | terminal (pty), `sdk/include/pty_syscall.h` | 0xC301 `PTY_IOC_SPAWN`, 0xC302 `PTY_IOC_SPAWN_IN` |
   | 0xC310-0xC31F | camera: modes 0xC310, start 0xC311, stop 0xC312, frame 0xC313, control 0xC314 (not built) | `proc/sys_cam.c` |
   | 0xC320 and up | free | |
 
@@ -348,7 +348,7 @@ that name musl's `rcrt1.o` are in `build_linux_probe()` of `tools/proc-test.py`.
 | CPU counter readable in user mode | `millis()`, `time_now()`: no system call |
 | Window pixels are pages shared with the display server | drawing and showing a frame copies nothing |
 | Events are handed over in batches (`C3_win_wait`, up to 32) | one trap per turn of an app's event loop |
-| Settings reads cached per settings version (`user/lib/settings.c`) | a frame that reads ten settings makes no system call |
+| Settings reads cached per settings version (`sdk/user/lib/settings.c`) | a frame that reads ten settings makes no system call |
 | `C3_readdir2` returns whole entries with size and mode, 16 at a time | listing a folder: a few traps instead of one `stat` per file |
 | `C3_batch` runs up to 64 calls in one trap | for bulk work (many small file operations) |
 | Reads and writes go straight between the file and the process's pages | no bounce buffer |
@@ -513,7 +513,7 @@ A closed or unknown descriptor gives `POLLNVAL`; a negative one is skipped. `n` 
 `C3_win_wait(id, ..., timeout 0)` from each window until there is none: `win_wait()` of the C library holds
 a batch of events that the descriptor no longer shows (`win_events_buffered()`).
 
-In C: `c3_poll()`, `c3_eventfd()`, `win_event_fd()` (`user/include/c3os.h`). In Rust: `meokit::poll`.
+In C: `c3_poll()`, `c3_eventfd()`, `win_event_fd()` (`sdk/user/include/c3os.h`). In Rust: `meokit::poll`.
 
 **How it waits** (`include/poll.h`, `kernel/poll.c`, usable by any kernel code). Every task has one slot with
 a 64-bit mask of the keys it watches and a semaphore. An object's `fdops.poll` says what it is ready for and
@@ -832,15 +832,16 @@ Planned, in this order:
 | 0x1032 | `C3_win_wait_any(ids, n, timeout_ms)`: sleeps until one of up to 1024 windows has an event or is gone and returns its id, 0 on timeout ([gui.md](gui.md#waiting-on-several-windows)) | own windows only |
 | 0x1033 | `C3_win_take_open(out, max)`: the argument of a `WIN_EV_OPEN`, then the caller's directory | the calling app's own |
 | 0x1034 | `C3_win_set_document(id, path)`: the file a window shows | own windows only |
-| 0x1130 (0x103C: ABI 10) | `C3_app_list(index, out)`: the `index`th app of "All apps" (`struct win_app`, `include/win.h`): 1 filled, 0 past the end ([search.md](search.md)) | system apps only |
+| 0x1130 (0x103C: ABI 10) | `C3_app_list(index, out)`: the `index`th app of "All apps" (`struct win_app`, `sdk/include/win.h`): 1 filled, 0 past the end ([search.md](search.md)) | system apps only |
 | 0x1038 | `C3_tz_table(out, max)`: the time zone table of the system image ([clock.md](clock.md)): copies at most `max` bytes (nothing when `max` is 0 or less) into the caller's buffer and returns the size of the table; `-EFAULT` for a buffer the caller cannot write. Restricted processes are refused, as for every call not on their list | - |
 | 0x10E0, 0x10E1 | `C3_media_publish(info)`, `C3_media_wait(button, timeout_ms)`: the caller's entry in Quick controls and on the lock screen, and the commands sent to it ([media-controls.md](media-controls.md)) | publish: system apps |
 | 0x10B0-0x10B2 | `C3_keyapp_account(name, max)`, `C3_keyapp_verify(password, &wait)`, `C3_keyapp_vault_dir(dir, max, create)`: the caller's account, a rate-limited check of its login password, its vault folder ([keyapp-design.md](keyapp-design.md)) | the KeyApp program only |
 | 0x10B6-0x10B7 | `C3_keyapp_ask(win, ask, request)`, `C3_keyapp_take(win, result)`: save or fill one web password; KeyApp asks the user ([keyapp-design.md](keyapp-design.md#65-web-passwords)) | vendor-signed packages, their own window |
 | 0x10B8-0x10B9 | `C3_keyapp_agent`, `C3_keyapp_ctl`: KeyApp's side of the question, and the vault lock | the KeyApp program only |
+| 0x10BA-0x10BB | `C3_firmware_install(path, name, why, max)`, `C3_firmware_remove(name)`: a file a driver needs ([firmware.md](firmware.md)) | install: system apps, not confined; remove: root |
 | 0x1100-0x1104 | `C3_win_drag_begin(id, desc)`, `_answer(id, op, word)`, `_take(token, out, max)`, `_open(token, index)`, `_peek(serial, out, max)`: drag and drop ([gui.md](gui.md#drag-and-drop)); `-ENOENT` not the caller's window or token, `-EINVAL` or `-EPERM` refused | own windows and tokens; peek: system programs |
-| 0x1140-0x1144 | `C3_file_pick(win, pick)` (NULL: take it back), `_take(win, out)`: ask the user for a file and get it read-only; `_answer(fd)`, `_info(out)`, `_attach(win)`: the chooser the system started ([filepick.h](../include/filepick.h)); `-EPERM` not the moment or not that program, `-EBUSY` a dialog is up, `-ENOENT` nothing to take | own window; the last three: that chooser only |
-| 0x1150-0x1155 | `C3_wifi_status(out)`, `_scan()`, `_list(out, max)` (the number filled), `_join(join)`, `_leave()`, `_forget(ssid, len)`: Wi-Fi ([wifi.md](wifi.md), structs in [netapi.h](../include/netapi.h)); a password goes in only; `-ENODEV` no adapter, `-EBUSY` scanning, `-ENOENT` not remembered, -100 Wi-Fi off | System Settings only, else `-EPERM` |
+| 0x1140-0x1144 | `C3_file_pick(win, pick)` (NULL: take it back), `_take(win, out)`: ask the user for a file and get it read-only; `_answer(fd)`, `_info(out)`, `_attach(win)`: the chooser the system started ([filepick.h](../sdk/include/filepick.h)); `-EPERM` not the moment or not that program, `-EBUSY` a dialog is up, `-ENOENT` nothing to take | own window; the last three: that chooser only |
+| 0x1150-0x1155 | `C3_wifi_status(out)`, `_scan()`, `_list(out, max)` (the number filled), `_join(join)`, `_leave()`, `_forget(ssid, len)`: Wi-Fi ([wifi.md](wifi.md), structs in [netapi.h](../sdk/include/netapi.h)); a password goes in only; `-ENODEV` no adapter, `-EBUSY` scanning, `-ENOENT` not remembered, -100 Wi-Fi off | System Settings only, else `-EPERM` |
 
 An app names only windows it created (`proc->wins`); the kernel maps a window's pixels into its owner and into
 nobody else.
@@ -858,7 +859,7 @@ Per architecture:
 | First entry and exit | `user_run`, `user_run_frame` (from saved registers: `vfork`), `user_return`, `arch_user_start`, `arch_proc_leave_frame` | enter user mode with cleared registers; return to the caller of `user_run` when the process ends |
 | State at task switch | `switch_user_state`, `arch_thread_init`, `arch_thread_frame`, `arch_thread_inherit`, `arch_proc_enter`, `arch_proc_gone` | address space, thread pointer, FP registers |
 | Constants | `arch/arm64/arch.h` | `ARCH_ELF_MACHINE`, `ARCH_UNAME`, `arch_counter_hz()` |
-| User side | `user/include/c3sys.h`, `user/arch/arm64/crt0.S` | the trap instruction, the counter read, `_start` |
+| User side | `sdk/user/include/c3sys.h`, `sdk/user/arch/arm64/crt0.S` | the trap instruction, the counter read, `_start` |
 
 Shared code never touches the trap frame.
 

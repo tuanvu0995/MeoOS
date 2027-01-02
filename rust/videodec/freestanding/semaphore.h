@@ -1,6 +1,6 @@
 /* The semaphores of libvpx's VP8 decoder, over a mutex and a condition variable. For MeoOS only. */
 #pragma once
-#include "../../../include/c3thread.h"
+#include "../../../sdk/include/c3thread.h"
 
 typedef struct { struct c3_mutex lock; struct c3_cond posted; unsigned count; } sem_t;
 
